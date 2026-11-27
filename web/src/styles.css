@@ -2771,26 +2771,26 @@ details.ticket-type h5 {
   flex-direction: column;
   gap: var(--space-3);
 }
-.assistant-usage {
-  margin: 0;
-}
-.assistant-usage small,
-.assistant-modes small {
+/* Choix de l'usage (en colonne) et du mode (en ligne) : cartes à cocher. */
+.assistant-choices small {
   display: block;
   color: var(--muted);
 }
-.assistant-modes {
+.assistant-choices {
   display: flex;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: none;
 }
-.assistant-modes legend {
+.assistant-usages {
+  flex-direction: column;
+}
+.assistant-choices legend {
   margin-bottom: var(--space-1);
   font-weight: 600;
 }
-.assistant-modes label {
+.assistant-choices label {
   position: relative;
   flex: 1;
   padding: var(--space-3);
@@ -2799,17 +2799,70 @@ details.ticket-type h5 {
   background: var(--surface);
   cursor: pointer;
 }
-.assistant-modes input {
+.assistant-usages label {
+  padding: var(--space-2) var(--space-3);
+}
+.assistant-choices input {
   position: absolute;
   opacity: 0;
 }
-.assistant-modes label:focus-within {
+.assistant-choices label:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.assistant-modes label.is-checked {
+.assistant-choices label.is-checked {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+@media (max-width: 40rem) {
+  .assistant-modes {
+    flex-direction: column;
+  }
+}
+/* Question libre : texte, compteur rouge près de la limite (ticket 08). */
+.assistant-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.assistant-question textarea {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+.assistant-counter {
+  align-self: flex-end;
+  color: var(--muted);
+}
+.assistant-counter.is-near {
+  color: var(--danger);
+  font-weight: 600;
+}
+.assistant-question-text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Tableau de bord : le dernier avis à côté des actions suggérées (AS22). */
+.suggested-with-advice {
+  display: grid;
+  gap: var(--space-4);
+}
+/* Sans avis (ou sans actions suggérées, initiative archivée) : une seule colonne. */
+.suggested-with-advice > div:empty {
+  display: none;
+}
+@media (min-width: 64rem) {
+  .suggested-with-advice:not(:has(> div:empty)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.assistant-latest-usage {
+  margin: 0 0 var(--space-2);
 }
 .assistant-warning {
   display: flex;

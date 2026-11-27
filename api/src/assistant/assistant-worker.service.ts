@@ -5,16 +5,24 @@ import {
   applicableTimeoutMinutes,
   exceedsDataLimit,
   freeSlots,
+  type HermesRunContent,
   hermesRunRequest,
   hermesSessionId,
   isTimedOut,
   isOfferedAssistantUsage,
+  type OfferedAssistantUsage,
+  readsInitiative,
   runOutcome,
 } from '@app/shared';
 import { AppConfig } from '../config/app-config.js';
 import { AssistantAvailability } from './assistant-availability.js';
 import { AssistantContextService } from './assistant-context.service.js';
-import { type AssistantQueue, DatabaseAssistantQueue, type RunningRequest } from './assistant-queue.service.js';
+import {
+  type AssistantQueue,
+  DatabaseAssistantQueue,
+  type PendingRequest,
+  type RunningRequest,
+} from './assistant-queue.service.js';
 import {
   HermesClient,
   type HermesPort,
@@ -31,7 +39,7 @@ import {
 const TICK_MS = 10_000;
 
 /** Lecture des données avec les droits de l'auteur (AS17). */
-export type AssistantReader = Pick<AssistantContextService, 'readStatusReview'>;
+export type AssistantReader = Pick<AssistantContextService, 'read'>;
 
 /**
  * Traitement de fond des demandes à l'assistant (AS37, ADR-0022 point 3), dans
@@ -128,23 +136,17 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       }
       // Droits revérifiés, puis lecture avec l'identité de l'auteur (AS8, AS17).
       const readAt = now();
-      const read = await this.data.readStatusReview(request.authorId, request.initiativeId, request.locale);
-      if (read.access !== 'ok') {
-        await this.cancel(request.id, null, read.access);
+      const prepared = await this.prepareRunContent(request, request.usage, settings.maxDataTokens);
+      if (prepared.kind === 'cancelled') {
+        await this.cancel(request.id, null, prepared.reason);
         continue;
       }
-      if (exceedsDataLimit(read.text, settings.maxDataTokens)) {
+      if (prepared.kind === 'tooLarge') {
         await this.queue.fail(request.id, 'dataTooLarge');
         await releaseHermesWork(this.hermes, request.id, null);
         continue;
       }
-      const body = hermesRunRequest({
-        requestId: request.id,
-        locale: request.locale,
-        usage: request.usage,
-        mode: request.mode,
-        data: read.text,
-      });
+      const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, ...prepared.content });
       let runId: string;
       try {
         runId = await this.hermes.startRun(body, request.id);
@@ -172,6 +174,32 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       // Annulée par l'auteur pendant l'envoi : le travail parti s'arrête (AS6).
       if (!started) await releaseHermesWork(this.hermes, request.id, runId);
     }
+  }
+
+  /**
+   * Ce que porte le message, droits de l'auteur revérifiés (AS8) : les données lues,
+   * sous le plafond (AS20), ou la question libre, sans rien lire de l'initiative (AS11).
+   */
+  private async prepareRunContent(
+    request: PendingRequest,
+    /** L'usage de la demande, déjà reconnu comme proposé. */
+    usage: OfferedAssistantUsage,
+    maxDataTokens: number,
+  ): Promise<
+    | { kind: 'ok'; content: HermesRunContent }
+    | { kind: 'cancelled'; reason: AssistantCancellationReason }
+    | { kind: 'tooLarge' }
+  > {
+    if (readsInitiative(usage)) {
+      const read = await this.data.read(request.authorId, request.initiativeId, usage, request.locale);
+      if (read.access !== 'ok') return { kind: 'cancelled', reason: read.access };
+      if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'tooLarge' };
+      return { kind: 'ok', content: { usage, data: read.text } };
+    }
+    const access = await this.queue.authorAccess(request.authorId, request.initiativeId);
+    if (access !== 'ok') return { kind: 'cancelled', reason: access };
+    // Toujours présente pour une question libre (contrainte de la migration 0040).
+    return { kind: 'ok', content: { usage, question: request.question ?? '' } };
   }
 
   /** Échouée, sans nouvelle tentative (AS7) ; le travail s'arrête et la session Hermes est supprimée. */

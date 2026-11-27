@@ -14,6 +14,8 @@ import {
   type HermesRun,
   type HermesRunRequest,
   hermesSessionId,
+  type OfferedAssistantUsage,
+  type ReadingAssistantUsage,
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
 import type { AuthorAccess, ReadResult } from './assistant-context.service.js';
@@ -30,6 +32,8 @@ interface StoredRequest {
   id: string;
   initiativeId: string;
   authorId: string;
+  usage: OfferedAssistantUsage;
+  question: string | null;
   mode: AssistantMode;
   status: AssistantRequestStatus;
   readAt: Date | null;
@@ -49,6 +53,8 @@ class MemoryQueue implements AssistantQueue {
     const stored: StoredRequest = {
       initiativeId: 'initiative',
       authorId: 'alice',
+      usage: 'status_review',
+      question: null,
       mode: 'quick',
       status: 'pending',
       readAt: null,
@@ -89,7 +95,8 @@ class MemoryQueue implements AssistantQueue {
         id: r.id,
         initiativeId: r.initiativeId,
         authorId: r.authorId,
-        usage: 'status_review',
+        usage: r.usage,
+        question: r.question,
         mode: r.mode,
         locale: 'fr',
       }));
@@ -115,7 +122,9 @@ class MemoryQueue implements AssistantQueue {
   async cancel(id: string, reason: AssistantCancellationReason) {
     return this.move(id, ['pending', 'running'], { status: 'cancelled', cancellationReason: reason });
   }
+  accessChecks = 0;
   async authorAccess(): Promise<AuthorAccess> {
+    this.accessChecks += 1;
     return this.access;
   }
 }
@@ -156,9 +165,13 @@ class FakeHermes implements HermesPort {
 
 class FakeReader implements AssistantReader {
   result: ReadResult = { access: 'ok', text: 'Données de l’initiative' };
-  reads = 0;
-  async readStatusReview(): Promise<ReadResult> {
-    this.reads += 1;
+  /** Usages lus, dans l'ordre. */
+  readonly usages: ReadingAssistantUsage[] = [];
+  get reads() {
+    return this.usages.length;
+  }
+  async read(_authorId: string, _initiativeId: string, usage: ReadingAssistantUsage): Promise<ReadResult> {
+    this.usages.push(usage);
     return this.result;
   }
 }
@@ -211,6 +224,47 @@ describe('passage En cours et envoi (AS37)', () => {
     assert.equal(request.hermesRunId, 'run-r1');
     assert.equal(request.timeoutMinutes, 60);
     assert.deepEqual(request.readAt, T0);
+  });
+
+  test('Prochaines étapes : les données de l’usage sont lues et son instruction envoyée (AS14, AS29)', async () => {
+    queue.add({ id: 'r1', usage: 'next_steps' });
+
+    await tick();
+
+    assert.deepEqual(reader.usages, ['next_steps']);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<donnees>\nDonnées de l’initiative\n</donnees>'));
+    assert.ok(body.input.includes('Propose les trois prochaines étapes'));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+});
+
+describe('question libre (AS11)', () => {
+  test('aucune donnée lue ni transmise : la question part seule, droits vérifiés', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Qu’est-ce qu’une matrice RACI ?' });
+    // Données trop volumineuses pour un autre usage : sans effet, rien n'est lu.
+    queue.settings.maxDataTokens = 0;
+
+    await tick();
+
+    assert.equal(reader.reads, 0);
+    assert.equal(queue.accessChecks, 1);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<question>Qu’est-ce qu’une matrice RACI ?</question>'));
+    assert.ok(!body.input.includes('<donnees>'));
+    assert.ok(body.instructions.includes('Aucune donnée de l’initiative du BA ne t’est transmise'));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('perte d’accès au passage En cours : Annulée, rien n’est envoyé (AS8)', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Une question' });
+    queue.access = 'accessLost';
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'cancelled');
+    assert.equal(queue.get('r1').cancellationReason, 'accessLost');
+    assert.equal(hermes.started.length, 0);
   });
 });
 

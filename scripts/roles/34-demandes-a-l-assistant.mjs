@@ -32,9 +32,16 @@ if (installed) {
     assert.equal((await call(admin, 'POST', unknown)).status, 404);
   });
   await check('usage pas encore proposé, mode ou langue inconnus : 400', async () => {
-    assert.equal((await call(chloe, 'POST', requests(), { usage: 'next_steps', mode: 'quick', locale: 'fr' })).status, 400);
+    assert.equal((await call(chloe, 'POST', requests(), { usage: 'review_page', mode: 'quick', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'lent', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'quick', locale: 'de' })).status, 400);
+  });
+  await check('question libre sans texte, trop longue, ou question jointe à un autre usage : 400 (AS10, AS11)', async () => {
+    const post = (body) => call(chloe, 'POST', requests(), { mode: 'quick', locale: 'fr', ...body });
+    assert.equal((await post({ usage: 'free_question' })).status, 400);
+    assert.equal((await post({ usage: 'free_question', question: '  ' })).status, 400);
+    assert.equal((await post({ usage: 'free_question', question: 'x'.repeat(2001) })).status, 400);
+    assert.equal((await post({ usage: 'next_steps', question: 'Une question' })).status, 400);
   });
 } else {
   await check('assistant non installé : aucune route de l’assistant (AS25)', async () => {
@@ -145,6 +152,17 @@ await check('ni pour un autre, ni hors de l’initiative, ni déjà avancée, ni
     );
     await as(admin, 'SELECT admin_set_user_deactivated($1, true)', [chloe.sub], { admin: true });
     await rejects(as(chloe, insert, [asInitiativeId]), /row-level security/);
+  }),
+);
+await check('seule la question libre porte un texte, et toujours (AS10, AS11)', () =>
+  inTransaction(async (as) => {
+    const ask = (usage, question) =>
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, question, mode, locale)
+        VALUES (gen_random_uuid(), $1, $2, $3, 'quick', 'fr')`, [asInitiativeId, usage, question]);
+    await rejects(ask('free_question', null), /assistant_request_question_usage/);
+    await rejects(ask('next_steps', 'Une question'), /assistant_request_question_usage/);
+    await rejects(ask('free_question', 'x'.repeat(2001)), /assistant_request_question/);
+    await ask('free_question', 'Qu’est-ce qu’une matrice RACI ?');
   }),
 );
 await check('l’auteur ne fait pas avancer sa demande ; le traitement de fond, par les seuls passages permis (AS2)', () =>

@@ -31,7 +31,7 @@ import {
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { AskAssistantButton, AssistantRequests, useAssistantRequests } from './assistant';
+import { AskAssistantButton, AssistantRequests, LatestAdvice, useAssistantRequests } from './assistant';
 import { isAssistantInstalled } from './auth';
 import { DashboardTasks } from './dashboard-screen';
 import { DataScreen, type Tab } from './data-screen';
@@ -239,7 +239,17 @@ export function InitiativeDataScreen({
           ) : screen.tab === 'tasks' ? (
             <DashboardTasks initiativeId={initiativeId} babok={babok} actionsVersion={actionsVersion} />
           ) : (
-            <SuggestedActions initiative={initiative} babok={babok} onActionCreated={onActionCreated} />
+            // Le dernier avis de l'assistant à côté des actions suggérées (AS22).
+            <div className="suggested-with-advice">
+              <div>
+                <SuggestedActions initiative={initiative} babok={babok} onActionCreated={onActionCreated} />
+              </div>
+              {assistantInstalled && (
+                <div>
+                  <LatestAdvice initiativeId={initiativeId} />
+                </div>
+              )}
+            </div>
           )}
         </DataScreen>
       );

@@ -16,11 +16,38 @@ export const ASSISTANT_USAGES = [
 ] as const;
 export type AssistantUsage = (typeof ASSISTANT_USAGES)[number];
 
-/** Usages déjà proposés (ticket 12 : « Faire le point ») ; les tickets 14 à 17 ajoutent les autres. */
-export const OFFERED_ASSISTANT_USAGES = ['status_review'] as const satisfies readonly AssistantUsage[];
+/**
+ * Usages déjà proposés, dans l'ordre de la fenêtre (ticket 08) : les trois usages
+ * sans élément, posés depuis l'initiative (tickets 12 et 14) ; les tickets 15 à 17
+ * ajoutent les autres.
+ */
+export const OFFERED_ASSISTANT_USAGES = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
 export type OfferedAssistantUsage = (typeof OFFERED_ASSISTANT_USAGES)[number];
 export const isOfferedAssistantUsage = (usage: AssistantUsage): usage is OfferedAssistantUsage =>
   OFFERED_ASSISTANT_USAGES.some((offered) => offered === usage);
+
+/** Usages sans élément choisi : leurs demandes se rangent sur l'initiative (AS10, AS22). */
+export const USAGES_WITHOUT_ELEMENT = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
+
+/** Usages qui lisent l'initiative : tous sauf la question libre (AS11, AS14). */
+export type ReadingAssistantUsage = Exclude<AssistantUsage, 'free_question'>;
+
+/** La question libre ne transmet aucune donnée de l'initiative (AS11) ; les six autres usages la lisent (AS14). */
+export const readsInitiative = <U extends AssistantUsage>(usage: U): usage is Exclude<U, 'free_question'> =>
+  usage !== 'free_question';
+
+/** Le référentiel BABOK s'ajoute à la partie commune pour ces trois usages (AS14). */
+export const receivesBabok = (usage: AssistantUsage): boolean =>
+  usage === 'next_steps' || usage === 'status_review' || usage === 'prepare_workshop';
+
+/** Longueur maximale de la question libre (AS10). */
+export const FREE_QUESTION_MAX_LENGTH = 2_000;
+
+/** Au-delà, le compteur de la question libre passe en rouge (ticket 08). */
+export const FREE_QUESTION_WARNING_LENGTH = 1_900;
+
+/** Longueur de la question libre, un caractère hors du plan de base comptant pour un, comme en base. */
+export const questionLength = (text: string): number => [...text].length;
 
 /** Mode de réponse (AS12) : « Réponse rapide » par défaut, ou « Réponse approfondie ». */
 export const ASSISTANT_MODES = ['quick', 'thorough'] as const;
@@ -73,13 +100,28 @@ export type AssistantFailureReason = (typeof ASSISTANT_FAILURE_REASONS)[number];
 export const ASSISTANT_CANCELLATION_REASONS = ['byAuthor', 'accessLost', 'accountDeactivated'] as const;
 export type AssistantCancellationReason = (typeof ASSISTANT_CANCELLATION_REASONS)[number];
 
-/** Nouvelle demande (AS12) : l'usage et le mode, « Réponse rapide » par défaut. */
-export const createAssistantRequestSchema = z.object({
-  usage: z.enum(OFFERED_ASSISTANT_USAGES),
-  mode: z.enum(ASSISTANT_MODES).default(DEFAULT_ASSISTANT_MODE),
-  /** Langue d'ACTA de l'auteur, celle de l'interface au moment de la demande (AS18, AS28). */
-  locale: z.enum(LOCALES),
-});
+/**
+ * Nouvelle demande (AS12) : l'usage et le mode, « Réponse rapide » par défaut ;
+ * la question libre porte son texte, de 2 000 caractères au plus (AS10), et elle seule.
+ */
+export const createAssistantRequestSchema = z
+  .object({
+    usage: z.enum(OFFERED_ASSISTANT_USAGES),
+    mode: z.enum(ASSISTANT_MODES).default(DEFAULT_ASSISTANT_MODE),
+    /** Langue d'ACTA de l'auteur, celle de l'interface au moment de la demande (AS18, AS28). */
+    locale: z.enum(LOCALES),
+    question: z.string().optional(),
+  })
+  .superRefine(({ usage, question }, ctx) => {
+    if (usage !== 'free_question') {
+      if (question !== undefined) ctx.addIssue({ code: 'custom', path: ['question'], message: 'question réservée à la question libre' });
+      return;
+    }
+    if (!question?.trim()) ctx.addIssue({ code: 'custom', path: ['question'], message: 'question obligatoire' });
+    else if (questionLength(question) > FREE_QUESTION_MAX_LENGTH) {
+      ctx.addIssue({ code: 'custom', path: ['question'], message: `${FREE_QUESTION_MAX_LENGTH} caractères au plus` });
+    }
+  });
 export type CreateAssistantRequestInput = z.input<typeof createAssistantRequestSchema>;
 /** Demande validée, mode par défaut appliqué. */
 export type CreateAssistantRequest = z.output<typeof createAssistantRequestSchema>;
@@ -90,6 +132,8 @@ export interface AssistantRequestDto {
   initiativeId: string;
   usage: AssistantUsage;
   mode: AssistantMode;
+  /** Texte de la question libre ; null pour les autres usages. */
+  question: string | null;
   status: AssistantRequestStatus;
   createdAt: string;
   /** Date de lecture : passage En cours (AS17). */
@@ -119,6 +163,23 @@ export const ASSISTANT_REFUSALS = ['dataTooLarge', 'unfinished'] as const;
 export type AssistantRefusal = (typeof ASSISTANT_REFUSALS)[number];
 export const isAssistantRefusal = (value: unknown): value is AssistantRefusal =>
   ASSISTANT_REFUSALS.some((r) => r === value);
+
+/**
+ * Dernier avis de l'initiative, montré à côté des actions suggérées (AS22) :
+ * l'avis arrivé le plus récemment parmi les demandes qui se rangent sur
+ * l'initiative. Une réponse approfondie posée avant une rapide peut arriver après elle.
+ */
+export function latestAdvice(requests: readonly AssistantRequestDto[]): AssistantRequestDto | null {
+  const withoutElement: readonly AssistantUsage[] = USAGES_WITHOUT_ELEMENT;
+  const arrivedAt = (r: AssistantRequestDto) => r.finishedAt ?? r.createdAt;
+  return requests
+    .filter((r) => r.status === 'answered' && withoutElement.includes(r.usage))
+    .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
+}
+
+/** La demande, telle qu'elle partirait, respecte-t-elle les règles de création (AS10, AS11) ? */
+export const isValidAssistantRequest = (input: CreateAssistantRequestInput): boolean =>
+  createAssistantRequestSchema.safeParse(input).success;
 
 /** Corps du refus `unfinished` : la demande non terminée, pour la nommer. */
 export interface UnfinishedRequestBody {

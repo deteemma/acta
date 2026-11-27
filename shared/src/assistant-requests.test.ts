@@ -2,15 +2,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ASSISTANT_SETTINGS_DEFAULTS,
+  type AssistantRequestDto,
+  type AssistantRequestStatus,
+  type AssistantUsage,
   applicableTimeoutMinutes,
   canCancel,
   canAskAgain,
+  createAssistantRequestSchema,
   estimateTokens,
   exceedsDataLimit,
+  FREE_QUESTION_MAX_LENGTH,
   freeSlots,
   isFinalStatus,
   isTimedOut,
+  latestAdvice,
+  questionLength,
   queuePositionMessage,
+  readsInitiative,
+  receivesBabok,
   runOutcome,
   showsAssistantUnavailable,
 } from './assistant-requests.js';
@@ -107,4 +116,91 @@ test('estimation : caractères des données lues ÷ 3, arrondi au supérieur (AS
 test('plafond : refus au-delà, jamais à la valeur exacte (AS20)', () => {
   assert.equal(exceedsDataLimit('x'.repeat(48_000), 16_000), false);
   assert.equal(exceedsDataLimit('x'.repeat(48_001), 16_000), true);
+});
+
+test('question libre : texte obligatoire, 2 000 caractères au plus, comptés un par caractère (AS10, AS11)', () => {
+  const ask = (question: unknown) =>
+    createAssistantRequestSchema.safeParse({ usage: 'free_question', mode: 'quick', locale: 'fr', question }).success;
+  assert.equal(ask('Qu’est-ce qu’une matrice RACI ?'), true);
+  assert.equal(ask('x'.repeat(2_000)), true);
+  assert.equal(ask('x'.repeat(2_001)), false);
+  // Un caractère hors du plan de base compte pour un, comme en base.
+  assert.equal(ask('😀'.repeat(2_000)), true);
+  assert.equal(ask(undefined), false);
+  assert.equal(ask('   \n '), false);
+});
+
+test('les usages qui lisent l’initiative ne portent pas de question (AS11)', () => {
+  const ask = (usage: string, question?: string) =>
+    createAssistantRequestSchema.safeParse({ usage, locale: 'fr', question }).success;
+  assert.equal(ask('next_steps'), true);
+  assert.equal(ask('status_review'), true);
+  assert.equal(ask('next_steps', 'Une question'), false);
+});
+
+test('compteur de la question libre : un caractère hors du plan de base compte pour un (ticket 08)', () => {
+  assert.equal(questionLength('abc'), 3);
+  assert.equal(questionLength('😀é'), 2);
+  assert.equal(FREE_QUESTION_MAX_LENGTH, 2_000);
+});
+
+test('seule la question libre ne lit pas l’initiative (AS11, AS14)', () => {
+  assert.equal(readsInitiative('free_question'), false);
+  for (const usage of ['next_steps', 'status_review', 'review_page', 'prepare_workshop'] as const) {
+    assert.equal(readsInitiative(usage), true);
+  }
+});
+
+test('référentiel BABOK pour Prochaines étapes, Faire le point et Préparer un atelier seulement (AS14)', () => {
+  assert.deepEqual(
+    (['review_page', 'next_steps', 'prepare_workshop', 'check_traceability', 'draft_gherkin', 'status_review', 'free_question'] as const).filter(
+      receivesBabok,
+    ),
+    ['next_steps', 'prepare_workshop', 'status_review'],
+  );
+});
+
+test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans élément (AS22)', () => {
+  const request = (
+    id: string,
+    usage: AssistantUsage,
+    status: AssistantRequestStatus,
+    createdAt: string,
+    finishedAt: string | null = null,
+  ): AssistantRequestDto => ({
+    id,
+    initiativeId: 'i',
+    usage,
+    mode: 'quick',
+    question: null,
+    status,
+    createdAt,
+    readAt: null,
+    finishedAt,
+    timeoutMinutes: null,
+    advice: status === 'answered' ? 'Avis' : null,
+    failureReason: null,
+    cancellationReason: null,
+    queueAhead: null,
+    assistantUnavailable: false,
+  });
+  assert.equal(latestAdvice([]), null);
+  assert.equal(
+    latestAdvice([
+      request('ancien', 'status_review', 'answered', '2026-11-20T10:00:00.000Z', '2026-11-20T10:05:00.000Z'),
+      request('échoué', 'next_steps', 'failed', '2026-11-26T10:00:00.000Z', '2026-11-26T10:20:00.000Z'),
+      request('récent', 'free_question', 'answered', '2026-11-25T10:00:00.000Z', '2026-11-25T10:04:00.000Z'),
+      // Une demande sur un élément se range sur l'élément, pas sur l'initiative.
+      request('page', 'review_page', 'answered', '2026-11-27T10:00:00.000Z', '2026-11-27T10:10:00.000Z'),
+    ])?.id,
+    'récent',
+  );
+  // Une réponse approfondie posée avant, arrivée après : c'est elle, le dernier avis.
+  assert.equal(
+    latestAdvice([
+      request('approfondie', 'next_steps', 'answered', '2026-11-27T09:00:00.000Z', '2026-11-27T09:50:00.000Z'),
+      request('rapide', 'status_review', 'answered', '2026-11-27T09:10:00.000Z', '2026-11-27T09:15:00.000Z'),
+    ])?.id,
+    'approfondie',
+  );
 });

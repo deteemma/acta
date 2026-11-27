@@ -2,7 +2,7 @@
 // Hermes (AS26 à AS29, AS36 bis). L'API lit l'initiative avec les droits de
 // l'auteur (ADR-0006, ADR-0022) et remplit AssistantContext ; le texte est
 // assemblé ici, une seule fois, pour l'estimation de la taille (AS21) comme pour l'envoi.
-import type { AssistantMode, OfferedAssistantUsage } from './assistant-requests.js';
+import type { AssistantMode, OfferedAssistantUsage, ReadingAssistantUsage } from './assistant-requests.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
 import type { NeedNature } from './needs.js';
 import type { RequirementSubtype, RequirementType } from './requirements.js';
@@ -305,29 +305,41 @@ export interface HermesRunRequest {
 /** Session Hermes d'une demande. */
 export const hermesSessionId = (requestId: string) => `acta-${requestId}`;
 
+/** Ce que porte le message : les données lues, ou la question libre, qui n'en transmet aucune (AS11). */
+export type HermesRunContent =
+  | {
+      usage: ReadingAssistantUsage & OfferedAssistantUsage;
+      /** Texte des données lues (assistantContextText). */
+      data: string;
+    }
+  | {
+      usage: 'free_question';
+      /** Texte de l'auteur, transmis tel quel (AS18). */
+      question: string;
+    };
+
 export function hermesRunRequest({
   requestId,
   locale,
-  usage,
   mode,
-  data,
-}: {
-  requestId: string;
-  locale: Locale;
-  usage: OfferedAssistantUsage;
-  mode: AssistantMode;
-  /** Texte des données lues (assistantContextText). */
-  data: string;
-}): HermesRunRequest {
-  const tag = translate(locale, 'assistantInstructions.dataTag');
+  ...content
+}: { requestId: string; locale: Locale; mode: AssistantMode } & HermesRunContent): HermesRunRequest {
+  // Placée en fin de message, elle l'emporte sur la consigne de texte brut de Hermes (AS27).
+  const format = translate(locale, 'assistantInstructions.format');
+  let instructions: string;
+  let input: string[];
+  if (content.usage === 'free_question') {
+    // Instructions générales propres ; la consigne de mise en forme suit la question (AS27, AS28).
+    instructions = translate(locale, 'assistantInstructions.generalFreeQuestion');
+    input = [`<question>${content.question}</question>`, format];
+  } else {
+    const tag = translate(locale, 'assistantInstructions.dataTag');
+    instructions = translate(locale, 'assistantInstructions.general');
+    input = [`<${tag}>\n${content.data}\n</${tag}>`, translate(locale, `assistantInstructions.${content.usage}`), format];
+  }
   return {
-    instructions: translate(locale, 'assistantInstructions.general'),
-    input: [
-      `<${tag}>\n${data}\n</${tag}>`,
-      translate(locale, `assistantInstructions.${usage}`),
-      // Placée en fin de message, elle l'emporte sur la consigne de texte brut de Hermes (AS27).
-      translate(locale, 'assistantInstructions.format'),
-    ].join('\n\n'),
+    instructions,
+    input: input.join('\n\n'),
     session_id: hermesSessionId(requestId),
     // Réponse rapide sans réflexion, approfondie avec réflexion (AS13).
     model_options: { reasoning: { enabled: mode === 'thorough' } },

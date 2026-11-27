@@ -16,6 +16,7 @@ import {
   type AssistantUsage,
   type CreateAssistantRequest,
   exceedsDataLimit,
+  readsInitiative,
   type UnfinishedRequestBody,
 } from '@app/shared';
 import { type Selectable, sql } from 'kysely';
@@ -102,22 +103,39 @@ export class AssistantRequestsService {
     return dto;
   }
 
-  async create(userId: string, initiativeId: string, { usage, mode, locale }: CreateAssistantRequest): Promise<AssistantRequestDto> {
+  async create(
+    userId: string,
+    initiativeId: string,
+    { usage, mode, locale, question }: CreateAssistantRequest,
+  ): Promise<AssistantRequestDto> {
     await this.database.asUser(userId, (tx) => refuseIfUnfinished(tx));
 
-    // Estimation à la création, sur les données lues avec les droits de l'auteur (AS20, AS21).
-    const read = await this.data.readStatusReview(userId, initiativeId, locale);
-    if (read.access !== 'ok') throw new ForbiddenException();
+    // Estimation à la création, sur les données lues avec les droits de l'auteur (AS20, AS21) ;
+    // la question libre ne lit rien de l'initiative (AS11).
+    let data: string | null = null;
+    if (readsInitiative(usage)) {
+      const read = await this.data.read(userId, initiativeId, usage, locale);
+      if (read.access !== 'ok') throw new ForbiddenException();
+      data = read.text;
+    }
 
     return this.database.asUser(userId, async (tx) => {
       const settings = await loadAssistantSettings(tx);
-      if (exceedsDataLimit(read.text, settings.maxDataTokens)) {
+      if (data != null && exceedsDataLimit(data, settings.maxDataTokens)) {
         throw new BadRequestException({ statusCode: 400, refusal: 'dataTooLarge' });
       }
       try {
         const row = await tx
           .insertInto('assistant_request')
-          .values({ id: randomUUID(), initiative_id: initiativeId, author_id: userId, usage, mode, locale })
+          .values({
+            id: randomUUID(),
+            initiative_id: initiativeId,
+            author_id: userId,
+            usage,
+            question: question ?? null,
+            mode,
+            locale,
+          })
           .returningAll()
           .executeTakeFirstOrThrow();
         return await toDto(tx, row, this.availability.isUnreachable);
@@ -163,6 +181,7 @@ async function toDto(
     initiativeId: row.initiative_id,
     usage: row.usage,
     mode: row.mode,
+    question: row.question,
     status: row.status,
     createdAt: row.created_at.toISOString(),
     readAt: row.read_at?.toISOString() ?? null,

@@ -595,7 +595,15 @@ function Shell({ user }: { user: User }) {
                   />
                 );
               case 'askAssistant':
-                return <AskAssistantDialog initiativeId={content.initiativeId} initialMode={content.mode} onClose={close} />;
+                return (
+                  <AskAssistantDialog
+                    initiativeId={content.initiativeId}
+                    initialUsage={content.usage}
+                    initialMode={content.mode}
+                    initialQuestion={content.question}
+                    onClose={close}
+                  />
+                );
             }
           }}
         />

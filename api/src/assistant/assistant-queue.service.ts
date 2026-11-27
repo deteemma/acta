@@ -29,6 +29,8 @@ export interface PendingRequest {
   initiativeId: string;
   authorId: string;
   usage: AssistantUsage;
+  /** Texte de la question libre ; null pour les autres usages (migration 0040). */
+  question: string | null;
   mode: AssistantMode;
   locale: Locale;
 }
@@ -93,7 +95,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
           ? []
           : await tx
               .selectFrom('assistant_request')
-              .select(['id', 'initiative_id', 'author_id', 'usage', 'mode', 'locale'])
+              .select(['id', 'initiative_id', 'author_id', 'usage', 'question', 'mode', 'locale'])
               .where('status', '=', 'pending')
               .orderBy('created_at')
               .orderBy('id')
@@ -104,6 +106,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
         initiativeId: row.initiative_id,
         authorId: row.author_id,
         usage: row.usage,
+        question: row.question,
         mode: row.mode,
         locale: row.locale,
       }));

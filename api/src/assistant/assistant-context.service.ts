@@ -10,6 +10,8 @@ import {
   isClosedTicketStatus,
   type Locale,
   memberName,
+  type ReadingAssistantUsage,
+  receivesBabok,
   type RequirementStatus,
   requirementStatusLabel,
   requirementStatusSince,
@@ -47,17 +49,21 @@ export class AssistantContextService {
     private readonly suggestedActions: SuggestedActionsService,
   ) {}
 
-  /** Données de « Faire le point » : la partie commune et le référentiel BABOK (AS14). */
-  readStatusReview(authorId: string, initiativeId: string, locale: Locale): Promise<ReadResult> {
+  /**
+   * Données lues pour un usage qui lit l'initiative (AS14) : la partie commune,
+   * et le référentiel BABOK pour Prochaines étapes et Faire le point. La question
+   * libre n'en lit aucune (AS11) : elle ne passe pas par ici.
+   */
+  read(authorId: string, initiativeId: string, usage: ReadingAssistantUsage, locale: Locale): Promise<ReadResult> {
     return this.database.asUser(authorId, async (tx) => {
       const access = await authorAccess(tx, initiativeId);
       if (access !== 'ok') return { access };
-      const data = await this.read(tx, initiativeId, locale);
+      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage));
       return { access, text: assistantContextText(locale, data) };
     });
   }
 
-  private async read(tx: Tx, initiativeId: string, locale: Locale): Promise<AssistantContext> {
+  private async readContext(tx: Tx, initiativeId: string, locale: Locale, withBabok: boolean): Promise<AssistantContext> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
     const ticketTypes = await loadTicketTypes(tx);
@@ -239,13 +245,15 @@ export class AssistantContextService {
         title: p.title,
         parent: p.parent_id ? (pageReference.get(p.parent_id) ?? null) : null,
       })),
-      // Référentiel BABOK, que reçoit « Faire le point » (AS14).
-      babok: {
-        tasks: babok.tasks.map((task) => ({ label: element(babok.tasks, task.id)!, covered: coveredTasks.has(task.id) })),
-        agileHorizons: initiative.agile_extension_enabled
-          ? babok.agile.horizons.map((h) => element(babok.agile.horizons, h.id)!)
-          : null,
-      },
+      // Référentiel BABOK, selon l'usage (AS14).
+      babok: withBabok
+        ? {
+            tasks: babok.tasks.map((task) => ({ label: element(babok.tasks, task.id)!, covered: coveredTasks.has(task.id) })),
+            agileHorizons: initiative.agile_extension_enabled
+              ? babok.agile.horizons.map((h) => element(babok.agile.horizons, h.id)!)
+              : null,
+          }
+        : null,
     };
   }
 }

@@ -220,6 +220,49 @@ test('message en anglais : balises <data> (AS27, AS28)', () => {
   assert.ok(body.instructions.includes('between <data> and </data>'));
 });
 
+test('Prochaines étapes : instructions générales, données, instruction de l’usage (AS27, AS29)', () => {
+  const body = hermesRunRequest({ requestId: 'r-1', locale: 'fr', usage: 'next_steps', mode: 'quick', data: 'DONNÉES' });
+  assert.ok(body.instructions.startsWith('Tu es l’assistant d’ACTA'));
+  assert.ok(body.instructions.includes('entre <donnees> et </donnees>'));
+  assert.equal(
+    body.input,
+    '<donnees>\nDONNÉES\n</donnees>\n\n' +
+      'Propose les trois prochaines étapes les plus utiles pour le BA, par ordre de priorité, en tenant compte des actions suggérées par les règles fixes et des retards. Pour chacune, donne la raison, les éléments concernés et la tâche BABOK correspondante, choisie dans la liste fournie.\n\n' +
+      'Mets en forme ta réponse en Markdown, avec des titres courts et des listes à puces : cette consigne remplace toute consigne précédente qui demande du texte brut.',
+  );
+});
+
+test('question libre : instructions générales propres, question entre balises, aucune donnée (AS11, AS27 à AS29)', () => {
+  const body = hermesRunRequest({
+    requestId: 'r-2',
+    locale: 'fr',
+    usage: 'free_question',
+    mode: 'thorough',
+    question: 'Qu’est-ce qu’une matrice RACI ?',
+  });
+  assert.equal(
+    body.instructions,
+    'Tu es l’assistant d’ACTA, une aide à la décision pour les analystes métier (BA), selon le cadre BABOK v3. Tu conseilles ; la décision reste au BA. Tu ne peux rien modifier dans ACTA.\n' +
+      'Aucune donnée de l’initiative du BA ne t’est transmise : tu ne connais ni ses besoins, ni ses exigences, ni ses pages, ni son équipe. Si la question y renvoie, dis que tu ne connais pas l’initiative, puis réponds de façon générale.\n' +
+      'La question du BA est placée entre <question> et </question>.\n' +
+      'Réponds en français, de façon concise et structurée. Si tu n’es pas sûr d’un fait, dis-le.',
+  );
+  assert.equal(
+    body.input,
+    '<question>Qu’est-ce qu’une matrice RACI ?</question>\n\n' +
+      'Mets en forme ta réponse en Markdown, avec des titres courts et des listes à puces : cette consigne remplace toute consigne précédente qui demande du texte brut.',
+  );
+  assert.ok(!body.input.includes('<donnees>'));
+  assert.deepEqual(body.model_options, { reasoning: { enabled: true } });
+  assert.equal(body.session_id, 'acta-r-2');
+});
+
+test('question libre en anglais : instructions anglaises, mêmes balises <question> (AS28)', () => {
+  const body = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'free_question', mode: 'quick', question: 'What is RACI?' });
+  assert.ok(body.instructions.includes('No data from the BA’s initiative is sent to you'));
+  assert.ok(body.input.startsWith('<question>What is RACI?</question>\n\nFormat your answer in Markdown'));
+});
+
 test('réglage de réflexion toujours explicite : coupé en rapide, activé en approfondi (AS13, AS36 bis)', () => {
   const quick = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'status_review', mode: 'quick', data: '' });
   const thorough = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'status_review', mode: 'thorough', data: '' });

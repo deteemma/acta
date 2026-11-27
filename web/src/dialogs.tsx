@@ -19,6 +19,7 @@ import {
 import {
   type AnalysisObjectRef,
   type AssistantMode,
+  type OfferedAssistantUsage,
   type GuardedForm,
   hasDirtyForm,
   leavePanels,
@@ -49,9 +50,16 @@ export type DialogContent =
   | { kind: 'createScenario'; initiativeId: string; requirementId: string; language: Locale }
   /**
    * « Demander à l'assistant » depuis l'initiative ou son tableau de bord (AS22) ;
-   * avec `mode`, « Reposer la question » d'une demande Échouée, mode repris (AS7, AS12).
+   * avec `usage`, `mode` et `question`, « Reposer la question » d'une demande
+   * Échouée, repris et modifiables (AS7, AS12).
    */
-  | { kind: 'askAssistant'; initiativeId: string; mode?: AssistantMode };
+  | {
+      kind: 'askAssistant';
+      initiativeId: string;
+      usage?: OfferedAssistantUsage;
+      mode?: AssistantMode;
+      question?: string;
+    };
 
 interface Entry {
   id: number;
