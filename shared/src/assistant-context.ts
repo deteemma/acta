@@ -108,7 +108,8 @@ export interface AssistantContext {
   }[];
   /**
    * Action choisie pour Préparer un atelier (AS14, ticket 07, point 3) : sa
-   * description (null si elle est fermée, AS15), ses parties prenantes concernées
+   * description, même fermée depuis la demande (exception à AS15, décision du
+   * 29.11.2026 ; null si elle n'en a pas), ses parties prenantes concernées
    * et ses liens, ceux de son onglet Liens. Null pour les autres usages.
    */
   chosenAction: {

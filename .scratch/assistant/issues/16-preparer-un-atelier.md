@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Faire le point, de bout en bout
 
-**Status:** ready-for-human (réalisé le 29.11.2026, à valider par la responsable fonctionnelle)
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS10, AS14, AS17, AS22, AS29. Détail aux tickets [06](06-choix-premier-lot.md) et [07](07-donnees-par-usage.md) ; textes au [ticket 08](08-maquette-du-panneau.md).
 
@@ -32,7 +32,7 @@ Règles : [spécification](../spec.md) AS10, AS14, AS17, AS22, AS29. Détail aux
     - les besoins, les exigences et les pages (références).
 - **Instruction** « Préparer un atelier » : en français et en anglais, la référence de l'action remplaçant `{action}`.
 - **Action supprimée** avant le passage En cours : la demande devient Échouée, « l'élément choisi n'existe plus ».
-- **Action fermée** après la demande : la demande se poursuit (AS17), mais sans la description, qu'AS15 interdit pour un ticket fermé.
+- **Action fermée** après la demande : la demande se poursuit (AS17), description comprise (voir la réponse 2 ci-dessous).
 - **Rangement** : l'onglet « Assistant » d'une action, avec le nombre de demandes. Il est présent sur une action fermée, pour retrouver ses avis, et absent sur les autres types.
 - **Base, migration 0042** (seconde barrière) :
   - une action, et une seule ;
@@ -59,3 +59,11 @@ Règles : [spécification](../spec.md) AS10, AS14, AS17, AS22, AS29. Détail aux
    - « Action to prepare (not closed) » ;
    - la ligne de l'encadré ;
    - les intitulés des données lues.
+
+**Réponses de la responsable (29.11.2026).**
+1. Liens repris de l'onglet Liens de l'action : acceptés.
+2. Action fermée entre la demande et sa lecture : sa description est transmise quand même (option A). C'est une exception à AS15, ajoutée à la spécification. Fait (`readChosenAction`, `api/src/assistant/assistant-context.service.ts`). Dans la partie commune, la description d'un ticket fermé reste écartée.
+3. « Reposer la question » masqué sur une action fermée depuis : accepté.
+4. Fenêtre à un seul usage, sans liste à cocher : acceptée.
+5. Intitulés des données lues : acceptés.
+6. Traduction anglaise relue et acceptée.

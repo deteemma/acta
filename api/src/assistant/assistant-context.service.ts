@@ -297,7 +297,8 @@ export class AssistantContextService {
  * point 3) : sa description, ses parties prenantes concernées et ses liens,
  * ceux de son onglet Liens (tickets avec leur nature, besoins, exigences, pages).
  * Null si elle n'existe plus, ou n'est plus une action de l'initiative (AS17).
- * Fermée entre-temps, la demande se poursuit, sans la description (AS15, AS17).
+ * Fermée entre-temps, la demande se poursuit, description comprise : exception
+ * à AS15 décidée par la responsable le 29.11.2026 (AS17).
  */
 async function readChosenAction(
   tx: Tx,
@@ -309,14 +310,12 @@ async function readChosenAction(
   if (!actionId || elementIds.length !== 1) return null;
   const action = await tx
     .selectFrom('ticket')
-    .select(['id', 'reference', 'title', 'status', 'description'])
+    .select(['id', 'reference', 'title', 'description'])
     .where('initiative_id', '=', initiativeId)
     .where('id', '=', actionId)
     .where('type', '=', 'action')
     .executeTakeFirst();
   if (!action) return null;
-  const ticketTypes = await loadTicketTypes(tx);
-  const closed = isClosedTicketStatus(ticketTypes, 'action', action.status);
 
   const stakeholders = await tx
     .selectFrom('action_stakeholder as l')
@@ -359,8 +358,8 @@ async function readChosenAction(
   return {
     reference: action.reference,
     title: action.title,
-    // Jamais la description d'un ticket fermé (AS15).
-    description: closed ? null : action.description,
+    // Même fermée depuis la demande (décision du 29.11.2026).
+    description: action.description,
     stakeholders: stakeholders.map((s) => s.name).sort((a, b) => a.localeCompare(b, locale)),
     links: {
       tickets: ticketLinks
