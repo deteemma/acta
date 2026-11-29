@@ -82,3 +82,11 @@ Les deux sont ajoutées à AS29b dans la spécification.
    - la ligne grisée ;
    - l'encadré ;
    - les intitulés des données lues.
+
+**Réponses de la responsable (29.11.2026).** Les six points sont acceptés tels que réalisés :
+1. Une exigence garde la langue fixée par D5, même après suppression de ses scénarios et de son Contexte.
+2. Le brouillon prend la langue de la première exigence lue au passage En cours ; la demande se poursuit.
+3. L'onglet « Assistant » reste sur une exigence qui a changé de type, sans « Reposer la question ».
+4. « Reposer la question » reprend les autres exigences encore valables.
+5. Les intitulés des données lues sont acceptés.
+6. La traduction anglaise est relue et acceptée.
