@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Faire le point, de bout en bout
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS11, AS19. Détail au [ticket 07](07-donnees-par-usage.md) ; textes au [ticket 08](08-maquette-du-panneau.md).
 

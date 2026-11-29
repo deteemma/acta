@@ -82,7 +82,12 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
 - **AS16** — **Faits calculés par ACTA**, en tête des données : date du jour ; jours de retard de chaque ticket non fermé dont l'échéance est passée ; jours restants avant la date de fin prévue (ou jours de dépassement) ; jours depuis le dernier changement de statut de chaque exigence ; décomptes du tableau de bord.
 - **AS17** — Les données sont **lues au passage En cours**, avec les droits de l'auteur, par les deux barrières de l'ADR 0006. Élément choisi supprimé entre-temps : Échouée, « l'élément choisi n'existe plus ». Exigence qui n'est plus de solution fonctionnelle (Gherkin) : Échouée, « l'élément choisi ne convient plus à cet usage ». Tout autre changement laisse la demande se poursuivre.
 - **AS18** — **Langue** : libellés fixes (statuts, types, noms BABOK, intitulés des rubriques) dans la langue d'ACTA de l'auteur ; textes saisis transmis tels quels.
-- **AS19** — **« L'initiative a changé depuis cet avis »** : un élément transmis modifié, ajouté ou supprimé après la date de lecture. Pour une page dont seule la liste a été transmise, seuls comptent un changement de titre, un ajout ou une suppression. Le passage du temps ne compte pas. Le signal nomme les éléments (« P-003 modifiée, EX-012 ajoutée, T-020 supprimé. »).
+- **AS19** — **« L'initiative a changé depuis cet avis »** : un élément transmis modifié, ajouté ou supprimé après la date de lecture. Pour une page dont seule la liste a été transmise, seuls comptent un changement de titre, un ajout ou une suppression. Le passage du temps ne compte pas. Le signal nomme les éléments (« P-003 modifiée, EX-012 ajoutée, T-020 supprimé. »). Décisions du 29.11.2026 (ticket 18) :
+  - seul compte ce qui a été transmis, comparé à l'état actuel lu avec les droits de l'auteur ; un retour à l'identique éteint le signal ;
+  - une partie prenante est nommée par son nom, la fiche (membres compris) par « fiche de l'initiative » ;
+  - les actions suggérées, la couverture BABOK et la date du statut des exigences ne comptent pas ;
+  - Gherkin : un scénario est nommé lui-même ; le Contexte, la langue ou l'ordre des scénarios donnent l'exigence modifiée ;
+  - un ticket s'accorde selon son type : action, question, décision, demande de changement au féminin ; risque, Epic et types ajoutés au masculin.
 - **AS20** — **Plafond** (paramètre AS32), sans aucune troncature :
   - à la création, une demande dont l'estimation (AS21) dépasse le plafond est refusée : « Trop de données pour cet usage : choisissez une page plus courte ou moins d'exigences. » ;
   - au passage En cours, un dépassement la rend Échouée, « données trop volumineuses ».
