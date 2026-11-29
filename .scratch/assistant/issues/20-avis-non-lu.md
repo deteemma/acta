@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Faire le point, de bout en bout
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS23, AS25. Détail au [ticket 08](08-maquette-du-panneau.md), complément du 27.11.2026.
 
