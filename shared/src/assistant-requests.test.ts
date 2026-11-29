@@ -160,7 +160,7 @@ test('référentiel BABOK pour Prochaines étapes, Faire le point et Préparer u
   );
 });
 
-test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans élément (AS22)', () => {
+test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans élément qui lit l’initiative (AS22)', () => {
   const request = (
     id: string,
     usage: AssistantUsage,
@@ -189,12 +189,15 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     latestAdvice([
       request('ancien', 'status_review', 'answered', '2026-11-20T10:00:00.000Z', '2026-11-20T10:05:00.000Z'),
       request('échoué', 'next_steps', 'failed', '2026-11-26T10:00:00.000Z', '2026-11-26T10:20:00.000Z'),
-      request('récent', 'free_question', 'answered', '2026-11-25T10:00:00.000Z', '2026-11-25T10:04:00.000Z'),
+      request('récent', 'next_steps', 'answered', '2026-11-25T10:00:00.000Z', '2026-11-25T10:04:00.000Z'),
       // Une demande sur un élément se range sur l'élément, pas sur l'initiative.
       request('page', 'review_page', 'answered', '2026-11-27T10:00:00.000Z', '2026-11-27T10:10:00.000Z'),
+      // La question libre ne lit pas l'initiative : elle n'est pas montrée (décision du 29.11.2026).
+      request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z', '2026-11-26T11:04:00.000Z'),
     ])?.id,
     'récent',
   );
+  assert.equal(latestAdvice([request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z')]), null);
   // Une réponse approfondie posée avant, arrivée après : c'est elle, le dernier avis.
   assert.equal(
     latestAdvice([

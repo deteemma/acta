@@ -485,7 +485,6 @@ export function LatestAdvice({ initiativeId }: { initiativeId: string }) {
       <p className="assistant-latest-usage">
         <strong>{t(`assistant.usage.${latest.usage}`)}</strong>
       </p>
-      {latest.question && <blockquote className="assistant-question-text">{latest.question}</blockquote>}
       <AdviceCard request={latest} advice={latest.advice} />
     </section>
   );

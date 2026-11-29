@@ -167,13 +167,15 @@ export const isAssistantRefusal = (value: unknown): value is AssistantRefusal =>
 /**
  * Dernier avis de l'initiative, montré à côté des actions suggérées (AS22) :
  * l'avis arrivé le plus récemment parmi les demandes qui se rangent sur
- * l'initiative. Une réponse approfondie posée avant une rapide peut arriver après elle.
+ * l'initiative et qui l'ont lue. La question libre, établie sans la lire, n'y
+ * figure pas (décision du 29.11.2026). Une réponse approfondie posée avant une
+ * rapide peut arriver après elle.
  */
 export function latestAdvice(requests: readonly AssistantRequestDto[]): AssistantRequestDto | null {
   const withoutElement: readonly AssistantUsage[] = USAGES_WITHOUT_ELEMENT;
   const arrivedAt = (r: AssistantRequestDto) => r.finishedAt ?? r.createdAt;
   return requests
-    .filter((r) => r.status === 'answered' && withoutElement.includes(r.usage))
+    .filter((r) => r.status === 'answered' && withoutElement.includes(r.usage) && readsInitiative(r.usage))
     .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
 }
 

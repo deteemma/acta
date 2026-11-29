@@ -42,7 +42,7 @@ Règles : [spécification](../spec.md) AS10, AS11, AS14, AS22, AS28, AS29. Déta
   - l'en-tête porte « Réponse établie sans lire votre initiative », sans rubrique « Données lues ».
 - **« Reposer la question »** : reprend l'usage, le mode et le texte de la question, tous modifiables.
 - **Tableau de bord, onglet « Actions suggérées »** :
-  - « Dernier avis de l'assistant » (titre de la maquette), avec l'usage et, pour une question libre, la question ;
+  - « Dernier avis de l'assistant » (titre de la maquette), avec l'usage ; question libre exclue (réponse 2 ci-dessous) ;
   - sur un écran large, deux colonnes côte à côte ; sur un écran étroit, l'un sous l'autre ;
   - rien quand il n'y a pas encore d'avis.
 - **Permissions** : `scripts/roles/34` couvre la question sur les deux barrières (API et base).
@@ -67,3 +67,7 @@ Règles : [spécification](../spec.md) AS10, AS11, AS14, AS22, AS28, AS29. Déta
    - le texte En cours de la question libre ;
    - « Latest assistant advice ».
 2. **Dernier avis et question libre** : le dernier avis peut être une réponse à une question libre, donc établie sans lire l'initiative. Il s'affiche alors à côté des actions suggérées, avec la mention « Réponse établie sans lire votre initiative ». Faut-il plutôt ne montrer que les avis qui ont lu l'initiative (Prochaines étapes, Faire le point) ?
+
+**Réponses de la responsable (29.11.2026).**
+1. Traduction anglaise relue et acceptée.
+2. Le dernier avis ne montre que les avis qui ont lu l'initiative : la question libre en est exclue. Fait (`latestAdvice`, `shared/src/assistant-requests.ts`, avec son test).
