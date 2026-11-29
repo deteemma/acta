@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Faire le point, de bout en bout
 
-**Status:** ready-for-human (réponses de la responsable du 29.11.2026 appliquées ; validation sur acta.localhost attendue)
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS10, AS14, AS17, AS21, AS22, AS29, AS30, « Points de vigilance » (contenu des pages). Détail aux tickets [06](06-choix-premier-lot.md) et [07](07-donnees-par-usage.md) ; textes au [ticket 08](08-maquette-du-panneau.md).
 
