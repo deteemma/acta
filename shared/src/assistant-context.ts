@@ -44,6 +44,8 @@ export interface AssistantContext {
     members: { name: string; role: InitiativeRole }[];
   };
   stakeholders: {
+    /** Identifiant, jamais transmis : il nomme la partie prenante dans le signal de changement (AS19). */
+    id: string;
     name: string;
     roles: StakeholderRole[];
     influence: StakeholderLevel | null;
@@ -69,6 +71,8 @@ export interface AssistantContext {
   }[];
   tickets: {
     reference: string;
+    /** Code du type, jamais transmis : il accorde le signal de changement (AS19). */
+    typeCode: string;
     /** Libellés du type et du statut. */
     type: string;
     title: string;

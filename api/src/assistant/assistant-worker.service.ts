@@ -14,6 +14,7 @@ import {
   isPageUsage,
   isRequirementUsage,
   type OfferedAssistantUsage,
+  type ReadElement,
   readsInitiative,
   runOutcome,
 } from '@app/shared';
@@ -171,6 +172,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       this.availability.markReachable();
       const started = await this.queue.markRunning(request.id, {
         readAt,
+        // Empreintes de ce qui a été transmis, pour le signal de changement (AS19) ; aucune pour la question libre (AS11).
+        readElements: prepared.elements,
         timeoutMinutes: applicableTimeoutMinutes(request.mode, settings),
         hermesRunId: runId,
       });
@@ -190,7 +193,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     usage: OfferedAssistantUsage,
     maxDataTokens: number,
   ): Promise<
-    | { kind: 'ok'; content: HermesRunContent }
+    | { kind: 'ok'; content: HermesRunContent; elements: ReadElement[] | null }
     | { kind: 'cancelled'; reason: AssistantCancellationReason }
     | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone' | 'elementUnsuitable'> }
   > {
@@ -207,12 +210,12 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
             ? // Toujours lue pour le brouillon Gherkin (gherkinDraftLanguage, AS29b).
               { usage, data: read.text, requirements: read.references, language: read.language! }
             : { usage, data: read.text };
-      return { kind: 'ok', content };
+      return { kind: 'ok', content, elements: read.elements };
     }
     const access = await this.queue.authorAccess(request.authorId, request.initiativeId);
     if (access !== 'ok') return { kind: 'cancelled', reason: access };
     // Toujours présente pour une question libre (contrainte de la migration 0040).
-    return { kind: 'ok', content: { usage, question: request.question ?? '' } };
+    return { kind: 'ok', content: { usage, question: request.question ?? '' }, elements: null };
   }
 
   /** Échouée, sans nouvelle tentative (AS7) ; le travail s'arrête et la session Hermes est supprimée. */

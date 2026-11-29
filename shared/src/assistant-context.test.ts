@@ -82,7 +82,7 @@ const data: AssistantContext = {
       { name: 'Marc Favre', role: 'contributor' },
     ],
   },
-  stakeholders: [{ name: 'Hélène Martin', roles: ['sponsor'], influence: 'high', interest: null }],
+  stakeholders: [{ id: 's1', name: 'Hélène Martin', roles: ['sponsor'], influence: 'high', interest: null }],
   needs: [
     {
       reference: 'DNF-BE-001',
@@ -109,6 +109,7 @@ const data: AssistantContext = {
   tickets: [
     {
       reference: 'DNF-AC-001',
+      typeCode: 'action',
       type: 'Action',
       title: 'Planifier l’approche',
       status: 'Terminée',
@@ -122,6 +123,7 @@ const data: AssistantContext = {
     },
     {
       reference: 'DNF-AC-004',
+      typeCode: 'action',
       type: 'Action',
       title: 'Atelier avec les responsables d’équipe',
       status: 'À faire',
@@ -135,6 +137,7 @@ const data: AssistantContext = {
     },
     {
       reference: 'DNF-QU-001',
+      typeCode: 'question',
       type: 'Question',
       title: 'Import automatique possible ?',
       status: 'Ouverte',

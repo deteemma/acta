@@ -8,7 +8,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type AssistantChange,
+  assistantChanges,
   canCancel,
+  hasChangeSignal,
   showsAssistantUnavailable,
   type AssistantRequestDto,
   type AssistantRequestStatus,
@@ -75,7 +78,22 @@ export class AssistantRequestsService {
         .where('author_id', '=', userId)
         .orderBy('created_at', 'desc')
         .execute();
-      return Promise.all(rows.map((row) => toDto(tx, row, this.availability.isUnreachable)));
+      const current = await this.data.currentElements(
+        tx,
+        initiativeId,
+        rows.flatMap(({ id, usage, status, read_elements, element_ids, locale }) =>
+          // Demandes passées En cours avant la migration 0044 : sans empreinte, sans signal.
+          hasChangeSignal(status, usage) && read_elements ? [{ id, usage, elementIds: element_ids, locale }] : [],
+        ),
+      );
+      return Promise.all(
+        rows.map((row) => {
+          const latest = current.get(row.id);
+          // Comparé à l'état actuel, lu avec les droits de l'auteur (AS19).
+          const changes = latest && row.read_elements ? assistantChanges(row.read_elements, latest) : [];
+          return toDto(tx, row, this.availability.isUnreachable, changes);
+        }),
+      );
     });
   }
 
@@ -223,6 +241,8 @@ async function toDto(
   tx: Tx,
   row: Selectable<AssistantRequestTable>,
   hermesUnreachable: boolean,
+  /** Signal de changement, calculé par la liste seule (AS19). */
+  changes: AssistantChange[] = [],
 ): Promise<AssistantRequestDto> {
   let queueAhead: number | null = null;
   if (row.status === 'pending') {
@@ -247,5 +267,6 @@ async function toDto(
     cancellationReason: row.cancellation_reason,
     queueAhead,
     assistantUnavailable: showsAssistantUnavailable(row.status, hermesUnreachable),
+    changes,
   };
 }

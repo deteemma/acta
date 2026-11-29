@@ -6,6 +6,7 @@ import {
   type AssistantSettings,
   type AssistantUsage,
   type Locale,
+  type ReadElement,
   UNFINISHED_STATUSES,
 } from '@app/shared';
 import { DatabaseService } from '../db/database.service.js';
@@ -50,7 +51,8 @@ export interface AssistantQueue {
     settings: AssistantSettings;
     pending: PendingRequest[];
   }>;
-  markRunning(id: string, run: { readAt: Date; timeoutMinutes: number; hermesRunId: string }): Promise<boolean>;
+  /** `readElements` : empreintes des éléments transmis (AS19) ; null pour la question libre (AS11). */
+  markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }): Promise<boolean>;
   answer(id: string, advice: string): Promise<boolean>;
   fail(id: string, reason: AssistantFailureReason): Promise<boolean>;
   cancel(id: string, reason: AssistantCancellationReason): Promise<boolean>;
@@ -117,11 +119,17 @@ export class DatabaseAssistantQueue implements AssistantQueue {
     });
   }
 
-  async markRunning(id: string, run: { readAt: Date; timeoutMinutes: number; hermesRunId: string }): Promise<boolean> {
+  async markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }): Promise<boolean> {
     const result = await this.database.asAssistantWorker((tx) =>
       tx
         .updateTable('assistant_request')
-        .set({ status: 'running', read_at: run.readAt, timeout_minutes: run.timeoutMinutes, hermes_run_id: run.hermesRunId })
+        .set({
+          status: 'running',
+          read_at: run.readAt,
+          ...(run.readElements && { read_elements: JSON.stringify(run.readElements) }),
+          timeout_minutes: run.timeoutMinutes,
+          hermes_run_id: run.hermesRunId,
+        })
         .where('id', '=', id)
         .where('status', '=', 'pending')
         .executeTakeFirst(),

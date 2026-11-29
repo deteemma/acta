@@ -2888,6 +2888,11 @@ details.ticket-type h5 {
   background: var(--tone-attention-bg);
   color: var(--tone-attention-fg);
 }
+/* Signal de changement (AS19) : une information, pas une mise en garde. */
+.assistant-changed {
+  background: var(--tone-progress-bg);
+  color: var(--tone-progress-fg);
+}
 .assistant-warning svg {
   flex: none;
   width: 1rem;

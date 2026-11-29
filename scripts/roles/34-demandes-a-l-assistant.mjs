@@ -208,6 +208,42 @@ await check('bruno retiré de l’initiative ne voit plus sa demande ; elle réa
     assert.equal(await visible(), 1);
   }),
 );
+if (installed) {
+  await check('signal de changement : l’avis nomme les éléments transmis modifiés ou supprimés depuis la lecture (AS19)', async () => {
+    // Demande Répondue enregistrée pour de bon : l'API doit la relire. L'autre initiative
+    // est supprimée en fin de section, avec elle.
+    const client = new pg.Client({ connectionString: env.DATABASE_URL });
+    await client.connect();
+    try {
+      const elements = JSON.stringify([
+        { kind: 'page', key: otherPage.reference, label: otherPage.reference, fingerprint: 'périmée' },
+        { kind: 'ticket', key: 'X-TA-999', label: 'X-TA-999', fingerprint: 'x' },
+      ]);
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.user_id', $1, true)`, [alice.sub]);
+      const { rows } = await client.query(
+        `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, mode, locale)
+         VALUES (gen_random_uuid(), $1, 'review_page', ARRAY[$2]::uuid[], 'quick', 'fr') RETURNING id`,
+        [asOtherInitiativeId, otherPage.id],
+      );
+      await client.query(`SELECT set_config('app.is_assistant_worker', 'true', true)`);
+      await client.query(
+        `UPDATE assistant_request SET status = 'running', read_at = now(), read_elements = $2::jsonb, timeout_minutes = 20,
+           hermes_run_id = 'run_signal' WHERE id = $1`,
+        [rows[0].id, elements],
+      );
+      await client.query(`UPDATE assistant_request SET status = 'answered', advice = 'Avis' WHERE id = $1`, [rows[0].id]);
+      await client.query('COMMIT');
+    } finally {
+      await client.end();
+    }
+    const r = await call(alice, 'GET', `/initiatives/${asOtherInitiativeId}/assistant-requests`);
+    assert.equal(r.status, 200);
+    const { changes } = r.body[0];
+    assert.deepEqual(changes.find((c) => c.element === 'page'), { element: 'page', label: otherPage.reference, change: 'modified' });
+    assert.deepEqual(changes.find((c) => c.element === 'ticket'), { element: 'ticket', label: 'X-TA-999', change: 'deleted' });
+  });
+}
 await check('alice archive l’initiative : les membres peuvent encore demander (AS1)', async () => {
   assert.equal((await call(alice, 'PUT', `/initiatives/${asInitiativeId}/archive`)).status, 200);
   if (installed) assert.equal((await call(chloe, 'GET', requests())).status, 200);
@@ -390,6 +426,29 @@ await check('l’auteur annule « par vous » seulement, sans toucher au travail
     await rejects(update(`status = 'cancelled', cancellation_reason = 'byAuthor', hermes_run_id = 'run_y'`), /traitement de fond/);
     await as(null, `UPDATE assistant_request SET status = 'answered', advice = 'Avis' WHERE id = $1`, [id], { worker: true });
     await rejects(update(`status = 'cancelled', cancellation_reason = 'byAuthor'`), /passage de statut refusé/);
+  }),
+);
+await check('empreintes du signal de changement : posées par le seul traitement de fond au passage En cours, figées ensuite, jamais pour une question libre (AS11, AS19)', () =>
+  inTransaction(async (as) => {
+    const elements = `'[{"kind":"ticket","key":"T","label":"T","fingerprint":"a"}]'::jsonb`;
+    const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    const update = (user, set, options) => as(user, `UPDATE assistant_request SET ${set} WHERE id = $1`, [id], options);
+    await rejects(update(chloe, `read_elements = ${elements}`), /row-level security|traitement de fond/);
+    await update(null, `status = 'running', read_at = now(), read_elements = ${elements}, timeout_minutes = 20, hermes_run_id = 'run_x'`, {
+      worker: true,
+    });
+    await rejects(update(null, `read_elements = '[]'::jsonb`, { worker: true }), /ne se modifie pas/);
+    await update(null, `status = 'answered', advice = 'Avis'`, { worker: true });
+    const { rows } = await as(chloe, 'SELECT read_elements FROM assistant_request WHERE id = $1', [id]);
+    assert.equal(rows[0].read_elements[0].key, 'T');
+
+    const free = (await as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, question, mode, locale)
+      VALUES (gen_random_uuid(), $1, 'free_question', 'Une question', 'quick', 'fr') RETURNING id`, [asInitiativeId])).rows[0].id;
+    await rejects(
+      as(null, `UPDATE assistant_request SET status = 'running', read_at = now(), read_elements = ${elements}, timeout_minutes = 20,
+        hermes_run_id = 'run_y' WHERE id = $1`, [free], { worker: true }),
+      /assistant_request_read_elements/,
+    );
   }),
 );
 await check('l’initiative supprimée emporte ses demandes (AS9)', () =>

@@ -241,6 +241,7 @@ const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): Assi
   cancellationReason: null,
   queueAhead: null,
   assistantUnavailable: false,
+  changes: [],
 });
 
 test('rangement : sans élément sur l’initiative ; sur une page, seulement celle d’où la demande est partie (AS22, décision du 26.11.2026)', () => {
@@ -319,6 +320,7 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     cancellationReason: null,
     queueAhead: null,
     assistantUnavailable: false,
+    changes: [],
   });
   assert.equal(latestAdvice([]), null);
   assert.equal(

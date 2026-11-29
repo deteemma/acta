@@ -6,6 +6,7 @@ import {
   ACTION_USAGES,
   type AssistantMode,
   type AssistantRequestDto,
+  assistantChangesText,
   ASSISTANT_MODES,
   canAskAgain,
   canCancel,
@@ -38,7 +39,7 @@ import {
   type UnfinishedRequestBody,
   USAGES_WITHOUT_ELEMENT,
 } from '@app/shared';
-import { AlertTriangle, ChevronDown, ChevronRight, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Info, RefreshCw, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
@@ -792,6 +793,7 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
   const { t, locale } = useI18n();
   // Question libre : sans date de lecture ni « Données lues » (AS11).
   const read = readsInitiative(request.usage);
+  const changed = assistantChangesText(locale, request.changes);
   return (
     <article className="assistant-advice">
       <header>
@@ -804,6 +806,13 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
           {t(`assistant.mode.${request.mode}`)}
         </small>
       </header>
+      {/* Signal de changement : éléments transmis modifiés depuis la lecture (AS19). */}
+      {changed && (
+        <p className="assistant-warning assistant-changed">
+          <RefreshCw aria-hidden="true" />
+          {changed}
+        </p>
+      )}
       {/* Mise en garde de la relecture de cohérence, ajoutée par ACTA, jamais demandée au modèle (AS30). */}
       {request.usage === 'review_page' && (
         <p className="assistant-warning">

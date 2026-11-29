@@ -15,6 +15,7 @@ import {
   type HermesRunRequest,
   hermesSessionId,
   type OfferedAssistantUsage,
+  type ReadElement,
   type ReadingAssistantUsage,
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
@@ -28,6 +29,9 @@ import {
   releaseHermesWork,
 } from './hermes-client.service.js';
 
+/** Empreintes rendues par la lecture (AS19). */
+const ELEMENTS: ReadElement[] = [{ kind: 'requirement', key: 'DNF-EX-001', label: 'DNF-EX-001', fingerprint: 'abc' }];
+
 interface StoredRequest {
   id: string;
   initiativeId: string;
@@ -38,6 +42,7 @@ interface StoredRequest {
   mode: AssistantMode;
   status: AssistantRequestStatus;
   readAt: Date | null;
+  readElements: ReadElement[] | null;
   timeoutMinutes: number | null;
   hermesRunId: string | null;
   advice: string | null;
@@ -60,6 +65,7 @@ class MemoryQueue implements AssistantQueue {
       mode: 'quick',
       status: 'pending',
       readAt: null,
+      readElements: null,
       timeoutMinutes: null,
       hermesRunId: null,
       advice: null,
@@ -113,7 +119,7 @@ class MemoryQueue implements AssistantQueue {
     return true;
   }
 
-  async markRunning(id: string, run: { readAt: Date; timeoutMinutes: number; hermesRunId: string }) {
+  async markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }) {
     return this.move(id, ['pending'], { status: 'running', ...run });
   }
   async answer(id: string, advice: string) {
@@ -167,7 +173,7 @@ class FakeHermes implements HermesPort {
 }
 
 class FakeReader implements AssistantReader {
-  result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', references: [] };
+  result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', references: [], elements: ELEMENTS };
   /** Lectures demandées, dans l'ordre. */
   readonly requests: ReadRequest[] = [];
   get usages(): ReadingAssistantUsage[] {
@@ -238,6 +244,8 @@ describe('passage En cours et envoi (AS37)', () => {
     await tick();
 
     assert.deepEqual(reader.usages, ['next_steps']);
+    // Empreintes des éléments transmis, notées avec la date de lecture (AS19).
+    assert.deepEqual(queue.get('r1').readElements, ELEMENTS);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées de l’initiative\n</donnees>'));
     assert.ok(body.input.includes('Propose les trois prochaines étapes'));
@@ -260,6 +268,8 @@ describe('question libre (AS11)', () => {
     assert.ok(!body.input.includes('<donnees>'));
     assert.ok(body.instructions.includes('Aucune donnée de l’initiative du BA ne t’est transmise'));
     assert.equal(queue.get('r1').status, 'running');
+    // Jamais de signal de changement sur son avis (AS11).
+    assert.equal(queue.get('r1').readElements, null);
   });
 
   test('perte d’accès au passage En cours : Annulée, rien n’est envoyé (AS8)', async () => {
@@ -277,7 +287,7 @@ describe('question libre (AS11)', () => {
 describe('usages sur une page (AS14, AS17, AS29)', () => {
   test('traçabilité sur deux pages : les pages choisies sont lues et nommées dans l’instruction', async () => {
     queue.add({ id: 'r1', usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'], mode: 'thorough' });
-    reader.result = { outcome: 'read', text: 'Données et pages', references: ['DNF-PA-003', 'DNF-PA-005'] };
+    reader.result = { outcome: 'read', text: 'Données et pages', references: ['DNF-PA-003', 'DNF-PA-005'], elements: ELEMENTS };
 
     await tick();
 
@@ -304,7 +314,7 @@ describe('usages sur une page (AS14, AS17, AS29)', () => {
 describe('Préparer un atelier (AS14, AS17, AS29)', () => {
   test('l’action choisie est lue et nommée dans l’instruction', async () => {
     queue.add({ id: 'r1', usage: 'prepare_workshop', elementIds: ['a-atelier'] });
-    reader.result = { outcome: 'read', text: 'Données et action', references: ['DNF-AC-007'] };
+    reader.result = { outcome: 'read', text: 'Données et action', references: ['DNF-AC-007'], elements: ELEMENTS };
 
     await tick();
 
@@ -330,7 +340,7 @@ describe('Préparer un atelier (AS14, AS17, AS29)', () => {
 describe('Brouillon Gherkin (AS14, AS17, AS29)', () => {
   test('les exigences choisies sont lues et nommées dans l’instruction, avec la langue du brouillon', async () => {
     queue.add({ id: 'r1', usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'], mode: 'thorough' });
-    reader.result = { outcome: 'read', text: 'Données et exigences', references: ['DNF-EX-004', 'DNF-EX-005'], language: 'en' };
+    reader.result = { outcome: 'read', text: 'Données et exigences', references: ['DNF-EX-004', 'DNF-EX-005'], language: 'en', elements: ELEMENTS };
 
     await tick();
 

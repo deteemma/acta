@@ -16,6 +16,8 @@ import {
   linkSide,
   type Locale,
   memberName,
+  type ReadElement,
+  readElements,
   type ReadingAssistantUsage,
   receivesBabok,
   type RequirementStatus,
@@ -43,7 +45,14 @@ export type AuthorAccess = 'ok' | 'accessLost' | 'accountDeactivated';
  * n'existe plus ; ou une exigence qui n'est plus de solution fonctionnelle.
  */
 export type ReadResult =
-  | { outcome: 'read'; text: string; references: string[]; language?: Locale }
+  | {
+      outcome: 'read';
+      text: string;
+      references: string[];
+      language?: Locale;
+      /** Empreintes des éléments transmis, pour le signal de changement (AS19). */
+      elements: ReadElement[];
+    }
   | { outcome: Exclude<AuthorAccess, 'ok'> }
   | { outcome: 'elementGone' }
   | { outcome: 'elementUnsuitable' };
@@ -93,28 +102,60 @@ export class AssistantContextService {
       if (chosenPages === null || chosenAction === null || chosenRequirements === null) return { outcome: 'elementGone' };
       // Exigence qui n'est plus de solution fonctionnelle (AS17).
       if (chosenRequirements === 'unsuitable') return { outcome: 'elementUnsuitable' };
-      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage), {
+      const data = {
+        ...(await this.readCommon(tx, initiativeId, locale, { babok: receivesBabok(usage), suggestedActions: true })),
         chosenPages,
         chosenAction: chosenAction ?? null,
         chosenRequirements,
-      });
+      };
       const text = assistantContextText(locale, data);
-      if (chosenAction) return { outcome: 'read', text, references: [chosenAction.reference] };
+      const elements = readElements(data);
+      if (chosenAction) return { outcome: 'read', text, references: [chosenAction.reference], elements };
       if (chosenRequirements.length > 0) {
         // Le brouillon a la langue de la première exigence choisie (AS29b).
-        return { outcome: 'read', text, references: chosenRequirements.map((r) => r.reference), language: chosenRequirements[0]!.language };
+        const language = chosenRequirements[0]!.language;
+        return { outcome: 'read', text, references: chosenRequirements.map((r) => r.reference), language, elements };
       }
-      return { outcome: 'read', text, references: chosenPages.map((p) => p.reference) };
+      return { outcome: 'read', text, references: chosenPages.map((p) => p.reference), elements };
     });
   }
 
-  private async readContext(
+  /**
+   * Empreintes de l'état actuel, pour comparer à celles de la lecture (AS19), sous
+   * la RLS de l'utilisateur de `tx`, l'auteur des demandes. Un élément choisi
+   * supprimé depuis est simplement absent : il apparaîtra « supprimé ». Les actions
+   * suggérées et le référentiel BABOK ne comptent pas : ils ne sont pas relus.
+   */
+  async currentElements(
+    tx: Tx,
+    initiativeId: string,
+    requests: readonly ({ id: string; locale: Locale } & ReadRequest)[],
+  ): Promise<Map<string, ReadElement[]>> {
+    // Partie commune lue une fois par langue : les libellés en dépendent.
+    const common = new Map<Locale, Awaited<ReturnType<AssistantContextService['readCommon']>>>();
+    const result = new Map<string, ReadElement[]>();
+    for (const { id, usage, elementIds, locale } of requests) {
+      if (!common.has(locale)) common.set(locale, await this.readCommon(tx, initiativeId, locale, { babok: false, suggestedActions: false }));
+      const chosenAction = isActionUsage(usage) ? await readChosenAction(tx, initiativeId, elementIds, locale) : null;
+      const chosenRequirements = isRequirementUsage(usage) ? await readChosenRequirements(tx, initiativeId, elementIds, locale, { partial: true }) : [];
+      const data: AssistantContext = {
+        ...common.get(locale)!,
+        chosenPages: isPageUsage(usage) ? ((await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability', { partial: true })) ?? []) : [],
+        chosenAction,
+        chosenRequirements: Array.isArray(chosenRequirements) ? chosenRequirements : [],
+      };
+      result.set(id, readElements(data));
+    }
+    return result;
+  }
+
+  /** Partie commune des données lues (AS14), avec le référentiel BABOK et les actions suggérées si demandés. */
+  private async readCommon(
     tx: Tx,
     initiativeId: string,
     locale: Locale,
-    withBabok: boolean,
-    chosen: Pick<AssistantContext, 'chosenPages' | 'chosenAction' | 'chosenRequirements'>,
-  ): Promise<AssistantContext> {
+    include: { babok: boolean; suggestedActions: boolean },
+  ): Promise<Omit<AssistantContext, 'chosenPages' | 'chosenAction' | 'chosenRequirements'>> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
     const ticketTypes = await loadTicketTypes(tx);
@@ -220,7 +261,7 @@ export class AssistantContextService {
       .execute();
     const pageReference = new Map(pages.map((p) => [p.id, p.reference]));
 
-    const suggested = initiative.archived_at ? [] : await this.suggestedActions.listIn(tx, initiativeId);
+    const suggested = initiative.archived_at || !include.suggestedActions ? [] : await this.suggestedActions.listIn(tx, initiativeId);
 
     /** Élément du référentiel, avec son numéro (« 3.1 Planifier… », « EA 5.1 … »). */
     const element = (list: readonly BabokElementDto[], id: string | null) => {
@@ -243,7 +284,7 @@ export class AssistantContextService {
         agileExtensionEnabled: initiative.agile_extension_enabled,
         members: members.map((m) => ({ name: name(m), role: m.role as InitiativeRole })),
       },
-      stakeholders: stakeholders.map((s) => ({ name: s.name, roles: s.roles, influence: s.influence, interest: s.interest })),
+      stakeholders: stakeholders.map((s) => ({ id: s.id, name: s.name, roles: s.roles, influence: s.influence, interest: s.interest })),
       needs: needs.map((n) => ({
         reference: n.reference,
         title: n.title,
@@ -277,6 +318,7 @@ export class AssistantContextService {
         const closed = isClosedTicketStatus(ticketTypes, t.type, t.status);
         return {
           reference: t.reference,
+          typeCode: t.type,
           type: ticketTypeLabel(ticketTypes, t.type, locale),
           title: t.title,
           status: ticketStatusLabel(ticketTypes, t.type, t.status, locale),
@@ -297,7 +339,7 @@ export class AssistantContextService {
         parent: p.parent_id ? (pageReference.get(p.parent_id) ?? null) : null,
       })),
       // Référentiel BABOK, selon l'usage (AS14).
-      babok: withBabok
+      babok: include.babok
         ? {
             tasks: babok.tasks.map((task) => ({ label: element(babok.tasks, task.id)!, covered: coveredTasks.has(task.id) })),
             agileHorizons: initiative.agile_extension_enabled
@@ -305,7 +347,6 @@ export class AssistantContextService {
               : null,
           }
         : null,
-      ...chosen,
     };
   }
 }
@@ -322,9 +363,11 @@ async function readChosenRequirements(
   initiativeId: string,
   requirementIds: readonly string[],
   locale: Locale,
+  /** Pour la comparaison (AS19) : les exigences encore présentes, quel que soit leur type. */
+  { partial = false } = {},
 ): Promise<AssistantContext['chosenRequirements'] | 'unsuitable' | null> {
   if (requirementIds.length === 0) return null;
-  const ids = [...requirementIds];
+  let ids = [...requirementIds];
   const rows = await tx
     .selectFrom('requirement as r')
     .leftJoin('gherkin_feature as f', 'f.requirement_id', 'r.id')
@@ -334,8 +377,12 @@ async function readChosenRequirements(
     .where('r.id', 'in', ids)
     .execute();
   const byId = new Map(rows.map((row) => [row.id, row]));
-  if (ids.some((id) => !byId.has(id))) return null;
-  if (rows.some((row) => !acceptsScenarios(row))) return 'unsuitable';
+  if (partial) ids = ids.filter((id) => byId.has(id));
+  else {
+    if (ids.some((id) => !byId.has(id))) return null;
+    if (rows.some((row) => !acceptsScenarios(row))) return 'unsuitable';
+  }
+  if (ids.length === 0) return [];
   const scenarios = await tx
     .selectFrom('gherkin_scenario')
     .select(['requirement_id', 'reference', 'title', 'text'])
@@ -446,18 +493,22 @@ async function readChosenAction(
 async function readChosenPages(
   tx: Tx,
   initiativeId: string,
-  pageIds: readonly string[],
+  requestedIds: readonly string[],
   withLinks: boolean,
+  /** Pour la comparaison (AS19) : les pages encore présentes. */
+  { partial = false } = {},
 ): Promise<AssistantContext['chosenPages'] | null> {
-  if (pageIds.length === 0) return null;
+  if (requestedIds.length === 0) return null;
   const rows = await tx
     .selectFrom('page')
     .select(['id', 'reference', 'title', 'content'])
     .where('initiative_id', '=', initiativeId)
-    .where('id', 'in', [...pageIds])
+    .where('id', 'in', [...requestedIds])
     .execute();
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const pageIds = partial ? requestedIds.filter((id) => byId.has(id)) : requestedIds;
   if (pageIds.some((id) => !byId.has(id))) return null;
+  if (pageIds.length === 0) return [];
 
   const linked = async () => {
     const ids = [...pageIds];

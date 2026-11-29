@@ -2,6 +2,7 @@
 // cycle de vie, file, délai, plafond des données lues. Règles écrites une seule
 // fois ici, appliquées par l'API (traitement de fond) et affichées par le web.
 import { z } from 'zod';
+import type { AssistantChange } from './assistant-changes.js';
 import { type Locale, LOCALES, translate } from './i18n.js';
 
 /** Les sept usages du premier lot (AS10), codes de la spécification. */
@@ -241,6 +242,12 @@ export interface AssistantRequestDto {
    * indisponible : votre demande partira dès son retour. » (AS38) ; faux sinon.
    */
   assistantUnavailable: boolean;
+  /**
+   * Répondue : éléments transmis modifiés, ajoutés ou supprimés depuis la date de
+   * lecture (AS19, assistantChangesText) ; vide sans changement, pour la question
+   * libre (AS11) et pour les autres statuts.
+   */
+  changes: AssistantChange[];
 }
 
 /**

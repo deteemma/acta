@@ -14,6 +14,7 @@ import type {
   NeedNature,
   PageDoc,
   PageTemplateOrigin,
+  ReadElement,
   ReferenceCategory,
   RequirementSnapshot,
   RequirementStatus,
@@ -275,6 +276,8 @@ export interface AssistantRequestTable {
   status: ColumnType<AssistantRequestStatus, AssistantRequestStatus | undefined, AssistantRequestStatus>;
   created_at: ColumnType<Date, never, never>;
   read_at: ColumnType<Date | null, never, Date | string>;
+  /** Empreintes des éléments transmis, au passage En cours (migration 0044, AS19). */
+  read_elements: ColumnType<ReadElement[] | null, never, string>;
   finished_at: ColumnType<Date | null, never, never>;
   timeout_minutes: ColumnType<number | null, never, number>;
   hermes_run_id: ColumnType<string | null, never, string>;
