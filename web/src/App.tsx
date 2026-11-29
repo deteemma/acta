@@ -600,10 +600,12 @@ function Shell({ user }: { user: User }) {
                     initiativeId={content.initiativeId}
                     onPage={content.onPage}
                     onAction={content.onAction}
+                    onRequirement={content.onRequirement}
                     initialUsage={content.usage}
                     initialMode={content.mode}
                     initialQuestion={content.question}
                     initialSecondPageId={content.secondPageId}
+                    initialOtherRequirementIds={content.otherRequirementIds}
                     onClose={close}
                   />
                 );

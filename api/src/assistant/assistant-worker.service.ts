@@ -12,6 +12,7 @@ import {
   isTimedOut,
   isOfferedAssistantUsage,
   isPageUsage,
+  isRequirementUsage,
   type OfferedAssistantUsage,
   readsInitiative,
   runOutcome,
@@ -191,18 +192,21 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   ): Promise<
     | { kind: 'ok'; content: HermesRunContent }
     | { kind: 'cancelled'; reason: AssistantCancellationReason }
-    | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone'> }
+    | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone' | 'elementUnsuitable'> }
   > {
     if (readsInitiative(usage)) {
       const read = await this.data.read(request.authorId, request.initiativeId, { usage, elementIds: request.elementIds }, request.locale);
-      if (read.outcome === 'elementGone') return { kind: 'failed', reason: 'elementGone' };
+      if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') return { kind: 'failed', reason: read.outcome };
       if (read.outcome !== 'read') return { kind: 'cancelled', reason: read.outcome };
       if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'failed', reason: 'dataTooLarge' };
       const content: HermesRunContent = isPageUsage(usage)
         ? { usage, data: read.text, pages: read.references }
         : isActionUsage(usage)
           ? { usage, data: read.text, action: read.references[0] ?? '' }
-          : { usage, data: read.text };
+          : isRequirementUsage(usage)
+            ? // Toujours lue pour le brouillon Gherkin (gherkinDraftLanguage, AS29b).
+              { usage, data: read.text, requirements: read.references, language: read.language! }
+            : { usage, data: read.text };
       return { kind: 'ok', content };
     }
     const access = await this.queue.authorAccess(request.authorId, request.initiativeId);

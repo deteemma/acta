@@ -13,6 +13,7 @@ import {
   exceedsDataLimit,
   FREE_QUESTION_MAX_LENGTH,
   freeSlots,
+  gherkinDraftLanguage,
   isFinalStatus,
   isThoroughAdvised,
   isTimedOut,
@@ -20,7 +21,9 @@ import {
   requestsOnInitiative,
   requestsOnAction,
   requestsOnPage,
+  requestsOnRequirement,
   questionLength,
+  sameGherkinLanguage,
   queuePositionMessage,
   readsInitiative,
   receivesBabok,
@@ -174,6 +177,32 @@ test('Préparer un atelier : une action, et une seule (AS10)', () => {
   assert.equal(ask([P1, P2]), false);
 });
 
+test('Brouillon Gherkin : de 1 à 3 exigences, distinctes (AS10)', () => {
+  const P3 = '33333333-3333-4333-8333-333333333333';
+  const ask = (elementIds?: string[]) =>
+    createAssistantRequestSchema.safeParse({ usage: 'draft_gherkin', locale: 'fr', elementIds }).success;
+  assert.equal(ask([P1]), true);
+  assert.equal(ask([P1, P2, P3]), true);
+  assert.equal(ask(undefined), false);
+  assert.equal(ask([]), false);
+  assert.equal(ask([P1, P1]), false);
+  assert.equal(ask([P1, P2, P3, '44444444-4444-4444-8444-444444444444']), false);
+});
+
+test('Brouillon Gherkin : langue de la fonctionnalité, sinon langue d’ACTA de l’auteur (décision du 29.11.2026)', () => {
+  assert.equal(gherkinDraftLanguage('en', 'fr'), 'en');
+  assert.equal(gherkinDraftLanguage(null, 'fr'), 'fr');
+  assert.equal(gherkinDraftLanguage(null, 'en'), 'en');
+});
+
+test('Brouillon Gherkin : seules s’ajoutent les exigences de même langue que la première choisie (AS29b)', () => {
+  // L'auteur écrit en français : une exigence sans langue compte comme française.
+  assert.equal(sameGherkinLanguage([{ featureLanguage: 'fr' }, { featureLanguage: null }], 'fr'), true);
+  assert.equal(sameGherkinLanguage([{ featureLanguage: null }, { featureLanguage: 'en' }], 'fr'), false);
+  assert.equal(sameGherkinLanguage([{ featureLanguage: null }, { featureLanguage: 'en' }], 'en'), true);
+  assert.equal(sameGherkinLanguage([{ featureLanguage: 'en' }], 'fr'), true);
+});
+
 test('les usages sans élément n’en portent aucun (AS10)', () => {
   const ask = (usage: string, elementIds?: string[]) =>
     createAssistantRequestSchema.safeParse({ usage, locale: 'fr', elementIds, ...(usage === 'free_question' && { question: 'Q ?' }) })
@@ -232,6 +261,14 @@ test('rangement : un atelier sur l’action à préparer, ni sur l’initiative 
   assert.deepEqual(requestsOnAction(requests, P1).map((r) => r.id), ['atelier']);
   assert.deepEqual(requestsOnAction(requests, P2), []);
   assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
+  assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point']);
+});
+
+test('rangement : un brouillon Gherkin seulement sur l’exigence d’où il est parti (décision du 26.11.2026)', () => {
+  const requests = [dto('point', 'status_review'), dto('atelier', 'prepare_workshop', [P1]), dto('gherkin', 'draft_gherkin', [P1, P2])];
+  assert.deepEqual(requestsOnRequirement(requests, P1).map((r) => r.id), ['gherkin']);
+  assert.deepEqual(requestsOnRequirement(requests, P2), []);
+  assert.deepEqual(requestsOnAction(requests, P1).map((r) => r.id), ['atelier']);
   assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point']);
 });
 

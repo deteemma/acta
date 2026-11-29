@@ -135,6 +135,7 @@ test('une exigence a son adresse, et chacun de ses onglets ; la Fiche est celle 
     [{ kind: 'requirement', initiativeId: ID, requirementId: ELEMENT, tab: 'trace' }, `${base}/trace`],
     [{ kind: 'requirement', initiativeId: ID, requirementId: ELEMENT, tab: 'links' }, `${base}/links`],
     [{ kind: 'requirement', initiativeId: ID, requirementId: ELEMENT, tab: 'history' }, `${base}/history`],
+    [{ kind: 'requirement', initiativeId: ID, requirementId: ELEMENT, tab: 'assistant' }, `${base}/assistant`],
   ] as const;
   for (const [screen, path] of cases) {
     assert.equal(screenPath(screen), path);

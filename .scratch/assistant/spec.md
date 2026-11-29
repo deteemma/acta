@@ -141,7 +141,7 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
 
   Mots-clés Gherkin : en français « Fonctionnalité, Contexte, Scénario, Soit, Quand, Alors, Et, Mais » ; en anglais « Feature, Background, Scenario, Given, When, Then, And, But ».
 
-- **AS29b** — Les exigences choisies pour un brouillon Gherkin doivent avoir une fonctionnalité de **même langue** (décision du 27.11.2026). Dans la fenêtre, les exigences d'une autre langue que la première choisie sont grisées, avec une ligne qui l'explique. Le brouillon a donc une seule langue.
+- **AS29b** — Les exigences choisies pour un brouillon Gherkin doivent avoir une fonctionnalité de **même langue** (décision du 27.11.2026). Dans la fenêtre, les exigences d'une autre langue que la première choisie sont grisées, avec une ligne qui l'explique : « Le brouillon n'a qu'une langue : seules les exigences en français, comme EX-004, peuvent s'ajouter. » (décision du 29.11.2026, ticket 17). Le brouillon a donc une seule langue. Une exigence dont la langue n'est pas encore fixée (ni scénario ni Contexte) compte pour la langue d'ACTA de l'auteur au moment de la demande (décision du 29.11.2026, ticket 17).
 
 - **AS30** — Les mises en garde (relecture de cohérence, brouillon Gherkin) et la phrase de nature sont **ajoutées par ACTA** autour de l'avis, avec les textes du ticket 08. Elles ne sont jamais demandées au modèle.
 - **AS31** — Les instructions sont des textes de l'application : toute modification passe par la responsable fonctionnelle, comme un libellé.

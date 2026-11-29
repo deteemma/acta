@@ -16,9 +16,13 @@ import {
   type AssistantUsage,
   type CreateAssistantRequest,
   exceedsDataLimit,
+  acceptsScenarios,
   isActionUsage,
   isClosedTicketStatus,
+  isRequirementUsage,
+  type Locale,
   readsInitiative,
+  sameGherkinLanguage,
   type UnfinishedRequestBody,
 } from '@app/shared';
 import { type Selectable, sql } from 'kysely';
@@ -115,6 +119,10 @@ export class AssistantRequestsService {
       await refuseIfUnfinished(tx);
       // Préparer un atelier : sur un ticket Action non fermé de l'initiative (AS10, AS22).
       if (isActionUsage(usage) && !(await isOpenAction(tx, initiativeId, elementIds[0]!))) throw new BadRequestException();
+      // Brouillon Gherkin : exigences de solution fonctionnelles de l'initiative, de même langue (AS10, AS29b).
+      if (isRequirementUsage(usage) && !(await areGherkinRequirements(tx, initiativeId, elementIds, locale))) {
+        throw new BadRequestException();
+      }
     });
 
     // Estimation à la création, sur les données lues avec les droits de l'auteur,
@@ -124,7 +132,7 @@ export class AssistantRequestsService {
     if (readsInitiative(usage)) {
       const read = await this.data.read(userId, initiativeId, { usage, elementIds }, locale);
       // Élément choisi introuvable dans l'initiative : la demande est mal formée.
-      if (read.outcome === 'elementGone') throw new BadRequestException();
+      if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') throw new BadRequestException();
       if (read.outcome !== 'read') throw new ForbiddenException();
       data = read.text;
     }
@@ -172,6 +180,27 @@ async function isOpenAction(tx: Tx, initiativeId: string, ticketId: string): Pro
     .where('type', '=', 'action')
     .executeTakeFirst();
   return row != null && !isClosedTicketStatus(await loadTicketTypes(tx), 'action', row.status);
+}
+
+/**
+ * Exigences de l'initiative lisibles par l'auteur, toutes de solution
+ * fonctionnelles, de la langue de la première (gherkinDraftLanguage, AS29b).
+ */
+async function areGherkinRequirements(tx: Tx, initiativeId: string, requirementIds: readonly string[], locale: Locale): Promise<boolean> {
+  const rows = await tx
+    .selectFrom('requirement as r')
+    .leftJoin('gherkin_feature as f', 'f.requirement_id', 'r.id')
+    .select(['r.id', 'r.type', 'r.subtype', 'f.language'])
+    .where('r.initiative_id', '=', initiativeId)
+    .where('r.id', 'in', [...requirementIds])
+    .execute();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const chosen = requirementIds.map((id) => byId.get(id));
+  if (chosen.some((row) => !row || !acceptsScenarios(row))) return false;
+  return sameGherkinLanguage(
+    chosen.map((row) => ({ featureLanguage: row!.language })),
+    locale,
+  );
 }
 
 /** Une seule demande non terminée par personne, toutes initiatives confondues (AS3). */

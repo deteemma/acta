@@ -56,6 +56,48 @@ await check('alice crée deux actions, dont une terminée, une question, et une 
   question = r.body;
 });
 
+// Exigences du brouillon Gherkin (ticket 17) : deux fonctionnelles sans langue, une
+// fonctionnelle en anglais (son premier scénario fixe la langue), une non fonctionnelle,
+// une fonctionnelle d'une autre initiative.
+let functionalA;
+let functionalB;
+let englishFunctional;
+let nonFunctional;
+let otherFunctional;
+await check('alice crée des exigences de solution, fonctionnelles ou non, en français, en anglais et ailleurs', async () => {
+  const needs = new Map();
+  const needOf = async (initiativeId) => {
+    if (!needs.has(initiativeId)) {
+      const r = await call(alice, 'POST', `/initiatives/${initiativeId}/needs`, { title: 'Remboursement', nature: 'problem' });
+      assert.equal(r.status, 201);
+      needs.set(initiativeId, r.body.id);
+    }
+    return needs.get(initiativeId);
+  };
+  const newRequirement = async (initiativeId, subtype) => {
+    const r = await call(alice, 'POST', `/initiatives/${initiativeId}/requirements`, {
+      title: 'Exigence',
+      statement: 'Énoncé.',
+      type: 'solution',
+      subtype,
+      needIds: [await needOf(initiativeId)],
+    });
+    assert.equal(r.status, 201);
+    return r.body;
+  };
+  functionalA = await newRequirement(asInitiativeId, 'functional');
+  functionalB = await newRequirement(asInitiativeId, 'functional');
+  englishFunctional = await newRequirement(asInitiativeId, 'functional');
+  const scenario = await call(alice, 'POST', `/initiatives/${asInitiativeId}/requirements/${englishFunctional.id}/scenarios`, {
+    title: 'Nominal',
+    text: 'Given a user',
+    language: 'en',
+  });
+  assert.equal(scenario.status, 201);
+  nonFunctional = await newRequirement(asInitiativeId, 'non_functional');
+  otherFunctional = await newRequirement(asOtherInitiativeId, 'functional');
+});
+
 if (installed) {
   await check('chloé (lectrice) lit ses demandes : 200, liste vide', async () => {
     const r = await call(chloe, 'GET', requests());
@@ -88,8 +130,18 @@ if (installed) {
     assert.equal((await post([otherAction.id])).status, 400);
     assert.equal((await post([pageA.id])).status, 400);
   });
-  await check('usage pas encore proposé, mode ou langue inconnus : 400', async () => {
-    assert.equal((await call(chloe, 'POST', requests(), { usage: 'draft_gherkin', mode: 'quick', locale: 'fr' })).status, 400);
+  await check('exigences du brouillon Gherkin absentes, en trop, non fonctionnelles, d’une autre initiative ou d’une autre langue : 400 (AS10, AS29b)', async () => {
+    const post = (elementIds, locale = 'fr') => call(chloe, 'POST', requests(), { usage: 'draft_gherkin', mode: 'thorough', locale, elementIds });
+    assert.equal((await post([])).status, 400);
+    assert.equal((await post([functionalA.id, functionalB.id, englishFunctional.id, nonFunctional.id])).status, 400);
+    assert.equal((await post([functionalA.id, functionalA.id])).status, 400);
+    assert.equal((await post([nonFunctional.id])).status, 400);
+    assert.equal((await post([otherFunctional.id])).status, 400);
+    assert.equal((await post([pageA.id])).status, 400);
+    // Sans langue fixée, une exigence prend la langue de l'auteur : ici le français.
+    assert.equal((await post([functionalA.id, englishFunctional.id])).status, 400);
+  });
+  await check('mode ou langue inconnus : 400', async () => {
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'lent', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'quick', locale: 'de' })).status, 400);
   });
@@ -259,6 +311,31 @@ await check('action à préparer : une action non fermée de l’initiative, ré
     await rejects(ask([doneAction.id]), /action non fermée inconnue/);
     const { rows } = await ask([action.id]);
     assert.deepEqual(rows[0].element_references, [action.reference]);
+  }),
+);
+await check('brouillon Gherkin : 1 à 3 exigences de solution fonctionnelles de même langue, références écrites par la base (AS10, AS29b, ticket 17)', () =>
+  inTransaction(async (as) => {
+    const ask = (elementIds, locale = 'fr') =>
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, element_references, mode, locale)
+        VALUES (gen_random_uuid(), $1, 'draft_gherkin', $2::uuid[], '{FAUSSE-REF}', 'thorough', $3) RETURNING id, element_references`,
+        [asInitiativeId, elementIds, locale]);
+    await rejects(ask([]), /assistant_request_element_count/);
+    await rejects(ask([functionalA.id, functionalB.id, englishFunctional.id, functionalA.id]), /assistant_request_element_count|en double/);
+    await rejects(ask([functionalA.id, functionalA.id]), /exigences choisies en double/);
+    await rejects(ask([nonFunctional.id]), /exigence de solution fonctionnelle inconnue/);
+    await rejects(ask([otherFunctional.id]), /exigence de solution fonctionnelle inconnue/);
+    await rejects(ask([pageA.id]), /exigence de solution fonctionnelle inconnue/);
+    await rejects(ask([functionalA.id, englishFunctional.id]), /langues différentes/);
+    const { rows } = await ask([functionalA.id, functionalB.id]);
+    assert.deepEqual(rows[0].element_references, [functionalA.reference, functionalB.reference]);
+  }),
+);
+await check('brouillon Gherkin en anglais : une exigence sans langue suit la langue de l’auteur (décision du 29.11.2026)', () =>
+  inTransaction(async (as) => {
+    const { rows } = await as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, mode, locale)
+      VALUES (gen_random_uuid(), $1, 'draft_gherkin', $2::uuid[], 'thorough', 'en') RETURNING element_references`,
+      [asInitiativeId, [englishFunctional.id, functionalA.id]]);
+    assert.deepEqual(rows[0].element_references, [englishFunctional.reference, functionalA.reference]);
   }),
 );
 await check('l’auteur ne fait pas avancer sa demande ; le traitement de fond, par les seuls passages permis (AS2)', () =>

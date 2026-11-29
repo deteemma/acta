@@ -10,13 +10,17 @@ import {
   canAskAgain,
   canCancel,
   DEFAULT_ASSISTANT_MODE,
+  enumeration,
   FREE_QUESTION_MAX_LENGTH,
   FREE_QUESTION_WARNING_LENGTH,
   type AssistantUsage,
+  GHERKIN_REQUIREMENT_COUNT,
+  gherkinDraftLanguage,
   isActionUsage,
   isFinalStatus,
   isOfferedAssistantUsage,
   isPageUsage,
+  isRequirementUsage,
   isThoroughAdvised,
   isValidAssistantRequest,
   latestAdvice,
@@ -28,6 +32,8 @@ import {
   queuePositionMessage,
   readsInitiative,
   receivesBabok,
+  REQUIREMENT_USAGES,
+  sameGherkinLanguage,
   sortByReference,
   type UnfinishedRequestBody,
   USAGES_WITHOUT_ELEMENT,
@@ -36,7 +42,14 @@ import { AlertTriangle, ChevronDown, ChevronRight, Info, Sparkles } from 'lucide
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
-import { type AssistantActionContext, type AssistantPageContext, Dialog, useDialogs } from './dialogs';
+import {
+  type AssistantActionContext,
+  type AssistantPageContext,
+  type AssistantRequirementContext,
+  Dialog,
+  type GherkinRequirementOption,
+  useDialogs,
+} from './dialogs';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDate } from './initiative-sheet';
@@ -82,16 +95,19 @@ export function useAssistantRequests(initiativeId: string): AssistantRequestDto[
 
 /**
  * Bouton de l'en-tête de l'écran de données (AS22) : initiative et tableau de
- * bord ; page, avec `onPage` ; ticket Action non fermé, avec `onAction`.
+ * bord ; page, avec `onPage` ; ticket Action non fermé, avec `onAction` ;
+ * exigence de solution fonctionnelle, avec `onRequirement`.
  */
 export function AskAssistantButton({
   initiativeId,
   onPage,
   onAction,
+  onRequirement,
 }: {
   initiativeId: string;
   onPage?: AssistantPageContext;
   onAction?: AssistantActionContext;
+  onRequirement?: AssistantRequirementContext;
 }) {
   const { t } = useI18n();
   const { open } = useDialogs();
@@ -99,7 +115,15 @@ export function AskAssistantButton({
   return (
     <button
       type="button"
-      onClick={() => open({ kind: 'askAssistant', initiativeId, ...(onPage && { onPage }), ...(onAction && { onAction }) })}
+      onClick={() =>
+        open({
+          kind: 'askAssistant',
+          initiativeId,
+          ...(onPage && { onPage }),
+          ...(onAction && { onAction }),
+          ...(onRequirement && { onRequirement }),
+        })
+      }
     >
       <Sparkles aria-hidden="true" />
       {t('assistant.ask')}
@@ -133,6 +157,7 @@ function transmittedLines(
   usage: AssistantUsage,
   references: readonly string[],
   t: (key: MessageKey, params?: Record<string, string>) => string,
+  locale: Locale,
 ): { sent: string[]; notSent: string[] } {
   const pages = references.join(` ${t('assistant.and')} `);
   const own: string[] = [];
@@ -141,6 +166,8 @@ function transmittedLines(
   else if (usage === 'check_traceability') own.push(t('assistant.sent.check_traceability', { pages }));
   // Préparer un atelier : l'action, puis la ligne BABOK (ticket 08).
   else if (isActionUsage(usage)) own.push(t('assistant.sent.prepare_workshop', { action: references[0] ?? '' }));
+  // Brouillon Gherkin : « Pour EX-004 : … », une ou plusieurs exigences (ticket 08).
+  else if (isRequirementUsage(usage)) own.push(t('assistant.sent.draft_gherkin', { requirements: enumeration(locale, references) }));
   if (receivesBabok(usage)) own.push(t('assistant.sent.babokTasks'));
   return {
     sent: [...own, ...SENT_COMMON.map((key) => t(key))],
@@ -165,12 +192,12 @@ function Transmitted({
   title: MessageKey;
   initiallyOpen: boolean;
   usage: AssistantUsage;
-  /** Références de l'élément choisi (pages ou action), dans l'ordre de la demande. */
+  /** Références de l'élément choisi (pages, action ou exigences), dans l'ordre de la demande. */
   references: readonly string[];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
-  const { sent, notSent } = transmittedLines(usage, references, t);
+  const { sent, notSent } = transmittedLines(usage, references, t, locale);
   return (
     <section className="assistant-transmitted">
       <button type="button" className="link assistant-disclosure" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -206,30 +233,45 @@ function Transmitted({
  * encadré, envoi, puis position dans la file. Depuis l'initiative, les usages
  * sans élément ; depuis une page (`onPage`), les usages sur une page, la page
  * déjà choisie et une seconde à ajouter pour la traçabilité ; depuis une action
- * (`onAction`), Préparer un atelier, seul usage, l'action déjà choisie (ticket 08).
+ * (`onAction`), Préparer un atelier, seul usage, l'action déjà choisie ; depuis
+ * une exigence (`onRequirement`), le brouillon Gherkin, seul usage, l'exigence
+ * déjà choisie et deux autres à ajouter, de même langue (ticket 08, AS29b).
  */
 export function AskAssistantDialog({
   initiativeId,
   onPage,
   onAction,
+  onRequirement,
   initialUsage = null,
   initialMode = DEFAULT_ASSISTANT_MODE,
   initialQuestion = '',
   initialSecondPageId = '',
+  initialOtherRequirementIds = [],
   onClose,
 }: {
   initiativeId: string;
   onPage?: AssistantPageContext | undefined;
   onAction?: AssistantActionContext | undefined;
-  /** Usage, mode, question et seconde page repris par « Reposer la question », modifiables avant l'envoi (AS7, AS12). */
+  onRequirement?: AssistantRequirementContext | undefined;
+  /**
+   * Usage, mode, question, seconde page et autres exigences repris par « Reposer
+   * la question », modifiables avant l'envoi (AS7, AS12).
+   */
   initialUsage?: OfferedAssistantUsage | null | undefined;
   initialMode?: AssistantMode | undefined;
   initialQuestion?: string | undefined;
   initialSecondPageId?: string | undefined;
+  initialOtherRequirementIds?: readonly string[] | undefined;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  const usages: readonly OfferedAssistantUsage[] = onAction ? ACTION_USAGES : onPage ? PAGE_USAGES : USAGES_WITHOUT_ELEMENT;
+  const usages: readonly OfferedAssistantUsage[] = onRequirement
+    ? REQUIREMENT_USAGES
+    : onAction
+      ? ACTION_USAGES
+      : onPage
+        ? PAGE_USAGES
+        : USAGES_WITHOUT_ELEMENT;
   // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'élément ; un usage
   // seul est déjà choisi, sans liste (« usage, s'il y en a plusieurs », ticket 08).
   const single = usages.length === 1 ? usages[0]! : null;
@@ -237,17 +279,29 @@ export function AskAssistantDialog({
   const [mode, setMode] = useState<AssistantMode>(initialMode);
   const [question, setQuestion] = useState(initialQuestion);
   const [secondPageId, setSecondPageId] = useState(initialSecondPageId);
+  // Deux exigences au plus à ajouter à celle d'origine (AS10) ; « » : aucune.
+  const [otherRequirementIds, setOtherRequirementIds] = useState<string[]>(() =>
+    Array.from({ length: GHERKIN_REQUIREMENT_COUNT.max - 1 }, (_, i) => initialOtherRequirementIds[i] ?? ''),
+  );
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
   const [sent, setSent] = useState<AssistantRequestDto | null>(null);
-  const submit = useUnsavedForm({ usage, mode, question, secondPageId }, send);
+  const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds }, send);
   // Pages choisies : la page d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
   const chosenPages =
     onPage && usage && isPageUsage(usage)
       ? [onPage.page, ...(usage === 'check_traceability' ? onPage.pages.filter((p) => p.id === secondPageId) : [])]
       : [];
   const chosenAction = onAction && usage && isActionUsage(usage) ? onAction.action : null;
-  const chosen = chosenAction ? [chosenAction] : chosenPages;
+  // Exigences choisies : celle d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
+  const chosenRequirements =
+    onRequirement && usage && isRequirementUsage(usage)
+      ? [
+          onRequirement.requirement,
+          ...otherRequirementIds.flatMap((id) => onRequirement.requirements.filter((r) => id && r.id === id)),
+        ]
+      : [];
+  const chosen = chosenAction ? [chosenAction] : chosenRequirements.length > 0 ? chosenRequirements : chosenPages;
   // La question n'accompagne que la question libre ; les règles de création décident de l'envoi (AS10, AS11).
   const input = usage && {
     usage,
@@ -256,7 +310,11 @@ export function AskAssistantDialog({
     ...(!readsInitiative(usage) && { question }),
     ...(chosen.length > 0 && { elementIds: chosen.map((e) => e.id) }),
   };
-  const ready = input != null && isValidAssistantRequest(input);
+  // Brouillon Gherkin : une seule langue (AS29b).
+  const ready =
+    input != null &&
+    isValidAssistantRequest(input) &&
+    (chosenRequirements.length === 0 || sameGherkinLanguage(chosenRequirements, locale));
 
   async function send(): Promise<boolean> {
     if (!input || !ready) return false;
@@ -312,6 +370,13 @@ export function AskAssistantDialog({
                 {chosenAction.reference} · {chosenAction.title}
               </p>
             </fieldset>
+          )}
+          {onRequirement && usage && isRequirementUsage(usage) && (
+            <RequirementChoice
+              onRequirement={onRequirement}
+              otherIds={otherRequirementIds}
+              onOtherIds={setOtherRequirementIds}
+            />
           )}
           <fieldset className="assistant-choices assistant-modes">
             <legend>{t('assistant.modeQuestion')}</legend>
@@ -386,6 +451,61 @@ function PageChoice({
             </option>
           ))}
         </select>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Exigences du brouillon Gherkin (AS10, AS29b, ticket 08) : celle d'où part la
+ * demande, déjà choisie ; deux autres facultatives parmi les exigences de
+ * solution fonctionnelles de l'initiative. Celles d'une autre langue que la
+ * première sont grisées, avec la ligne qui l'explique.
+ */
+function RequirementChoice({
+  onRequirement,
+  otherIds,
+  onOtherIds,
+}: {
+  onRequirement: AssistantRequirementContext;
+  otherIds: readonly string[];
+  onOtherIds: (ids: string[]) => void;
+}) {
+  const { t, locale } = useI18n();
+  const first = onRequirement.requirement;
+  const language = gherkinDraftLanguage(first.featureLanguage, locale);
+  const others = sortByReference(onRequirement.requirements.filter((r) => r.id !== first.id));
+  const otherLanguage = (r: GherkinRequirementOption) => !sameGherkinLanguage([first, r], locale);
+  const label = (r: { reference: string; title: string }) => `${r.reference} · ${r.title}`;
+  return (
+    <fieldset className="assistant-choices assistant-pages">
+      <legend>{t('assistant.pick.draft_gherkin')}</legend>
+      <p>{label(first)}</p>
+      {others.length > 0 &&
+        otherIds.map((id, index) => (
+          <select
+            key={index}
+            aria-label={t('assistant.pick.addOptional')}
+            value={id}
+            onChange={(e) => onOtherIds(otherIds.map((other, i) => (i === index ? e.target.value : other)))}
+          >
+            <option value="">{t('assistant.pick.addOptional')}</option>
+            {others.map((r) => (
+              <option
+                key={r.id}
+                value={r.id}
+                // Autre langue, ou déjà choisie dans l'autre liste.
+                disabled={otherLanguage(r) || otherIds.some((o, i) => i !== index && o === r.id)}
+              >
+                {label(r)}
+              </option>
+            ))}
+          </select>
+        ))}
+      {others.some(otherLanguage) && (
+        <small className="muted">
+          {t('assistant.pick.otherLanguage', { language: t(`gherkinLanguage.${language}`), reference: first.reference })}
+        </small>
       )}
     </fieldset>
   );
@@ -466,12 +586,15 @@ export function AssistantRequests({
   requests,
   onPage,
   onAction,
+  onRequirement,
 }: {
   requests: AssistantRequestDto[] | null;
   /** Onglet d'une page : « Reposer la question » repart d'elle. */
   onPage?: AssistantPageContext;
   /** Onglet d'une action encore non fermée : « Reposer la question » repart d'elle ; absent sinon. */
   onAction?: AssistantActionContext | undefined;
+  /** Onglet d'une exigence encore de solution fonctionnelle : « Reposer la question » repart d'elle ; absent sinon. */
+  onRequirement?: AssistantRequirementContext | undefined;
 }) {
   const { t } = useI18n();
   if (!requests) return <p>{t('common.loading')}</p>;
@@ -482,7 +605,14 @@ export function AssistantRequests({
         <p>{t('assistant.empty')}</p>
       ) : (
         requests.map((request, index) => (
-          <RequestCard key={request.id} request={request} initiallyOpen={index === 0} onPage={onPage} onAction={onAction} />
+          <RequestCard
+            key={request.id}
+            request={request}
+            initiallyOpen={index === 0}
+            onPage={onPage}
+            onAction={onAction}
+            onRequirement={onRequirement}
+          />
         ))
       )}
     </div>
@@ -494,11 +624,13 @@ function RequestCard({
   initiallyOpen,
   onPage,
   onAction,
+  onRequirement,
 }: {
   request: AssistantRequestDto;
   initiallyOpen: boolean;
   onPage: AssistantPageContext | undefined;
   onAction: AssistantActionContext | undefined;
+  onRequirement: AssistantRequirementContext | undefined;
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
@@ -511,7 +643,7 @@ function RequestCard({
       </summary>
       <div className="assistant-request-body">
         {request.question && <blockquote className="assistant-question-text">{request.question}</blockquote>}
-        {isPageUsage(request.usage) && (
+        {(isPageUsage(request.usage) || isRequirementUsage(request.usage)) && (
           <p className="muted">
             {t('assistant.chosenPages', {
               label: t(`assistant.pick.${request.usage}`),
@@ -522,10 +654,13 @@ function RequestCard({
         <RequestProgress request={request} />
         {request.status === 'answered' && request.advice && <AdviceCard request={request} advice={request.advice} />}
         {canCancel(request.status) && <CancelRequest request={request} />}
-        {/* Sur une action fermée depuis, plus d'atelier à préparer (AS22). */}
-        {canAskAgain(request.status) && (!isActionUsage(request.usage) || onAction) && (
-          <AskAgain request={request} onPage={onPage} onAction={onAction} />
-        )}
+        {/* Sur une action fermée depuis, plus d'atelier à préparer ; sur une exigence
+            qui n'est plus de solution fonctionnelle, plus de brouillon (AS22). */}
+        {canAskAgain(request.status) &&
+          (!isActionUsage(request.usage) || onAction) &&
+          (!isRequirementUsage(request.usage) || onRequirement) && (
+            <AskAgain request={request} onPage={onPage} onAction={onAction} onRequirement={onRequirement} />
+          )}
       </div>
     </details>
   );
@@ -572,27 +707,33 @@ function CancelRequest({ request }: { request: AssistantRequestDto }) {
 
 /**
  * « Reposer la question » : une nouvelle demande, même usage, mode, question et
- * seconde page, modifiables (AS7, AS12). Une seconde page supprimée depuis n'est
- * plus proposée.
+ * seconde page ou autres exigences, modifiables (AS7, AS12). Une seconde page ou
+ * une exigence supprimée depuis, ou qui n'est plus proposée, n'est pas reprise.
  */
 function AskAgain({
   request,
   onPage,
   onAction,
+  onRequirement,
 }: {
   request: AssistantRequestDto;
   onPage: AssistantPageContext | undefined;
   onAction: AssistantActionContext | undefined;
+  onRequirement: AssistantRequirementContext | undefined;
 }) {
   const { t } = useI18n();
   const { open } = useDialogs();
   const secondPageId = request.elementIds[1];
+  const otherRequirementIds = onRequirement
+    ? request.elementIds.slice(1).filter((id) => onRequirement.requirements.some((r) => r.id === id))
+    : [];
   const again = () =>
     open({
       kind: 'askAssistant',
       initiativeId: request.initiativeId,
       ...(onPage && { onPage }),
       ...(onAction && { onAction }),
+      ...(onRequirement && { onRequirement, otherRequirementIds }),
       ...(isOfferedAssistantUsage(request.usage) && { usage: request.usage }),
       mode: request.mode,
       ...(request.question != null && { question: request.question }),
@@ -668,6 +809,13 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
         <p className="assistant-warning">
           <AlertTriangle aria-hidden="true" />
           {t('assistant.caution.review_page')}
+        </p>
+      )}
+      {/* Mise en garde du brouillon Gherkin, ajoutée par ACTA (AS30). */}
+      {request.usage === 'draft_gherkin' && (
+        <p className="assistant-warning">
+          <AlertTriangle aria-hidden="true" />
+          {t('assistant.caution.draft_gherkin')}
         </p>
       )}
       <div className="assistant-advice-text">

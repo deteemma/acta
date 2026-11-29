@@ -297,7 +297,9 @@ export class RequirementsService {
       .leftJoin('requirement as p', 'p.id', 'r.parent_id')
       .leftJoin('app_user as cu', 'cu.id', 'r.created_by')
       .leftJoin('app_user as uu', 'uu.id', 'r.updated_by')
+      .leftJoin('gherkin_feature as f', 'f.requirement_id', 'r.id')
       .select([
+        'f.language as feature_language',
         'r.id',
         'r.initiative_id',
         'r.reference',
@@ -344,6 +346,7 @@ function toDto(r: RequirementRow, stakeholders: StakeholderRefDto[], needs: Need
       r.parent_id && r.parent_reference && r.parent_title
         ? { id: r.parent_id, reference: r.parent_reference, title: r.parent_title }
         : null,
+    featureLanguage: r.feature_language,
     createdAt: r.created_at.toISOString(),
     createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
     updatedAt: r.updated_at.toISOString(),

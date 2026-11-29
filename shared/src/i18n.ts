@@ -963,6 +963,7 @@ const fr = {
   'requirementTab.trace': 'Traçabilité',
   'requirementTab.links': 'Liens',
   'requirementTab.history': 'Historique',
+  'requirementTab.assistant': 'Assistant',
   'ticketTab.sheet': 'Fiche',
   'ticketTab.epic': 'Tickets de l’Epic',
   'ticketTab.links': 'Liens',
@@ -1214,6 +1215,17 @@ const fr = {
   // Préparer un atelier (ticket 16 ; textes du ticket 08).
   'assistant.pick.prepare_workshop': 'Action à préparer (non fermée)',
   'assistant.sent.prepare_workshop': 'La description de l’action {action}, ses parties prenantes concernées et ses liens',
+  // Brouillon de scénarios Gherkin (ticket 17 ; textes du ticket 08, ligne grisée
+  // choisie par la responsable le 29.11.2026).
+  'assistant.pick.draft_gherkin': 'De 1 à 3 exigences de solution fonctionnelles',
+  'assistant.pick.otherLanguage':
+    'Le brouillon n’a qu’une langue : seules les exigences en {language}, comme {reference}, peuvent s’ajouter.',
+  'assistant.sent.draft_gherkin': 'Pour {requirements} : les scénarios et le contexte existants, la langue de la fonctionnalité',
+  'assistant.caution.draft_gherkin':
+    'Brouillon à vérifier. Relisez chaque scénario (valeurs limites, règles, termes du domaine) avant de l’ajouter à une exigence : l’assistant ne l’ajoute jamais lui-même.',
+  // Langue d'une fonctionnalité, dans une phrase (« en français »).
+  'gherkinLanguage.fr': 'français',
+  'gherkinLanguage.en': 'anglais',
   'assistant.caution.review_page':
     'Relecture de cohérence. L’assistant repère les contradictions chiffrées et les points laissés en suspens. Il ne relève ni les défauts de rédaction, ni les erreurs de calcul, ni les termes vagues : « rien à signaler » ne vaut pas validation de la page.',
   // Instructions données au modèle (AS27 à AS29) : textes de l'application, modifiés
@@ -1233,6 +1245,9 @@ const fr = {
   // « La même instruction pour {page 1} et {page 2} » (AS29), mise au pluriel, suivie de la comparaison.
   'assistantInstructions.check_traceability_two':
     'Confronte les pages {page1} et {page2} aux besoins et aux exigences de l’initiative. Liste les contradictions entre une page et un besoin ou une exigence, en citant les deux ; les éléments des pages qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à une page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui. Compare aussi les deux pages entre elles : liste chaque contradiction, en citant les passages, et indique laquelle des deux pages devrait probablement être corrigée, ou quelle question poser et à qui.',
+  // {language} : langue de la fonctionnalité ; {keywords} : ses mots-clés (GHERKIN_DRAFT_KEYWORDS).
+  'assistantInstructions.draft_gherkin':
+    'Rédige un brouillon de scénarios Gherkin pour {requirements}, en {language}, avec les mots-clés de cette langue au début de chaque ligne ({keywords}). Couvre les cas nominaux et les cas limites, y compris les valeurs exactement égales à un seuil. Tiens compte des scénarios et du contexte existants, sans les répéter. Signale ce qui manque dans les exigences pour écrire des scénarios complets.',
   'assistantInstructions.prepare_workshop':
     'Aide le BA à préparer l’action {action}, d’après sa description, ses parties prenantes concernées et ses liens : objectif, participants (parmi les parties prenantes de l’initiative), déroulé proposé, questions à poser, points de vigilance.',
   'assistantInstructions.format':
@@ -1291,6 +1306,10 @@ const fr = {
   'assistantContext.linkedPages': 'Pages liées',
   'assistantContext.chosenAction': 'Action à préparer {reference} — {title}',
   'assistantContext.concernedStakeholders': 'Parties prenantes concernées',
+  'assistantContext.chosenRequirement': 'Exigence pour le brouillon Gherkin {reference} — {title}',
+  'assistantContext.featureLanguage': 'Langue de la fonctionnalité',
+  'assistantContext.background': 'Contexte',
+  'assistantContext.existingScenarios': 'Scénarios existants',
 } as const;
 
 export type MessageKey = keyof typeof fr;
@@ -2235,6 +2254,7 @@ const en: Record<MessageKey, string> = {
   'requirementTab.trace': 'Traceability',
   'requirementTab.links': 'Links',
   'requirementTab.history': 'History',
+  'requirementTab.assistant': 'Assistant',
   'ticketTab.sheet': 'Details',
   'ticketTab.epic': 'Tickets in this Epic',
   'ticketTab.links': 'Links',
@@ -2483,6 +2503,13 @@ const en: Record<MessageKey, string> = {
   'assistant.notSent.otherPageContents': 'The content of the other pages',
   'assistant.pick.prepare_workshop': 'Action to prepare (not closed)',
   'assistant.sent.prepare_workshop': 'The description of action {action}, its stakeholders concerned and its links',
+  'assistant.pick.draft_gherkin': '1 to 3 functional solution requirements',
+  'assistant.pick.otherLanguage': 'The draft has a single language: only requirements in {language}, like {reference}, can be added.',
+  'assistant.sent.draft_gherkin': 'For {requirements}: the existing scenarios and background, the language of the feature',
+  'assistant.caution.draft_gherkin':
+    'Draft to be checked. Review each scenario (boundary values, rules, domain terms) before adding it to a requirement: the assistant never adds it itself.',
+  'gherkinLanguage.fr': 'French',
+  'gherkinLanguage.en': 'English',
   'assistant.caution.review_page':
     'Consistency review. The assistant spots contradicting figures and points left open. It does not point out drafting flaws, calculation errors or vague terms: “nothing to report” does not mean the page is validated.',
   'assistantInstructions.general':
@@ -2499,6 +2526,8 @@ const en: Record<MessageKey, string> = {
     'Compare page {page} with the needs and requirements of the initiative. List the contradictions between the page and a need or a requirement, quoting both; the items of the page that no requirement covers; the needs, requirements and tickets linked to the page that it does not mention. For each point, state which item should probably be corrected, or which question to ask and to whom.',
   'assistantInstructions.check_traceability_two':
     'Compare pages {page1} and {page2} with the needs and requirements of the initiative. List the contradictions between a page and a need or a requirement, quoting both; the items of the pages that no requirement covers; the needs, requirements and tickets linked to a page that it does not mention. For each point, state which item should probably be corrected, or which question to ask and to whom. Also compare the two pages with each other: list each contradiction, quoting the passages, and state which of the two pages should probably be corrected, or which question to ask and to whom.',
+  'assistantInstructions.draft_gherkin':
+    'Write a draft of Gherkin scenarios for {requirements}, in {language}, with the keywords of that language at the start of each line ({keywords}). Cover the nominal cases and the edge cases, including values exactly equal to a threshold. Take the existing scenarios and background into account, without repeating them. Point out what is missing from the requirements to write complete scenarios.',
   'assistantInstructions.prepare_workshop':
     'Help the BA prepare action {action}, based on its description, its stakeholders concerned and its links: objective, participants (from the stakeholders of the initiative), proposed agenda, questions to ask, points to watch.',
   'assistantInstructions.format':
@@ -2556,6 +2585,10 @@ const en: Record<MessageKey, string> = {
   'assistantContext.linkedPages': 'Linked pages',
   'assistantContext.chosenAction': 'Action to prepare {reference} — {title}',
   'assistantContext.concernedStakeholders': 'Stakeholders concerned',
+  'assistantContext.chosenRequirement': 'Requirement for the Gherkin draft {reference} — {title}',
+  'assistantContext.featureLanguage': 'Feature language',
+  'assistantContext.background': 'Background',
+  'assistantContext.existingScenarios': 'Existing scenarios',
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { fr, en };

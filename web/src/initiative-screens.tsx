@@ -11,6 +11,8 @@ import {
   DASHBOARD_TABS,
   INITIATIVE_TABS,
   requestsOnInitiative,
+  requestsOnRequirement,
+  type RequirementDto,
   type InitiativeDto,
   type InitiativeScreen,
   type InitiativeTreeNode,
@@ -411,9 +413,18 @@ export function InitiativeDataScreen({
         );
       }
       const hasScenarios = acceptsScenarios(requirement);
+      // Assistant (AS22, AS25) : bouton sur une exigence de solution fonctionnelle ;
+      // onglet sur elle, ou sur une exigence qui a changé de type depuis un brouillon,
+      // pour en retrouver les avis ; absents sans assistant installé.
+      const requirementRequests = allAssistantRequests && requestsOnRequirement(allAssistantRequests, requirement.id);
+      const gherkinOption = (r: RequirementDto) => ({ id: r.id, reference: r.reference, title: r.title, featureLanguage: r.featureLanguage });
+      const onRequirement = hasScenarios
+        ? { requirement: gherkinOption(requirement), requirements: data.requirements.filter(acceptsScenarios).map(gherkinOption) }
+        : undefined;
+      const showsAssistant = assistantInstalled && (hasScenarios || (requirementRequests?.length ?? 0) > 0);
       // Scénarios : seulement pour une exigence de solution fonctionnelle ; sinon la Fiche.
       const asked = screen.kind === 'scenario' ? 'scenarios' : screen.tab;
-      const tab = asked === 'scenarios' && !hasScenarios ? 'sheet' : asked;
+      const tab = (asked === 'scenarios' && !hasScenarios) || (asked === 'assistant' && !showsAssistant) ? 'sheet' : asked;
       const node = path.at(-1);
       const scenarioCount = node?.children.filter((c) => c.ref.kind === 'scenario').length ?? 0;
       const base = { kind: 'requirement', initiativeId, requirementId: requirement.id } as const;
@@ -431,15 +442,20 @@ export function InitiativeDataScreen({
               </span>
             </>
           }
+          actions={assistantInstalled && onRequirement && <AskAssistantButton initiativeId={initiativeId} onRequirement={onRequirement} />}
           tabs={tabsOf(
-            REQUIREMENT_TABS.filter((id) => id !== 'scenarios' || hasScenarios),
+            REQUIREMENT_TABS.filter((id) => (id !== 'scenarios' || hasScenarios) && (id !== 'assistant' || showsAssistant)),
             'requirementTab',
-            hasScenarios ? { scenarios: scenarioCount } : {},
+            {
+              ...(hasScenarios && { scenarios: scenarioCount }),
+              ...(requirementRequests && { assistant: requirementRequests.length }),
+            },
           )}
           tab={tab}
           onTab={(next) => onNavigate({ ...base, tab: next })}
         >
           {initiative.archivedAt && <p className="notice">{t('initiative.archived')}</p>}
+          {tab === 'assistant' && <AssistantRequests requests={requirementRequests} onRequirement={onRequirement} />}
           <RequirementTabContent
             initiative={initiative}
             requirement={requirement}

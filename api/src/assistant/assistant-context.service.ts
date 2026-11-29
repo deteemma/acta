@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import {
+  acceptsScenarios,
   type AssistantContext,
   assistantContextText,
   babokSectionLabel,
   type BabokDto,
   type BabokElementDto,
   can,
+  gherkinDraftLanguage,
   type InitiativeRole,
   isActionUsage,
   isClosedTicketStatus,
   isPageUsage,
+  isRequirementUsage,
   linkSide,
   type Locale,
   memberName,
@@ -35,18 +38,23 @@ export type AuthorAccess = 'ok' | 'accessLost' | 'accountDeactivated';
 
 /**
  * Issue de la lecture (AS8, AS17) : les données lues, avec les références de
- * l'élément choisi (pages ou action) dans l'ordre de la demande ; les droits
- * perdus ; ou un élément choisi qui n'existe plus.
+ * l'élément choisi (pages, action ou exigences) dans l'ordre de la demande, et
+ * pour le brouillon Gherkin sa langue ; les droits perdus ; un élément choisi qui
+ * n'existe plus ; ou une exigence qui n'est plus de solution fonctionnelle.
  */
 export type ReadResult =
-  | { outcome: 'read'; text: string; references: string[] }
+  | { outcome: 'read'; text: string; references: string[]; language?: Locale }
   | { outcome: Exclude<AuthorAccess, 'ok'> }
-  | { outcome: 'elementGone' };
+  | { outcome: 'elementGone' }
+  | { outcome: 'elementUnsuitable' };
 
 /** Ce que la demande fait lire : son usage et l'élément choisi (AS14). */
 export interface ReadRequest {
   usage: ReadingAssistantUsage;
-  /** Élément choisi : les pages, la page d'origine en premier, ou l'action ; vide sans élément. */
+  /**
+   * Élément choisi : les pages ou les exigences, celle d'origine en premier, ou
+   * l'action ; vide sans élément.
+   */
   elementIds: readonly string[];
 }
 
@@ -80,11 +88,23 @@ export class AssistantContextService {
       if (access !== 'ok') return { outcome: access };
       const chosenPages = isPageUsage(usage) ? await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability') : [];
       const chosenAction = isActionUsage(usage) ? await readChosenAction(tx, initiativeId, elementIds, locale) : undefined;
+      const chosenRequirements = isRequirementUsage(usage) ? await readChosenRequirements(tx, initiativeId, elementIds, locale) : [];
       // Élément choisi supprimé entre-temps (AS17).
-      if (chosenPages === null || chosenAction === null) return { outcome: 'elementGone' };
-      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage), chosenPages, chosenAction ?? null);
-      const references = chosenAction ? [chosenAction.reference] : chosenPages.map((p) => p.reference);
-      return { outcome: 'read', text: assistantContextText(locale, data), references };
+      if (chosenPages === null || chosenAction === null || chosenRequirements === null) return { outcome: 'elementGone' };
+      // Exigence qui n'est plus de solution fonctionnelle (AS17).
+      if (chosenRequirements === 'unsuitable') return { outcome: 'elementUnsuitable' };
+      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage), {
+        chosenPages,
+        chosenAction: chosenAction ?? null,
+        chosenRequirements,
+      });
+      const text = assistantContextText(locale, data);
+      if (chosenAction) return { outcome: 'read', text, references: [chosenAction.reference] };
+      if (chosenRequirements.length > 0) {
+        // Le brouillon a la langue de la première exigence choisie (AS29b).
+        return { outcome: 'read', text, references: chosenRequirements.map((r) => r.reference), language: chosenRequirements[0]!.language };
+      }
+      return { outcome: 'read', text, references: chosenPages.map((p) => p.reference) };
     });
   }
 
@@ -93,8 +113,7 @@ export class AssistantContextService {
     initiativeId: string,
     locale: Locale,
     withBabok: boolean,
-    chosenPages: AssistantContext['chosenPages'],
-    chosenAction: AssistantContext['chosenAction'],
+    chosen: Pick<AssistantContext, 'chosenPages' | 'chosenAction' | 'chosenRequirements'>,
   ): Promise<AssistantContext> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
@@ -286,10 +305,54 @@ export class AssistantContextService {
               : null,
           }
         : null,
-      chosenPages,
-      chosenAction,
+      ...chosen,
     };
   }
+}
+
+/**
+ * Exigences choisies pour le brouillon Gherkin, dans l'ordre de la demande, sous
+ * la RLS de l'auteur (ticket 07, point 3) : la langue de leur fonctionnalité,
+ * sinon la langue d'ACTA de l'auteur (gherkinDraftLanguage), leur Contexte et
+ * leurs scénarios, dans leur ordre. Null si l'une n'existe plus ; « unsuitable »
+ * si l'une n'est plus de solution fonctionnelle (AS17).
+ */
+async function readChosenRequirements(
+  tx: Tx,
+  initiativeId: string,
+  requirementIds: readonly string[],
+  locale: Locale,
+): Promise<AssistantContext['chosenRequirements'] | 'unsuitable' | null> {
+  if (requirementIds.length === 0) return null;
+  const ids = [...requirementIds];
+  const rows = await tx
+    .selectFrom('requirement as r')
+    .leftJoin('gherkin_feature as f', 'f.requirement_id', 'r.id')
+    .leftJoin('gherkin_background as b', 'b.requirement_id', 'r.id')
+    .select(['r.id', 'r.reference', 'r.title', 'r.type', 'r.subtype', 'f.language', 'b.text as background'])
+    .where('r.initiative_id', '=', initiativeId)
+    .where('r.id', 'in', ids)
+    .execute();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  if (ids.some((id) => !byId.has(id))) return null;
+  if (rows.some((row) => !acceptsScenarios(row))) return 'unsuitable';
+  const scenarios = await tx
+    .selectFrom('gherkin_scenario')
+    .select(['requirement_id', 'reference', 'title', 'text'])
+    .where('initiative_id', '=', initiativeId)
+    .where('requirement_id', 'in', ids)
+    .orderBy('position')
+    .execute();
+  return ids.map((id) => {
+    const row = byId.get(id)!;
+    return {
+      reference: row.reference,
+      title: row.title,
+      language: gherkinDraftLanguage(row.language, locale),
+      background: row.background,
+      scenarios: scenarios.filter((s) => s.requirement_id === id).map(({ reference, title, text }) => ({ reference, title, text })),
+    };
+  });
 }
 
 /**

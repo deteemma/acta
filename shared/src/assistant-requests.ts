@@ -37,13 +37,44 @@ export type ActionAssistantUsage = (typeof ACTION_USAGES)[number];
 export const isActionUsage = (usage: AssistantUsage): usage is ActionAssistantUsage => ACTION_USAGES.some((u) => u === usage);
 
 /**
+ * Usages posés depuis une exigence de solution fonctionnelle (AS10, AS22) :
+ * l'exigence d'origine est déjà choisie, en premier, et l'avis s'y range ; deux
+ * autres peuvent s'ajouter (ticket 08).
+ */
+export const REQUIREMENT_USAGES = ['draft_gherkin'] as const satisfies readonly AssistantUsage[];
+export type RequirementAssistantUsage = (typeof REQUIREMENT_USAGES)[number];
+export const isRequirementUsage = (usage: AssistantUsage): usage is RequirementAssistantUsage =>
+  REQUIREMENT_USAGES.some((u) => u === usage);
+
+/** De 1 à 3 exigences de solution fonctionnelles pour le brouillon Gherkin (AS10). */
+export const GHERKIN_REQUIREMENT_COUNT = { min: 1, max: 3 } as const;
+
+/**
+ * Langue du brouillon pour une exigence : celle de sa fonctionnalité ; tant
+ * qu'elle n'est pas fixée (ni scénario ni Contexte, D5), la langue d'ACTA de
+ * l'auteur au moment de la demande (décision de la responsable du 29.11.2026).
+ */
+export const gherkinDraftLanguage = (featureLanguage: Locale | null, authorLocale: Locale): Locale =>
+  featureLanguage ?? authorLocale;
+
+/**
+ * Les exigences choisies ont-elles toutes la langue de la première (AS29b) ?
+ * Le brouillon n'a qu'une langue.
+ */
+export function sameGherkinLanguage(requirements: readonly { featureLanguage: Locale | null }[], authorLocale: Locale): boolean {
+  const [first, ...others] = requirements.map((r) => gherkinDraftLanguage(r.featureLanguage, authorLocale));
+  return others.every((language) => language === first);
+}
+
+/**
  * Usages déjà proposés : sans élément (tickets 12 et 14), sur une page
- * (ticket 15) et sur une action (ticket 16) ; le ticket 17 ajoute le Gherkin.
+ * (ticket 15), sur une action (ticket 16) et sur une exigence (ticket 17).
  */
 export const OFFERED_ASSISTANT_USAGES = [
   ...USAGES_WITHOUT_ELEMENT,
   ...PAGE_USAGES,
   ...ACTION_USAGES,
+  ...REQUIREMENT_USAGES,
 ] as const satisfies readonly AssistantUsage[];
 export type OfferedAssistantUsage = (typeof OFFERED_ASSISTANT_USAGES)[number];
 export const isOfferedAssistantUsage = (usage: AssistantUsage): usage is OfferedAssistantUsage =>
@@ -157,6 +188,13 @@ export const createAssistantRequestSchema = z
       }
     } else if (isActionUsage(usage)) {
       if (elementIds.length !== 1) ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'une action' });
+    } else if (isRequirementUsage(usage)) {
+      const { min, max } = GHERKIN_REQUIREMENT_COUNT;
+      if (elementIds.length < min || elementIds.length > max) {
+        ctx.addIssue({ code: 'custom', path: ['elementIds'], message: `de ${min} à ${max} exigences` });
+      } else if (new Set(elementIds).size !== elementIds.length) {
+        ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'exigences distinctes' });
+      }
     } else if (elementIds.length > 0) {
       ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'aucun élément pour cet usage' });
     }
@@ -246,6 +284,15 @@ export function requestsOnPage(requests: readonly AssistantRequestDto[], pageId:
 /** Demandes rangées sur une action : celles qui préparent son atelier (AS22). */
 export function requestsOnAction(requests: readonly AssistantRequestDto[], ticketId: string): AssistantRequestDto[] {
   return requests.filter((r) => isActionUsage(r.usage) && r.elementIds[0] === ticketId);
+}
+
+/**
+ * Demandes rangées sur une exigence : les brouillons Gherkin partis d'elle. Un
+ * brouillon sur plusieurs exigences se range seulement sur l'exigence d'où il
+ * est parti, la première choisie (décision de la responsable du 26.11.2026).
+ */
+export function requestsOnRequirement(requests: readonly AssistantRequestDto[], requirementId: string): AssistantRequestDto[] {
+  return requests.filter((r) => isRequirementUsage(r.usage) && r.elementIds[0] === requirementId);
 }
 
 /** La demande, telle qu'elle partirait, respecte-t-elle les règles de création (AS10, AS11) ? */

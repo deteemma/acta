@@ -161,6 +161,7 @@ const data: AssistantContext = {
   },
   chosenPages: [],
   chosenAction: null,
+  chosenRequirements: [],
 };
 
 const expectedFr = `## Faits calculés par ACTA
@@ -470,4 +471,76 @@ test('Préparer un atelier : instruction de l’usage, l’action nommée par sa
   );
   const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'prepare_workshop', mode: 'quick', data: 'D', action: 'DNF-AC-004' });
   assert.ok(en.input.includes('Help the BA prepare action DNF-AC-004, based on its description'));
+});
+
+test('Brouillon Gherkin : les exigences choisies, leur langue, leur Contexte et leurs scénarios existants (AS14, ticket 07)', () => {
+  const read = assistantContextText('fr', {
+    ...data,
+    chosenRequirements: [
+      {
+        reference: 'DNF-EX-004',
+        title: 'Plafond des notes de frais',
+        language: 'fr',
+        background: 'Soit un employé connecté',
+        scenarios: [{ reference: 'DNF-SC-001', title: 'Note sous le seuil', text: 'Quand il saisit 100 CHF\nAlors la note est acceptée' }],
+      },
+      { reference: 'DNF-EX-005', title: 'Validation', language: 'fr', background: null, scenarios: [] },
+    ],
+  });
+  assert.ok(
+    read.endsWith(
+      '## Exigence pour le brouillon Gherkin DNF-EX-004 — Plafond des notes de frais\n\n' +
+        '- Langue de la fonctionnalité : français\n' +
+        '- Contexte :\n  Soit un employé connecté\n' +
+        '- Scénarios existants :\n' +
+        '  - DNF-SC-001 — Note sous le seuil\n    Quand il saisit 100 CHF\n    Alors la note est acceptée\n\n' +
+        '## Exigence pour le brouillon Gherkin DNF-EX-005 — Validation\n\n' +
+        '- Langue de la fonctionnalité : français\n- Contexte : —\n- Scénarios existants : —\n',
+    ),
+  );
+});
+
+test('Brouillon Gherkin : libellés en anglais', () => {
+  const read = assistantContextText('en', {
+    ...data,
+    chosenRequirements: [{ reference: 'DNF-EX-004', title: 'Ceiling', language: 'en', background: null, scenarios: [] }],
+  });
+  assert.ok(
+    read.endsWith(
+      '## Requirement for the Gherkin draft DNF-EX-004 — Ceiling\n\n' +
+        '- Feature language: English\n- Background: —\n- Existing scenarios: —\n',
+    ),
+  );
+});
+
+test('Brouillon Gherkin : instruction de l’usage, avec les exigences, la langue de la fonctionnalité et ses mots-clés (AS29)', () => {
+  const body = hermesRunRequest({
+    requestId: 'r',
+    locale: 'fr',
+    usage: 'draft_gherkin',
+    mode: 'thorough',
+    data: 'D',
+    requirements: ['DNF-EX-004', 'DNF-EX-005', 'DNF-EX-006'],
+    language: 'en',
+  });
+  assert.equal(
+    body.input,
+    '<donnees>\nD\n</donnees>\n\n' +
+      'Rédige un brouillon de scénarios Gherkin pour DNF-EX-004, DNF-EX-005 et DNF-EX-006, en anglais, avec les mots-clés de cette langue au début de chaque ligne (Feature, Background, Scenario, Given, When, Then, And, But). Couvre les cas nominaux et les cas limites, y compris les valeurs exactement égales à un seuil. Tiens compte des scénarios et du contexte existants, sans les répéter. Signale ce qui manque dans les exigences pour écrire des scénarios complets.\n\n' +
+      FORMAT_FR,
+  );
+  const en = hermesRunRequest({
+    requestId: 'r',
+    locale: 'en',
+    usage: 'draft_gherkin',
+    mode: 'thorough',
+    data: 'D',
+    requirements: ['DNF-EX-004'],
+    language: 'fr',
+  });
+  assert.ok(
+    en.input.includes(
+      'Write a draft of Gherkin scenarios for DNF-EX-004, in French, with the keywords of that language at the start of each line (Fonctionnalité, Contexte, Scénario, Soit, Quand, Alors, Et, Mais).',
+    ),
+  );
 });

@@ -41,6 +41,24 @@ export interface AssistantActionContext {
   action: { id: string; reference: string; title: string };
 }
 
+/** Exigence telle que la fenêtre du brouillon Gherkin la propose. */
+export interface GherkinRequirementOption {
+  id: string;
+  reference: string;
+  title: string;
+  /** Langue de la fonctionnalité, null tant qu'elle n'est pas fixée (D5). */
+  featureLanguage: Locale | null;
+}
+
+/**
+ * Exigence de solution fonctionnelle d'où part le brouillon Gherkin, et les
+ * autres exigences de solution fonctionnelles de l'initiative, à ajouter (AS10, AS22).
+ */
+export interface AssistantRequirementContext {
+  requirement: GherkinRequirementOption;
+  requirements: readonly GherkinRequirementOption[];
+}
+
 /** Ce qu'une fenêtre de dialogue peut afficher. */
 export type DialogContent =
   | { kind: 'palette' }
@@ -62,20 +80,23 @@ export type DialogContent =
   | { kind: 'createScenario'; initiativeId: string; requirementId: string; language: Locale }
   /**
    * « Demander à l'assistant » depuis l'initiative ou son tableau de bord, ou
-   * depuis une page, avec `onPage`, ou depuis une action non fermée, avec
-   * `onAction` (AS22) ; avec `usage`, `mode`, `question` et
-   * `secondPageId`, « Reposer la question » d'une demande Échouée, repris et
-   * modifiables (AS7, AS12).
+   * depuis une page, avec `onPage`, depuis une action non fermée, avec
+   * `onAction`, ou depuis une exigence de solution fonctionnelle, avec
+   * `onRequirement` (AS22) ; avec `usage`, `mode`, `question`, `secondPageId` et
+   * `otherRequirementIds`, « Reposer la question » d'une demande Échouée, repris
+   * et modifiables (AS7, AS12).
    */
   | {
       kind: 'askAssistant';
       initiativeId: string;
       onPage?: AssistantPageContext;
       onAction?: AssistantActionContext;
+      onRequirement?: AssistantRequirementContext;
       usage?: OfferedAssistantUsage;
       mode?: AssistantMode;
       question?: string;
       secondPageId?: string;
+      otherRequirementIds?: string[];
     };
 
 interface Entry {

@@ -2,6 +2,7 @@
 // du BABOK, identifiée par une référence (references.ts). Règles écrites une
 // seule fois ici, appliquées par l'API et reproduites par la base (migration 0013).
 import { z } from 'zod';
+import type { Locale } from './i18n.js';
 import { needIdsSchema, type NeedRefDto } from './needs.js';
 import type { RequirementStatus } from './requirement-statuses.js';
 import type { MemberNameDto } from './schemas.js';
@@ -150,6 +151,11 @@ export interface RequirementDto {
   /** Besoins liés, par référence. */
   needs: NeedRefDto[];
   parent: RequirementRefDto | null;
+  /**
+   * Langue de la fonctionnalité Gherkin (D5), null tant qu'elle n'est pas fixée ;
+   * sert au choix des exigences d'un brouillon Gherkin (AS29b).
+   */
+  featureLanguage: Locale | null;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

@@ -28,8 +28,12 @@ export type StakeholderTab = (typeof STAKEHOLDER_TABS)[number];
 /** Onglets d'un besoin : Fiche, Exigences, Liens. */
 export const NEED_TABS = ['sheet', 'requirements', 'links'] as const;
 export type NeedTab = (typeof NEED_TABS)[number];
-/** Onglets d'une exigence : Fiche, Scénarios (fonctionnelle seulement), Traçabilité, Liens, Historique. */
-export const REQUIREMENT_TABS = ['sheet', 'scenarios', 'trace', 'links', 'history'] as const;
+/**
+ * Onglets d'une exigence : Fiche, Scénarios (fonctionnelle seulement), Traçabilité,
+ * Liens, Historique, Assistant (brouillons Gherkin de l'auteur partis d'elle, AS22 ;
+ * absent sans assistant installé, AS25).
+ */
+export const REQUIREMENT_TABS = ['sheet', 'scenarios', 'trace', 'links', 'history', 'assistant'] as const;
 export type RequirementTab = (typeof REQUIREMENT_TABS)[number];
 /**
  * Onglets d'un ticket, de tout type : Fiche, Tickets de l'Epic (Epic seulement),

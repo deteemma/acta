@@ -20,6 +20,7 @@ function requirement(fields: Partial<RequirementDto> & { reference: string }): R
     stakeholders: [],
     needs: [],
     parent: null,
+    featureLanguage: null,
     createdAt: '2026-10-20T12:00:00.000Z',
     createdBy: alice,
     updatedAt: '2026-10-20T12:00:00.000Z',

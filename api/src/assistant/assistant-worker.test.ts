@@ -327,6 +327,42 @@ describe('Préparer un atelier (AS14, AS17, AS29)', () => {
   });
 });
 
+describe('Brouillon Gherkin (AS14, AS17, AS29)', () => {
+  test('les exigences choisies sont lues et nommées dans l’instruction, avec la langue du brouillon', async () => {
+    queue.add({ id: 'r1', usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'], mode: 'thorough' });
+    reader.result = { outcome: 'read', text: 'Données et exigences', references: ['DNF-EX-004', 'DNF-EX-005'], language: 'en' };
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'] }]);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<donnees>\nDonnées et exigences\n</donnees>'));
+    assert.ok(body.input.includes('Rédige un brouillon de scénarios Gherkin pour DNF-EX-004 et DNF-EX-005, en anglais'));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('exigence supprimée : Échouée « l’élément choisi n’existe plus », rien n’est envoyé', async () => {
+    queue.add({ id: 'r1', usage: 'draft_gherkin', elementIds: ['e-supprimee'] });
+    reader.result = { outcome: 'elementGone' };
+
+    await tick();
+
+    assert.equal(queue.get('r1').failureReason, 'elementGone');
+    assert.equal(hermes.started.length, 0);
+  });
+
+  test('exigence qui n’est plus de solution fonctionnelle : Échouée « l’élément choisi ne convient plus à cet usage »', async () => {
+    queue.add({ id: 'r1', usage: 'draft_gherkin', elementIds: ['e-devenue-metier'] });
+    reader.result = { outcome: 'elementUnsuitable' };
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'failed');
+    assert.equal(queue.get('r1').failureReason, 'elementUnsuitable');
+    assert.equal(hermes.started.length, 0);
+  });
+});
+
 describe('Hermes injoignable avant l’envoi (AS38)', () => {
   test('la demande reste En attente et l’indisponibilité est signalée, puis elle part à son retour', async () => {
     queue.add({ id: 'r1' });

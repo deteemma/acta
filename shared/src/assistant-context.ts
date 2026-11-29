@@ -8,6 +8,7 @@ import type {
   OfferedAssistantUsage,
   PageAssistantUsage,
   ReadingAssistantUsage,
+  RequirementAssistantUsage,
 } from './assistant-requests.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
 import type { LinkSide } from './links.js';
@@ -126,6 +127,19 @@ export interface AssistantContext {
       pages: string[];
     };
   } | null;
+  /**
+   * Exigences choisies pour le brouillon Gherkin (AS14, ticket 07, point 3), dans
+   * l'ordre de la demande : la langue de leur fonctionnalité (gherkinDraftLanguage),
+   * leur Contexte et leurs scénarios existants, dans leur ordre. Leur énoncé est
+   * dans la partie commune. Vide pour les autres usages.
+   */
+  chosenRequirements: {
+    reference: string;
+    title: string;
+    language: Locale;
+    background: string | null;
+    scenarios: { reference: string; title: string; text: string }[];
+  }[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -368,6 +382,28 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     );
   }
 
+  // Exigences du brouillon Gherkin : langue, Contexte, scénarios existants (ticket 07, point 3).
+  const indented = (text: string, pad: string) => text.split(/\r?\n/).map((line) => `${pad}${line}`);
+  for (const requirement of data.chosenRequirements) {
+    const background = requirement.background?.trim()
+      ? [`- ${t('assistantContext.background')}${colon(locale).trimEnd()}`, ...indented(requirement.background, '  ')]
+      : [`- ${t('assistantContext.background')}${colon(locale)}${EMPTY}`];
+    const scenarios = requirement.scenarios.length
+      ? [
+          `- ${t('assistantContext.existingScenarios')}${colon(locale).trimEnd()}`,
+          ...requirement.scenarios.flatMap((s) => [`  - ${s.reference} — ${s.title}`, ...(s.text.trim() ? indented(s.text, '    ') : [])]),
+        ]
+      : [`- ${t('assistantContext.existingScenarios')}${colon(locale)}${EMPTY}`];
+    lines.push(
+      `## ${t('assistantContext.chosenRequirement', { reference: requirement.reference, title: requirement.title })}`,
+      '',
+      `- ${t('assistantContext.featureLanguage')}${colon(locale)}${t(`gherkinLanguage.${requirement.language}`)}`,
+      ...background,
+      ...scenarios,
+      '',
+    );
+  }
+
   return lines.join('\n');
 }
 
@@ -475,9 +511,17 @@ export const hermesSessionId = (requestId: string) => `acta-${requestId}`;
 /** Ce que porte le message : les données lues, ou la question libre, qui n'en transmet aucune (AS11). */
 export type HermesRunContent =
   | {
-      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage | ActionAssistantUsage>;
+      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage | ActionAssistantUsage | RequirementAssistantUsage>;
       /** Texte des données lues (assistantContextText). */
       data: string;
+    }
+  | {
+      usage: RequirementAssistantUsage;
+      data: string;
+      /** Références des exigences choisies, dans l'ordre de la demande, nommées dans l'instruction (AS29). */
+      requirements: string[];
+      /** Langue du brouillon, celle de la première exigence choisie (AS29b, gherkinDraftLanguage). */
+      language: Locale;
     }
   | {
       usage: ActionAssistantUsage;
@@ -497,7 +541,19 @@ export type HermesRunContent =
       question: string;
     };
 
-/** Instruction de l'usage (AS29), les références des pages choisies remplacées par ACTA. */
+/** Mots-clés Gherkin cités par l'instruction du brouillon, selon la langue de la fonctionnalité (AS29). */
+export const GHERKIN_DRAFT_KEYWORDS: Record<Locale, string> = {
+  fr: 'Fonctionnalité, Contexte, Scénario, Soit, Quand, Alors, Et, Mais',
+  en: 'Feature, Background, Scenario, Given, When, Then, And, But',
+};
+
+/** « A », « A et B », « A, B et C » (en anglais « and »). */
+export function enumeration(locale: Locale, items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} ${translate(locale, 'assistant.and')} ${items.at(-1)}`;
+}
+
+/** Instruction de l'usage (AS29), les références des éléments choisis remplacées par ACTA. */
 function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { usage: 'free_question' }>): string {
   if (content.usage === 'review_page') return translate(locale, 'assistantInstructions.review_page', { page: content.pages[0] ?? '' });
   if (content.usage === 'check_traceability') {
@@ -507,6 +563,13 @@ function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { u
       : translate(locale, 'assistantInstructions.check_traceability', { page: page1 });
   }
   if (content.usage === 'prepare_workshop') return translate(locale, 'assistantInstructions.prepare_workshop', { action: content.action });
+  if (content.usage === 'draft_gherkin') {
+    return translate(locale, 'assistantInstructions.draft_gherkin', {
+      requirements: enumeration(locale, content.requirements),
+      language: translate(locale, `gherkinLanguage.${content.language}`),
+      keywords: GHERKIN_DRAFT_KEYWORDS[content.language],
+    });
+  }
   return translate(locale, `assistantInstructions.${content.usage}`);
 }
 
