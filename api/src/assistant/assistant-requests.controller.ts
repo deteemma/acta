@@ -3,6 +3,7 @@ import {
   type AssistantRequestDto,
   type CreateAssistantRequest,
   createAssistantRequestSchema,
+  type UnreadAdviceListDto,
 } from '@app/shared';
 import { type AuthenticatedUser, CurrentUser } from '../auth/authenticated-user.js';
 import { AppConfig } from '../config/app-config.js';
@@ -55,6 +56,19 @@ export class AssistantRequestsController {
     return this.requests.cancel(user.id, initiativeId, requestId);
   }
 
+  /** Ouvrir la carte de son avis, ce qui le marque comme lu (AS23) ; seul l'auteur la voit (AS9). */
+  @Post(':requestId/open')
+  @HttpCode(204)
+  @RequireInitiativeRole('openAssistantAdvice')
+  async open(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<void> {
+    this.requireInstalled();
+    await this.requests.open(user.id, initiativeId, requestId);
+  }
+
   /** Effacer définitivement sa demande, annulée d'abord si elle n'est pas terminée (AS9). */
   @Delete(':requestId')
   @HttpCode(204)
@@ -82,5 +96,25 @@ export class AssistantRequestsController {
 
   private requireInstalled(): void {
     if (!this.config.assistant) throw new NotFoundException();
+  }
+}
+
+/**
+ * Compteur global des avis non lus (AS23), toutes initiatives confondues : les
+ * siens seulement, sur les initiatives dont on est encore membre (RLS). Hors de
+ * toute initiative, donc sans garde d'initiative, comme les alertes. Sans
+ * assistant installé, la route n'existe pas (AS25).
+ */
+@Controller('assistant-requests')
+export class UnreadAdviceController {
+  constructor(
+    private readonly requests: AssistantRequestsService,
+    private readonly config: AppConfig,
+  ) {}
+
+  @Get('unread')
+  unread(@CurrentUser() user: AuthenticatedUser): Promise<UnreadAdviceListDto> {
+    if (!this.config.assistant) throw new NotFoundException();
+    return this.requests.unread(user.id);
   }
 }

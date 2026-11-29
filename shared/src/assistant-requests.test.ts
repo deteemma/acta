@@ -21,7 +21,9 @@ import {
   isFinalStatus,
   isThoroughAdvised,
   isTimedOut,
+  isUnread,
   latestAdvice,
+  placedOn,
   requestsOnInitiative,
   requestsOnAction,
   requestsOnPage,
@@ -33,6 +35,10 @@ import {
   receivesBabok,
   runOutcome,
   showsAssistantUnavailable,
+  type UnreadAdviceDto,
+  unreadByInitiative,
+  unreadCountText,
+  unreadDestination,
 } from './assistant-requests.js';
 
 test('annulation par l’auteur tant que la demande n’est pas terminée (AS6)', () => {
@@ -254,6 +260,7 @@ const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): Assi
   advice: 'Avis',
   failureReason: null,
   cancellationReason: null,
+  openedAt: null,
   queueAhead: null,
   assistantUnavailable: false,
   changes: [],
@@ -352,6 +359,7 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     advice: status === 'answered' ? 'Avis' : null,
     failureReason: null,
     cancellationReason: null,
+    openedAt: null,
     queueAhead: null,
     assistantUnavailable: false,
     changes: [],
@@ -378,4 +386,88 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     ])?.id,
     'approfondie',
   );
+});
+
+test('une demande se range sur une page, une action, une exigence, ou sur l’initiative sans élément (AS22)', () => {
+  assert.equal(placedOn('review_page'), 'page');
+  assert.equal(placedOn('check_traceability'), 'page');
+  assert.equal(placedOn('prepare_workshop'), 'ticket');
+  assert.equal(placedOn('draft_gherkin'), 'requirement');
+  for (const usage of ['next_steps', 'status_review', 'free_question'] as const) assert.equal(placedOn(usage), null);
+});
+
+test('avis non lu : demande Répondue ou Échouée que l’auteur n’a pas encore ouverte (AS23)', () => {
+  for (const status of ['answered', 'failed'] as const) {
+    assert.equal(isUnread({ status, openedAt: null }), true);
+    assert.equal(isUnread({ status, openedAt: '2026-11-29T10:00:00.000Z' }), false);
+  }
+  for (const status of ['pending', 'running', 'cancelled'] as const) assert.equal(isUnread({ status, openedAt: null }), false);
+});
+
+const unread = (
+  id: string,
+  initiativeId: string,
+  createdAt: string,
+  usage: AssistantUsage = 'status_review',
+  elementExists = true,
+): UnreadAdviceDto => ({
+  id,
+  initiative: { id: initiativeId, code: initiativeId.toUpperCase(), name: `Initiative ${initiativeId}` },
+  usage,
+  elementIds: usage === 'status_review' ? [] : [P1],
+  elementReferences: usage === 'status_review' ? [] : ['P-003'],
+  status: 'answered',
+  failureReason: null,
+  createdAt,
+  elementExists,
+});
+
+test('menu des avis non lus : regroupés par initiative, du plus récent au plus ancien (ticket 08, 27.11.2026)', () => {
+  const groups = unreadByInitiative([
+    unread('a1', 'a', '2026-11-20T10:00:00.000Z'),
+    unread('b1', 'b', '2026-11-28T10:00:00.000Z'),
+    unread('a2', 'a', '2026-11-29T10:00:00.000Z'),
+    unread('b2', 'b', '2026-11-21T10:00:00.000Z'),
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.initiative.code, g.requests.map((r) => r.id)]),
+    [
+      ['A', ['a2', 'a1']],
+      ['B', ['b1', 'b2']],
+    ],
+  );
+  assert.deepEqual(unreadByInitiative([]), []);
+});
+
+test('un avis non lu s’ouvre là où la demande se range : l’onglet « Assistant » de l’élément, sinon le fil (ticket 08)', () => {
+  const at = '2026-11-29T10:00:00.000Z';
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'status_review')), { kind: 'assistantThread', initiativeId: 'a' });
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'free_question')), { kind: 'assistantThread', initiativeId: 'a' });
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'check_traceability')), {
+    kind: 'page',
+    initiativeId: 'a',
+    pageId: P1,
+    tab: 'assistant',
+  });
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'prepare_workshop')), {
+    kind: 'ticket',
+    initiativeId: 'a',
+    ticketId: P1,
+    tab: 'assistant',
+  });
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'draft_gherkin')), {
+    kind: 'requirement',
+    initiativeId: 'a',
+    requirementId: P1,
+    tab: 'assistant',
+  });
+  // Élément supprimé depuis : la demande ne se voit plus que dans le fil.
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'review_page', false)), { kind: 'assistantThread', initiativeId: 'a' });
+});
+
+test('compteur des avis non lus : « Aucun avis non lu », « 1 avis non lu », « 3 avis non lus » (ticket 08)', () => {
+  assert.equal(unreadCountText('fr', 0), 'Aucun avis non lu');
+  assert.equal(unreadCountText('fr', 1), '1 avis non lu');
+  assert.equal(unreadCountText('fr', 3), '3 avis non lus');
+  assert.equal(unreadCountText('en', 3), '3 unread advice');
 });

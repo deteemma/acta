@@ -491,6 +491,60 @@ await check('empreintes du signal de changement : posées par le seul traitement
     );
   }),
 );
+// Avis non lu (ticket 20, AS23) : l'auteur ouvre la carte, la base date l'ouverture.
+const answer = (as, id) =>
+  as(null, `UPDATE assistant_request SET status = 'running', read_at = now(), timeout_minutes = 20,
+    hermes_run_id = 'run_lu' WHERE id = $1`, [id], { worker: true }).then(() =>
+    as(null, `UPDATE assistant_request SET status = 'answered', advice = 'Avis' WHERE id = $1`, [id], { worker: true }));
+const openAdvice = `UPDATE assistant_request SET opened_at = now() - interval '1 day' WHERE id = $1`;
+const unreadOf = (as, user) =>
+  as(user, `SELECT id FROM assistant_request WHERE initiative_id = $1 AND author_id = $2
+    AND status IN ('answered', 'failed') AND opened_at IS NULL`, [asInitiativeId, user.sub]);
+await check('l’auteur ouvre son avis Répondu ou Échoué, initiative archivée comprise ; la base date l’ouverture, une seule fois (AS23, AS40)', () =>
+  inTransaction(async (as) => {
+    const answered = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await answer(as, answered);
+    assert.deepEqual((await unreadOf(as, chloe)).rows.map((r) => r.id), [answered], 'non lu');
+    assert.equal((await as(chloe, openAdvice, [answered])).rowCount, 1);
+    const { rows } = await as(chloe, 'SELECT opened_at FROM assistant_request WHERE id = $1', [answered]);
+    assert.ok(Date.now() - rows[0].opened_at.getTime() < 3_600_000, 'datée par la base');
+    assert.equal((await unreadOf(as, chloe)).rowCount, 0, 'lu');
+    await rejects(as(chloe, openAdvice, [answered]), /ouverture d’un avis non lu/);
+    await rejects(as(chloe, 'UPDATE assistant_request SET opened_at = NULL WHERE id = $1', [answered]), /ouverture d’un avis non lu/);
+
+    const failed = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await as(null, `UPDATE assistant_request SET status = 'failed', failure_reason = 'unavailable' WHERE id = $1`, [failed], { worker: true });
+    assert.equal((await as(chloe, openAdvice, [failed])).rowCount, 1, 'Échouée');
+  }),
+);
+await check('une demande En attente, En cours ou Annulée n’a pas d’avis non lu ; ouvrir ne change rien d’autre (AS2, AS23)', () =>
+  inTransaction(async (as) => {
+    const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await rejects(as(chloe, openAdvice, [id]), /ouverture d’un avis non lu/);
+    assert.equal((await as(chloe, cancelByAuthor, [id])).rowCount, 1);
+    await rejects(as(chloe, openAdvice, [id]), /ouverture d’un avis non lu/);
+    const answered = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await answer(as, answered);
+    await rejects(
+      as(chloe, `UPDATE assistant_request SET opened_at = now(), advice = 'Autre' WHERE id = $1`, [answered]),
+      /ouverture d’un avis non lu/,
+    );
+  }),
+);
+await check('ni un autre membre, ni l’administrateur, ni le traitement de fond, ni l’auteur parti n’ouvrent l’avis ; parti, il ne compte plus (AS9, AS23)', () =>
+  inTransaction(async (as) => {
+    const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await answer(as, id);
+    assert.equal((await as(alice, openAdvice, [id])).rowCount, 0, 'la propriétaire');
+    assert.equal((await as(bruno, openAdvice, [id])).rowCount, 0, 'un autre membre');
+    assert.equal((await as(admin, openAdvice, [id], { admin: true })).rowCount, 0, 'l’administrateur');
+    await rejects(as(null, openAdvice, [id], { worker: true }), /ouverture d’un avis non lu/);
+    const left = await as(chloe, 'DELETE FROM initiative_member WHERE initiative_id = $1 AND user_id = $2', [asInitiativeId, chloe.sub]);
+    assert.equal(left.rowCount, 1, 'chloé quitte l’initiative');
+    assert.equal((await unreadOf(as, chloe)).rowCount, 0, 'initiative quittée : ne compte pas');
+    assert.equal((await as(chloe, openAdvice, [id])).rowCount, 0, 'l’auteur parti');
+  }),
+);
 await check('l’initiative supprimée emporte ses demandes (AS9)', () =>
   inTransaction(async (as) => {
     const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
@@ -501,8 +555,9 @@ await check('l’initiative supprimée emporte ses demandes (AS9)', () =>
 
 /**
  * Demandes de chloé validées en base, sans passer par l'API, pour que l'API les
- * efface : `status` 'cancelled' (jamais En attente hors de la transaction, le
- * traitement de fond ne la prend pas) ou 'running' (travail Hermes fictif).
+ * efface ou l'ouvre : `status` 'cancelled' (jamais En attente hors de la
+ * transaction, le traitement de fond ne la prend pas), 'running' (travail Hermes
+ * fictif) ou 'answered' (avis non lu).
  */
 async function committedRequest(status) {
   const client = new pg.Client({ connectionString: env.DATABASE_URL });
@@ -522,6 +577,7 @@ async function committedRequest(status) {
       await role(true);
       await client.query(`UPDATE assistant_request SET status = 'running', read_at = now(), timeout_minutes = 20,
         hermes_run_id = 'run_fictif' WHERE id = $1`, [id]);
+      if (status === 'answered') await client.query(`UPDATE assistant_request SET status = 'answered', advice = 'Avis' WHERE id = $1`, [id]);
     }
     await client.query('COMMIT');
     return id;
@@ -531,6 +587,24 @@ async function committedRequest(status) {
 }
 
 if (installed) {
+  await check('API, initiative archivée : l’avis non lu de chloé est dans son compteur seulement ; elle seule l’ouvre, et il n’y est plus (AS23, AS40)', async () => {
+    const id = await committedRequest('answered');
+    const unread = async (user) => (await call(user, 'GET', '/assistant-requests/unread')).body.unread.find((r) => r.id === id);
+    const mine = await unread(chloe);
+    assert.equal(mine?.initiative.id, asInitiativeId);
+    assert.deepEqual([mine.status, mine.elementExists], ['answered', true]);
+    assert.equal(await unread(alice), undefined, 'la propriétaire');
+    assert.equal(await unread(admin), undefined, 'l’administrateur');
+    assert.equal((await call(alice, 'POST', `${requests()}/${id}/open`)).status, 404, 'la propriétaire');
+    assert.equal((await call(bruno, 'POST', `${requests()}/${id}/open`)).status, 404, 'un autre membre');
+    assert.equal((await call(admin, 'POST', `${requests()}/${id}/open`)).status, 404, 'l’administrateur');
+    assert.equal((await call(chloe, 'POST', `${requests()}/${id}/open`)).status, 204);
+    assert.equal((await call(chloe, 'POST', `${requests()}/${id}/open`)).status, 204, 'déjà lu : rien ne change');
+    assert.equal(await unread(chloe), undefined, 'lu');
+    assert.ok((await call(chloe, 'GET', requests())).body.find((r) => r.id === id).openedAt, 'date d’ouverture');
+    assert.equal((await call(chloe, 'POST', `${requests()}/00000000-0000-4000-8000-000000000000/open`)).status, 404, 'inconnue');
+    assert.equal((await call(chloe, 'DELETE', `${requests()}/${id}`)).status, 204);
+  });
   await check('API, initiative archivée : seule chloé efface sa demande ; alice et bruno reçoivent 404 (AS9, AS40)', async () => {
     const id = await committedRequest('cancelled');
     assert.equal((await call(alice, 'DELETE', `${requests()}/${id}`)).status, 404, 'la propriétaire');

@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { AssistantChange } from './assistant-changes.js';
 import { type Locale, LOCALES, translate } from './i18n.js';
+import type { Screen } from './screens.js';
 
 /** Les sept usages du premier lot (AS10), codes de la spécification. */
 export const ASSISTANT_USAGES = [
@@ -149,6 +150,19 @@ export const canAskAgain = (status: AssistantRequestStatus): boolean => status =
  */
 export const canRephrase = (status: AssistantRequestStatus): boolean => status === 'answered';
 
+/** Statuts d'un avis qui peut être non lu : Répondue ou Échouée (AS23) ; jamais Annulée. */
+export const UNREAD_STATUSES = ['answered', 'failed'] as const satisfies readonly AssistantRequestStatus[];
+export type UnreadStatus = (typeof UNREAD_STATUSES)[number];
+export const hasUnreadStatus = (status: AssistantRequestStatus): status is UnreadStatus =>
+  UNREAD_STATUSES.some((s) => s === status);
+
+/**
+ * Avis non lu (AS23) : une demande Répondue ou Échouée que l'auteur n'a pas encore
+ * ouverte ; ouvrir sa carte la marque comme lue (`openedAt`, posée par la base).
+ */
+export const isUnread = (request: { status: AssistantRequestStatus; openedAt: string | null }): boolean =>
+  hasUnreadStatus(request.status) && request.openedAt === null;
+
 /**
  * L'auteur efface sa demande à tout statut, définitivement (AS9) ; une demande
  * non terminée est d'abord annulée, pour que le travail s'arrête chez Hermes.
@@ -247,6 +261,8 @@ export interface AssistantRequestDto {
   advice: string | null;
   failureReason: AssistantFailureReason | null;
   cancellationReason: AssistantCancellationReason | null;
+  /** Date d'ouverture de la carte par l'auteur (AS23, isUnread) ; null tant qu'il ne l'a pas ouverte. */
+  openedAt: string | null;
   /** En attente : nombre de demandes arrivées avant elle (AS4) ; null sinon. */
   queueAhead: number | null;
   /**
@@ -302,6 +318,93 @@ export function eraseAllConfirmMessage(locale: Locale, count: number): string {
   return count === 1
     ? translate(locale, 'assistant.eraseAllConfirmOne')
     : translate(locale, 'assistant.eraseAllConfirm', { n: count });
+}
+
+/**
+ * Avis non lu de l'auteur, toutes initiatives confondues, pour le compteur global
+ * et son menu (AS23 ; ticket 08, complément du 27.11.2026). Seulement sur une
+ * initiative dont il est encore membre : une demande qu'il ne voit plus ne compte pas.
+ */
+export interface UnreadAdviceDto {
+  id: string;
+  initiative: { id: string; code: string; name: string };
+  usage: AssistantUsage;
+  elementIds: string[];
+  elementReferences: string[];
+  status: UnreadStatus;
+  failureReason: AssistantFailureReason | null;
+  createdAt: string;
+  /**
+   * L'élément où la demande se range existe encore (page, action, exigence) ;
+   * toujours vrai sans élément. Faux : la demande ne se voit plus que dans le fil.
+   */
+  elementExists: boolean;
+}
+
+/** Réponse du compteur global : les avis non lus, et si l'auteur attend encore un avis (relecture plus fréquente). */
+export interface UnreadAdviceListDto {
+  unread: UnreadAdviceDto[];
+  hasUnfinished: boolean;
+}
+
+/**
+ * Menu du compteur (ticket 08, complément du 27.11.2026) : avis non lus regroupés
+ * par initiative, du plus récent au plus ancien ; l'initiative de l'avis le plus
+ * récent en tête.
+ */
+export function unreadByInitiative(
+  list: readonly UnreadAdviceDto[],
+): { initiative: UnreadAdviceDto['initiative']; requests: UnreadAdviceDto[] }[] {
+  const newestFirst = [...list].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  const groups = new Map<string, { initiative: UnreadAdviceDto['initiative']; requests: UnreadAdviceDto[] }>();
+  for (const request of newestFirst) {
+    const group = groups.get(request.initiative.id) ?? { initiative: request.initiative, requests: [] };
+    group.requests.push(request);
+    groups.set(request.initiative.id, group);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * Où s'ouvre un avis non lu choisi dans le menu (ticket 08) : là où la demande se
+ * range, l'onglet « Assistant » de l'élément d'origine (le premier choisi), sinon
+ * le fil de l'initiative ; le fil aussi quand l'élément n'existe plus.
+ */
+export function unreadDestination(request: UnreadAdviceDto): Screen {
+  const initiativeId = request.initiative.id;
+  const first = request.elementIds[0];
+  if (first && request.elementExists) {
+    switch (placedOn(request.usage)) {
+      case 'page':
+        return { kind: 'page', initiativeId, pageId: first, tab: 'assistant' };
+      case 'ticket':
+        return { kind: 'ticket', initiativeId, ticketId: first, tab: 'assistant' };
+      case 'requirement':
+        return { kind: 'requirement', initiativeId, requirementId: first, tab: 'assistant' };
+      case null:
+        break;
+    }
+  }
+  return { kind: 'assistantThread', initiativeId };
+}
+
+/**
+ * Élément où se range une demande de cet usage, le premier choisi (AS22) : une
+ * page, une action (ticket) ou une exigence ; null pour les usages sans élément,
+ * rangés sur l'initiative.
+ */
+export function placedOn(usage: AssistantUsage): 'page' | 'ticket' | 'requirement' | null {
+  if (isPageUsage(usage)) return 'page';
+  if (isActionUsage(usage)) return 'ticket';
+  if (isRequirementUsage(usage)) return 'requirement';
+  return null;
+}
+
+/** « Aucun avis non lu », « 1 avis non lu », « 3 avis non lus » (ticket 08). */
+export function unreadCountText(locale: Locale, count: number): string {
+  if (count === 0) return translate(locale, 'assistant.unreadNone');
+  if (count === 1) return translate(locale, 'assistant.unreadOne');
+  return translate(locale, 'assistant.unreadMany', { n: count });
 }
 
 /** Demandes rangées sur l'initiative : celles sans élément (AS22). */

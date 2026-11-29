@@ -2,6 +2,7 @@ import type {
   AccountDto,
   AssistantRequestDto,
   CreateAssistantRequestInput,
+  UnreadAdviceListDto,
   AttachmentDto,
   AttachmentQuotaDto,
   AttachmentQuotaInput,
@@ -323,6 +324,11 @@ export const api = {
   eraseAssistantRequest: (id: string, requestId: string) =>
     request<void>(`/initiatives/${id}/assistant-requests/${requestId}`, { method: 'DELETE' }),
   eraseAllAssistantRequests: (id: string) => request<void>(`/initiatives/${id}/assistant-requests`, { method: 'DELETE' }),
+  /** Ouvrir la carte d'un avis le marque comme lu (AS23). */
+  openAssistantAdvice: (id: string, requestId: string) =>
+    request<void>(`/initiatives/${id}/assistant-requests/${requestId}/open`, { method: 'POST' }),
+  /** Compteur global des avis non lus, toutes initiatives confondues (AS23). */
+  unreadAssistantAdvice: () => request<UnreadAdviceListDto>('/assistant-requests/unread'),
   dismissSuggestedAction: (id: string, key: string) =>
     request<void>(`/initiatives/${id}/suggested-actions/${encodeURIComponent(key)}/dismissal`, { method: 'PUT' }),
   // Parties prenantes (ticket 08).

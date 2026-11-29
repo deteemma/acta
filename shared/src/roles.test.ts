@@ -144,6 +144,13 @@ test('assistant : tout membre efface ses demandes, lecteur et initiative archiv�
   assert.equal(can(null, 'eraseAssistantRequest'), false);
 });
 
+test('assistant : tout membre ouvre ses avis, lecteur et initiative archivée compris ; un non-membre rien (AS23, AS40)', () => {
+  for (const role of ['owner', 'contributor', 'reader'] as const) {
+    assert.equal(can(role, 'openAssistantAdvice', { archived: true }), true);
+  }
+  assert.equal(can(null, 'openAssistantAdvice'), false);
+});
+
 test('propriétaires et contributeurs écrivent les scénarios, tout membre les lit ; archivée : lecture seule (phase 3, D17)', () => {
   assert.equal(can('owner', 'editScenarios'), true);
   assert.equal(can('contributor', 'editScenarios'), true);

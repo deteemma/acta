@@ -24,10 +24,14 @@ import {
   isActionUsage,
   isClosedTicketStatus,
   isRequirementUsage,
+  placedOn,
   type Locale,
   readsInitiative,
   sameGherkinLanguage,
   type UnfinishedRequestBody,
+  hasUnreadStatus,
+  UNREAD_STATUSES,
+  type UnreadAdviceListDto,
 } from '@app/shared';
 import { type Selectable, sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
@@ -164,6 +168,95 @@ export class AssistantRequestsService {
     for (const { id, runId } of released) void releaseHermesWork(this.hermes, id, runId);
   }
 
+  /**
+   * Ouverture de la carte d'un avis par son auteur (AS23) : une demande Répondue
+   * ou Échouée pas encore ouverte devient lue, datée par la base ; ouvrir une
+   * carte déjà lue ou d'un autre statut ne change rien.
+   */
+  async open(userId: string, initiativeId: string, requestId: string): Promise<void> {
+    await this.database.asUser(userId, async (tx) => {
+      const opened = await tx
+        .updateTable('assistant_request')
+        .set({ opened_at: sql<Date>`now()` })
+        .where('id', '=', requestId)
+        .where('initiative_id', '=', initiativeId)
+        .where('author_id', '=', userId)
+        .where('status', 'in', [...UNREAD_STATUSES])
+        .where('opened_at', 'is', null)
+        .executeTakeFirst();
+      if (opened.numUpdatedRows > 0n) return;
+      const found = await tx
+        .selectFrom('assistant_request')
+        .select('id')
+        .where('id', '=', requestId)
+        .where('initiative_id', '=', initiativeId)
+        .where('author_id', '=', userId)
+        .executeTakeFirst();
+      if (!found) throw new NotFoundException();
+    });
+  }
+
+  /**
+   * Avis non lus de l'auteur, toutes initiatives confondues, pour le compteur
+   * global (AS23) : la RLS ne montre que ses demandes sur une initiative dont il
+   * est encore membre, si bien qu'une initiative quittée ne compte pas.
+   */
+  unread(userId: string): Promise<UnreadAdviceListDto> {
+    return this.database.asUser(userId, async (tx) => {
+      const rows = await tx
+        .selectFrom('assistant_request as r')
+        .innerJoin('initiative as i', 'i.id', 'r.initiative_id')
+        .select([
+          'r.id',
+          'r.initiative_id',
+          'i.code',
+          'i.name',
+          'r.usage',
+          'r.element_ids',
+          'r.element_references',
+          'r.status',
+          'r.failure_reason',
+          'r.created_at',
+        ])
+        .where('r.author_id', '=', userId)
+        .where('r.status', 'in', [...UNREAD_STATUSES])
+        .where('r.opened_at', 'is', null)
+        .orderBy('r.created_at', 'desc')
+        .execute();
+      const { rows: unfinished } = await sql<{ usage: string }>`SELECT usage FROM my_unfinished_assistant_request()`.execute(tx);
+      // L'élément d'origine, lu avec les droits de l'auteur : supprimé, la demande ne se voit plus que dans le fil.
+      const existing = new Map<string, Set<string>>();
+      for (const table of ['page', 'ticket', 'requirement'] as const) {
+        const ids = rows.flatMap((row) => (placedOn(row.usage) === table && row.element_ids[0] ? [row.element_ids[0]] : []));
+        existing.set(table, await existingIds(tx, table, ids));
+      }
+      const elementExists = (usage: AssistantUsage, first: string | undefined): boolean => {
+        const table = placedOn(usage);
+        return !first || !table || (existing.get(table)?.has(first) ?? false);
+      };
+      return {
+        unread: rows.flatMap((row) =>
+          hasUnreadStatus(row.status)
+            ? [
+                {
+                  id: row.id,
+                  initiative: { id: row.initiative_id, code: row.code, name: row.name },
+                  usage: row.usage,
+                  elementIds: row.element_ids,
+                  elementReferences: row.element_references,
+                  status: row.status,
+                  failureReason: row.failure_reason,
+                  createdAt: row.created_at.toISOString(),
+                  elementExists: elementExists(row.usage, row.element_ids[0]),
+                },
+              ]
+            : [],
+        ),
+        hasUnfinished: unfinished.length > 0,
+      };
+    });
+  }
+
   async create(
     userId: string,
     initiativeId: string,
@@ -222,6 +315,13 @@ export class AssistantRequestsService {
       }
     });
   }
+}
+
+/** Éléments encore présents parmi `ids`, lus avec les droits de l'auteur. */
+async function existingIds(tx: Tx, table: 'page' | 'ticket' | 'requirement', ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await tx.selectFrom(table).select('id').where('id', 'in', [...ids]).execute();
+  return new Set(rows.map((row) => row.id));
 }
 
 /** Ticket Action de l'initiative, lisible par l'auteur, à un statut non fermé. */
@@ -301,6 +401,7 @@ async function toDto(
     advice: row.advice,
     failureReason: row.failure_reason,
     cancellationReason: row.cancellation_reason,
+    openedAt: row.opened_at?.toISOString() ?? null,
     queueAhead,
     assistantUnavailable: showsAssistantUnavailable(row.status, hermesUnreachable),
     changes,

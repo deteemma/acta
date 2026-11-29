@@ -284,6 +284,8 @@ export interface AssistantRequestTable {
   advice: ColumnType<string | null, never, string>;
   failure_reason: ColumnType<AssistantFailureReason | null, never, AssistantFailureReason>;
   cancellation_reason: ColumnType<AssistantCancellationReason | null, never, AssistantCancellationReason>;
+  /** Ouverture de la carte par l'auteur, datée par la base (migration 0046, AS23). */
+  opened_at: ColumnType<Date | null, never, Date | string>;
 }
 
 /** Pièce jointe d'un ticket ou d'une page (migration 0024) : auteur, dates et taille écrits par la base. */

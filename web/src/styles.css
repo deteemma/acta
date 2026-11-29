@@ -3012,6 +3012,107 @@ details.ticket-type h5 {
 .assistant-turn-answer > .badge {
   align-self: flex-start;
 }
+.assistant-turn-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Avis non lu (AS23, ticket 20 ; présentation de la maquette du ticket 08). */
+.assistant-request.is-unread {
+  border-color: var(--accent);
+}
+.assistant-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-strong);
+  font-size: var(--text-badge);
+  font-weight: 600;
+}
+.assistant-unread::before,
+.assistant-dot {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.assistant-initiative-unread {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) var(--space-2) 0;
+  font-size: var(--text-small);
+}
+.assistant-count-unread {
+  margin-inline-start: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-badge);
+  font-weight: 600;
+}
+.alerts-button .assistant-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.assistant-unread-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.assistant-unread-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 50;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+.assistant-unread-menu h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-section-title);
+}
+.assistant-unread-menu h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.assistant-unread-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assistant-unread-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font-weight: normal;
+  text-align: start;
+}
+.assistant-unread-line:hover {
+  background: var(--bg);
+}
+.assistant-unread-line small {
+  display: block;
+}
 .assistant-composer {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);

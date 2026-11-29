@@ -26,7 +26,7 @@ import { OidcVerifier } from './auth/oidc-verifier.service.js';
 import { AssistantAvailability } from './assistant/assistant-availability.js';
 import { AssistantContextService } from './assistant/assistant-context.service.js';
 import { DatabaseAssistantQueue } from './assistant/assistant-queue.service.js';
-import { AssistantRequestsController } from './assistant/assistant-requests.controller.js';
+import { AssistantRequestsController, UnreadAdviceController } from './assistant/assistant-requests.controller.js';
 import { AssistantRequestsService } from './assistant/assistant-requests.service.js';
 import { AssistantWorker } from './assistant/assistant-worker.service.js';
 import { HermesClient } from './assistant/hermes-client.service.js';
@@ -63,6 +63,7 @@ import { UsersService } from './users/users.service.js';
   controllers: [
     ActionsController,
     AssistantRequestsController,
+    UnreadAdviceController,
     LinksController,
     CommentsController,
     AttachmentsController,

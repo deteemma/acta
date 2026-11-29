@@ -81,6 +81,12 @@ export const INITIATIVE_PERMISSIONS = {
    * suppression (migration 0045).
    */
   eraseAssistantRequest: 'reader',
+  /**
+   * Ouvrir la carte de sa propre demande Répondue ou Échouée, ce qui la marque
+   * comme lue (AS23, AS40) : seulement l'auteur ; la base refuse tout autre
+   * marquage (migration 0046).
+   */
+  openAssistantAdvice: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -99,6 +105,7 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'viewAssistantRequests',
   'cancelAssistantRequest',
   'eraseAssistantRequest',
+  'openAssistantAdvice',
 ];
 
 export function can(

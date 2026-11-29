@@ -16,7 +16,7 @@ import { PageTemplateScreen } from './admin-page-templates';
 import { AdminScreen } from './admin-screen';
 import { AlertsButton, AlertsScreen, useMyAlerts } from './alerts';
 import { api } from './api';
-import { AskAssistantDialog } from './assistant';
+import { AskAssistantDialog, InitiativeUnreadAdvice, UnreadAdviceButton, UnreadCount, useUnreadAdvice } from './assistant';
 import { BabokElementScreen, BabokScreen } from './babok-screens';
 import { DialogHost, DialogsProvider, SCREEN_TITLE_ID, ScreenForms, useDialogs } from './dialogs';
 import { EmptyState } from './empty-state';
@@ -152,6 +152,8 @@ function Shell({ user }: { user: User }) {
   const [initiativeVersion, setInitiativeVersion] = useState(0);
   usePaletteShortcut();
   const alerts = useMyAlerts(me, actionsVersion);
+  // Avis non lus, toutes initiatives confondues (AS23) ; null sans assistant installé (AS25).
+  const unreadAdvice = useUnreadAdvice();
   const narrow = useMediaQuery(NARROW_SHELL);
   const [navHidden, setNavHidden] = useState(() => readNavHidden());
   const [treeOpen, setTreeOpen] = useState(false);
@@ -188,6 +190,7 @@ function Shell({ user }: { user: User }) {
   const dataVersion = [actionsVersion, stakeholdersVersion, needsVersion, requirementsVersion, pagesVersion, initiativeVersion].join('-');
   const { data, pending: dataPending, error: dataError } = useInitiativeData(shownId, dataVersion);
   const selectedKey = screenInitiative && screenInitiative === shownId ? screenNodeKey(screen) : null;
+  const shownUnread = (unreadAdvice ?? []).filter((r) => r.initiative.id === shownId).length;
 
   useTitleFocus(screen);
 
@@ -372,6 +375,16 @@ function Shell({ user }: { user: User }) {
                   <Plus />
                 </button>
               </div>
+              {/* Avis non lus de l'initiative affichée (AS23). */}
+              {shownId && (
+                <InitiativeUnreadAdvice
+                  count={shownUnread}
+                  onOpen={() => {
+                    setTreeOpen(false);
+                    void goTo({ kind: 'assistantThread', initiativeId: shownId });
+                  }}
+                />
+              )}
               <div className="tree-scroll">
                 {initiatives?.length === 0 && (
                   <EmptyState subject="initiatives" compact title={t('initiatives.empty')} hint={t('empty.initiativesHint')} />
@@ -396,6 +409,7 @@ function Shell({ user }: { user: User }) {
                   >
                     <MessagesSquare />
                     {t('assistant.thread')}
+                    <UnreadCount count={shownUnread} />
                   </button>
                 )}
                 <button
@@ -461,6 +475,8 @@ function Shell({ user }: { user: User }) {
               </button>
               <span className="topbar-end">
                 <AlertsButton alerts={alerts} current={screen.kind === 'alerts'} />
+                {/* À part de la cloche des alertes (AS23). */}
+                <UnreadAdviceButton unread={unreadAdvice} />
                 <small>{user.profile.name ?? user.profile.preferred_username}</small>
                 <LanguageSelector />
                 <button type="button" className="ghost" onClick={() => void leaveScreen().then((left) => (left ? logout() : undefined))}>

@@ -43,6 +43,12 @@ import {
   sortByReference,
   threadRequests,
   type UnfinishedRequestBody,
+  isUnread,
+  type UnreadAdviceDto,
+  type UnreadAdviceListDto,
+  unreadByInitiative,
+  unreadCountText,
+  unreadDestination,
   USAGES_WITHOUT_ELEMENT,
 } from '@app/shared';
 import { AlertTriangle, ChevronDown, ChevronRight, Info, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
@@ -62,14 +68,241 @@ import { useI18n } from './i18n';
 import { formatDate } from './initiative-sheet';
 import type { InitiativeData } from './initiative-tree';
 import { RichText } from './rich-text';
+import { useScreens } from './screens';
 import { useTicketTypes } from './ticket-types';
 import { useUnsavedForm } from './unsaved-changes';
 
 /** Intervalle de relecture tant qu'une demande n'est pas terminée. */
 const POLL_MS = 10_000;
 
-/** Prévient les écrans qu'une demande vient d'être posée. */
+/** Relecture du compteur global quand aucune demande n'attend son avis. */
+const UNREAD_REFRESH_MS = 60_000;
+
+/** Prévient les écrans qu'une demande vient d'être posée, effacée ou ouverte. */
 const requested = new EventTarget();
+const notifyRequested = () => requested.dispatchEvent(new Event('requested'));
+
+/**
+ * Avis choisi dans le menu du compteur (ticket 08) : sa carte s'ouvre dès
+ * qu'elle s'affiche, ou tout de suite si elle est déjà à l'écran.
+ */
+let focusedRequestId: string | null = null;
+const focused = new EventTarget();
+function focusRequest(id: string) {
+  focusedRequestId = id;
+  focused.dispatchEvent(new Event('focus'));
+}
+
+/**
+ * Carte d'une demande, ouverte ou repliée ; l'ouvrir marque son avis comme lu
+ * (AS23). Un avis non lu reste replié jusqu'à ce que l'auteur l'ouvre, ou qu'il
+ * le choisisse dans le menu du compteur ; un avis qui arrive alors que la carte
+ * était ouverte sur la demande en attente la replie.
+ */
+function useRequestOpening<T extends HTMLElement>(request: AssistantRequestDto, initiallyOpen: boolean) {
+  const ref = useRef<T>(null);
+  const unread = isUnread(request);
+  const [open, setOpenState] = useState(() => focusedRequestId === request.id || (initiallyOpen && !unread));
+  // Ouverture voulue par l'auteur depuis l'arrivée de l'avis : elle seule le marque comme lu.
+  const [asked, setAsked] = useState(() => focusedRequestId === request.id);
+  const [wasUnread, setWasUnread] = useState(unread);
+  if (unread !== wasUnread) {
+    setWasUnread(unread);
+    if (unread) {
+      setOpenState(false);
+      setAsked(false);
+    }
+  }
+  const setOpen = useCallback((value: boolean) => {
+    setOpenState(value);
+    if (value) setAsked(true);
+  }, []);
+  const marking = useRef(false);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (focusedRequestId !== request.id) return;
+      focusedRequestId = null;
+      setOpen(true);
+      // Après le défilement de l'écran vers sa fin (fil de l'assistant).
+      requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    };
+    onFocus();
+    focused.addEventListener('focus', onFocus);
+    return () => focused.removeEventListener('focus', onFocus);
+  }, [request.id, setOpen]);
+
+  useEffect(() => {
+    if (!open || !asked || !unread || marking.current) return;
+    marking.current = true;
+    // Sans réponse, l'avis reste non lu : il sera marqué à la prochaine ouverture.
+    api.openAssistantAdvice(request.initiativeId, request.id).then(notifyRequested, () => (marking.current = false));
+  }, [open, asked, unread, request.initiativeId, request.id]);
+
+  return { ref, open, setOpen };
+}
+
+/**
+ * Avis non lus de l'auteur, toutes initiatives confondues (AS23) : relus à chaque
+ * demande posée, effacée ou ouverte, souvent tant qu'une demande attend son avis,
+ * chaque minute sinon. Null sans assistant installé (AS25) ou tant qu'ils ne sont pas connus.
+ */
+export function useUnreadAdvice(): UnreadAdviceDto[] | null {
+  const installed = isAssistantInstalled();
+  const [loaded, setLoaded] = useState<UnreadAdviceListDto | null>(null);
+  // Sans réponse, le compteur garde ce qu'il montrait.
+  const load = useCallback(() => void api.unreadAssistantAdvice().then(setLoaded, () => undefined), []);
+
+  useEffect(() => {
+    if (!installed) return;
+    load();
+    requested.addEventListener('requested', load);
+    return () => requested.removeEventListener('requested', load);
+  }, [installed, load]);
+
+  const waiting = loaded?.hasUnfinished ?? false;
+  useEffect(() => {
+    if (!installed) return;
+    const timer = setInterval(load, waiting ? POLL_MS : UNREAD_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [installed, waiting, load]);
+
+  return installed ? (loaded?.unread ?? null) : null;
+}
+
+/** « Avis non lu », sur la carte de la demande (ticket 08). */
+function UnreadBadge() {
+  const { t } = useI18n();
+  return <span className="assistant-unread">{t('assistant.unread')}</span>;
+}
+
+/**
+ * Compteur global des avis non lus, en haut à droite, à part de la cloche des
+ * alertes (AS23 ; ticket 08, complément du 27.11.2026) : il ouvre un menu sans
+ * quitter l'écran ; Échap ou un clic à côté le referme. Absent sans assistant installé (AS25).
+ */
+export function UnreadAdviceButton({ unread }: { unread: UnreadAdviceDto[] | null }) {
+  const { locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!anchor.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!unread) return null;
+  const label = unreadCountText(locale, unread.length);
+  return (
+    <span ref={anchor} className="assistant-unread-anchor">
+      <button
+        type="button"
+        className="ghost icon-only alerts-button"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Sparkles />
+        {unread.length > 0 && <span className="alert-badge assistant-badge">{unread.length}</span>}
+      </button>
+      {open && <UnreadAdviceMenu id={menuId} unread={unread} onClose={() => setOpen(false)} />}
+    </span>
+  );
+}
+
+/**
+ * Menu du compteur : les avis non lus regroupés par initiative (code · nom), du
+ * plus récent au plus ancien ; un clic change d'initiative si besoin et ouvre la
+ * demande là où elle se range (ticket 08, complément du 27.11.2026).
+ */
+function UnreadAdviceMenu({ id, unread, onClose }: { id: string; unread: UnreadAdviceDto[]; onClose: () => void }) {
+  const { t, locale } = useI18n();
+  const { goTo } = useScreens();
+  const title = unreadCountText(locale, unread.length);
+  const openAdvice = (request: UnreadAdviceDto) => {
+    onClose();
+    // Une fois l'écran quitté seulement : refuser de quitter une saisie non
+    // enregistrée n'ouvre rien. Une carte déjà affichée s'ouvre aussitôt, une
+    // carte à venir dès qu'elle s'affiche.
+    void goTo(unreadDestination(request)).then((left) => {
+      if (left) focusRequest(request.id);
+    });
+  };
+  return (
+    <div id={id} className="assistant-unread-menu" role="dialog" aria-label={title}>
+      <h2>{title}</h2>
+      {unreadByInitiative(unread).map(({ initiative, requests }) => (
+        <section key={initiative.id}>
+          <h3>
+            {initiative.code} · {initiative.name}
+          </h3>
+          <ul>
+            {requests.map((request) => (
+              <li key={request.id}>
+                <button type="button" className="assistant-unread-line" onClick={() => openAdvice(request)}>
+                  <span className="assistant-dot" aria-hidden="true" />
+                  <span>
+                    <strong>
+                      {t(`assistant.usage.${request.usage}`)}
+                      {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
+                    </strong>
+                    <small className="muted">
+                      {request.status === 'failed' && request.failureReason
+                        ? t('assistant.unreadFailed', { reason: t(`assistantFailure.${request.failureReason}`) })
+                        : t('assistant.unreadReady')}{' '}
+                      · {formatDate(locale, request.createdAt)}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * « N avis non lus » de l'initiative affichée, sous le sélecteur d'initiative
+ * (AS23) : il mène au fil, qui réunit toutes ses demandes. Rien sans avis non lu.
+ */
+export function InitiativeUnreadAdvice({ count, onOpen }: { count: number; onOpen: () => void }) {
+  const { locale } = useI18n();
+  if (count === 0) return null;
+  return (
+    <button type="button" className="link assistant-initiative-unread" onClick={onOpen}>
+      <span className="assistant-dot" aria-hidden="true" />
+      {unreadCountText(locale, count)}
+    </button>
+  );
+}
+
+/** Nombre d'avis non lus sur l'entrée « Assistant » de la colonne de gauche (AS23). */
+export function UnreadCount({ count }: { count: number }) {
+  const { locale } = useI18n();
+  if (count === 0) return null;
+  return (
+    <span className="assistant-count-unread" title={unreadCountText(locale, count)}>
+      <span aria-hidden="true">{count}</span>
+      <span className="visually-hidden">{unreadCountText(locale, count)}</span>
+    </span>
+  );
+}
 
 /** Mes demandes sur l'initiative, relues tant qu'une demande n'est pas terminée. */
 export function useAssistantRequests(initiativeId: string): AssistantRequestDto[] | null {
@@ -669,12 +902,18 @@ function RequestCard({
   contexts: AskAgainContexts;
 }) {
   const { t, locale } = useI18n();
-  const [open, setOpen] = useState(initiallyOpen);
+  const { ref, open, setOpen } = useRequestOpening<HTMLDetailsElement>(request, initiallyOpen);
   return (
-    <details className="assistant-request" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details
+      ref={ref}
+      className={`assistant-request${isUnread(request) ? ' is-unread' : ''}`}
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary>
         <strong>{t(`assistant.usage.${request.usage}`)}</strong>
         <span className={`badge status tone-${STATUS_TONE[request.status]}`}>{t(`assistantStatus.${request.status}`)}</span>
+        {isUnread(request) && <UnreadBadge />}
         <small className="muted">{formatDate(locale, request.createdAt)}</small>
       </summary>
       <div className="assistant-request-body">
@@ -916,7 +1155,7 @@ function useAskAgainContexts(data: InitiativeData): (request: AssistantRequestDt
  * saisie des seuls usages sans élément.
  */
 export function AssistantThread({ data, requests }: { data: InitiativeData; requests: AssistantRequestDto[] | null }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const initiativeId = data.initiative.id;
   const contextsOf = useAskAgainContexts(data);
   // Une nouvelle clé vide le formulaire, une fois la demande envoyée.
@@ -944,22 +1183,7 @@ export function AssistantThread({ data, requests }: { data: InitiativeData; requ
       ) : (
         <ol className="assistant-turns">
           {threadRequests(requests).map((request) => (
-            <li key={request.id} className="assistant-turn">
-              <div className="assistant-turn-asked">
-                <small className="muted">
-                  {formatDate(locale, request.createdAt)} · {t(`assistant.mode.${request.mode}`)}
-                </small>
-                <p>
-                  <strong>{t(`assistant.usage.${request.usage}`)}</strong>
-                  {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
-                </p>
-                {request.question && <blockquote className="assistant-question-text">{request.question}</blockquote>}
-              </div>
-              <div className="assistant-turn-answer">
-                <span className={`badge status tone-${STATUS_TONE[request.status]}`}>{t(`assistantStatus.${request.status}`)}</span>
-                <RequestOutcome request={request} contexts={contextsOf(request)} />
-              </div>
-            </li>
+            <ThreadTurn key={request.id} request={request} contexts={contextsOf(request)} />
           ))}
         </ol>
       )}
@@ -968,6 +1192,46 @@ export function AssistantThread({ data, requests }: { data: InitiativeData; requ
         <AskAssistantForm key={composerKey} initiativeId={initiativeId} onSent={() => setComposerKey((k) => k + 1)} />
       </section>
     </div>
+  );
+}
+
+/**
+ * Une demande du fil et sa suite (AS22) ; un avis non lu reste replié derrière
+ * « Lire l'avis » ou « Voir la raison », et l'ouvrir le marque comme lu (AS23,
+ * textes de la maquette).
+ */
+function ThreadTurn({ request, contexts }: { request: AssistantRequestDto; contexts: AskAgainContexts }) {
+  const { t, locale } = useI18n();
+  const { ref, open, setOpen } = useRequestOpening<HTMLLIElement>(request, true);
+  const unread = isUnread(request);
+  return (
+    <li ref={ref} className={`assistant-turn${unread ? ' is-unread' : ''}`}>
+      <div className="assistant-turn-asked">
+        <small className="muted">
+          {formatDate(locale, request.createdAt)} · {t(`assistant.mode.${request.mode}`)}
+        </small>
+        <p>
+          <strong>{t(`assistant.usage.${request.usage}`)}</strong>
+          {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
+        </p>
+        {request.question && <blockquote className="assistant-question-text">{request.question}</blockquote>}
+      </div>
+      <div className="assistant-turn-answer">
+        <p className="assistant-turn-status">
+          <span className={`badge status tone-${STATUS_TONE[request.status]}`}>{t(`assistantStatus.${request.status}`)}</span>
+          {unread && <UnreadBadge />}
+        </p>
+        {open || !unread ? (
+          <RequestOutcome request={request} contexts={contexts} />
+        ) : (
+          <div className="section-buttons">
+            <button type="button" onClick={() => setOpen(true)}>
+              {t(request.status === 'answered' ? 'assistant.readAdvice' : 'assistant.seeReason')}
+            </button>
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 
