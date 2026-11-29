@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 — Prochaines étapes et question libre
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS9, AS12, AS22. Textes au [ticket 08](08-maquette-du-panneau.md).
 
@@ -59,3 +59,10 @@ Règles : [spécification](../spec.md) AS9, AS12, AS22. Textes au [ticket 08](08
 3. **« Reposer en précisant » depuis le fil.** La maquette pré-remplissait la saisie en bas du fil. Je l'ouvre en fenêtre, comme depuis un onglet : pré-remplir la saisie du fil effacerait sans prévenir ce que vous étiez en train d'écrire. Cela vous convient-il ?
 4. **Page supprimée.** « Reposer la question » et « Reposer en précisant » n'apparaissent plus sur une demande dont la page d'origine a été supprimée, comme pour une action fermée. D'accord ?
 5. **Traduction anglaise** à relire (`shared/src/i18n.ts`, bloc `en`) : « Ask again with more detail », « Erase », « Erase all my requests on this initiative », les confirmations et « Each request is handled on its own: the assistant does not take previous ones into account. ».
+
+**Réponses de la responsable (29.11.2026).** Les cinq points sont acceptés tels que réalisés :
+1. Le texte au singulier est validé.
+2. « Effacer » est proposé à tout statut, avec la même confirmation.
+3. Depuis le fil, « Reposer en précisant » ouvre la fenêtre de la demande.
+4. Sur une demande dont la page d'origine a été supprimée, plus de « Reposer la question » ni de « Reposer en précisant ».
+5. La traduction anglaise est relue et acceptée.

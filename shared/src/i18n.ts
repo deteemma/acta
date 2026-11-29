@@ -1184,7 +1184,7 @@ const fr = {
   'assistant.eraseAll': 'Effacer toutes mes demandes de cette initiative',
   'assistant.eraseAllConfirm':
     'Effacer définitivement vos {n} demandes sur cette initiative, questions et avis compris ? Ils ne pourront pas être retrouvés.',
-  // Une seule demande : accord au singulier (proposition, à valider par la responsable).
+  // Une seule demande : accord au singulier (décision de la responsable du 29.11.2026, ticket 19).
   'assistant.eraseAllConfirmOne':
     'Effacer définitivement votre demande sur cette initiative, question et avis compris ? Elle ne pourra pas être retrouvée.',
   'assistant.thread': 'Assistant',

@@ -54,7 +54,7 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
   - personne d'autre que l'auteur ne voit le contenu ni la liste de ses demandes, administrateur compris ;
   - l'auteur qui quitte l'initiative ne voit plus ses demandes sur elle ; elles réapparaissent s'il redevient membre ;
   - l'initiative supprimée emporte ses demandes ;
-  - l'auteur efface une demande, ou toutes ses demandes d'une initiative, définitivement ; effacer une demande non terminée l'annule d'abord ;
+  - l'auteur efface une demande, ou toutes ses demandes d'une initiative, définitivement ; effacer une demande non terminée l'annule d'abord. « Effacer » est proposé à tout statut, avec la même confirmation ; pour une seule demande, « tout effacer » demande : « Effacer définitivement votre demande sur cette initiative, question et avis compris ? Elle ne pourra pas être retrouvée. » (décisions du 29.11.2026, ticket 19) ;
   - conservation sans limite de durée.
 
 ### Usages et mode de réponse (ticket 06)
@@ -101,6 +101,7 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
   - onglet « Assistant » de l'élément, avec le nombre de demandes, en cartes repliables ; les demandes sans élément se rangent sur l'initiative, dont la vue d'ensemble montre le dernier avis à côté des actions suggérées ;
   - fil de l'assistant de l'initiative (entrée « Assistant » en bas de la colonne de gauche) : toutes les demandes de l'auteur sur l'initiative, de la plus ancienne à la plus récente, **alignées à gauche sur la même largeur** ; saisie limitée aux usages sans élément ; « Effacer toutes mes demandes de cette initiative » ;
   - avis : bordure en pointillés, étiquette et icône de l'assistant, en-tête de lecture et de mode, signal de changement, mise en garde propre à l'usage, phrase de nature, rubrique repliable « Données lues », « Reposer en précisant » et « Effacer ».
+  - Décisions du 29.11.2026 (ticket 19) : depuis le fil comme depuis un onglet, « Reposer en précisant » ouvre la fenêtre de la demande, pré-remplie, pour ne pas écraser la saisie en cours du fil ; « Reposer la question » et « Reposer en précisant » disparaissent quand l'élément d'origine n'est plus proposé (page supprimée, action fermée, exigence qui n'est plus de solution fonctionnelle).
 - **AS23** — **Avis non lu** : sur une demande Répondue ou Échouée que l'auteur n'a pas encore ouverte. Ouvrir la carte la marque comme lue. Il se voit :
   - dans le compteur global en haut à droite, à part de la cloche des alertes, qui ouvre un menu regroupé par initiative (ticket 08, complément du 27.11.2026) ;
   - sous le sélecteur d'initiative et sur l'entrée « Assistant ».
