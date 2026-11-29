@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type AssistantContext, assistantContextText, hermesRunRequest, pageReadableText } from './assistant-context.js';
+import { type AssistantContext, assistantContextText, hermesRunRequest, onlyChosenPages, pageReadableText } from './assistant-context.js';
 import type { PageDoc, PageNode } from './pages.js';
 
 const text = (value: string, marks?: PageNode['marks']): PageNode => ({ type: 'text', text: value, ...(marks && { marks }) });
@@ -67,6 +67,7 @@ test('tableau sans ligne d’en-tête : aucune ligne n’est présentée comme e
 
 // Initiative fictive du ticket 02 (« Dématérialisation des notes de frais »), réduite.
 const data: AssistantContext = {
+  initiativeSent: true,
   now: '2026-11-26T10:00:00.000Z',
   today: '2026-11-26',
   initiative: {
@@ -373,11 +374,76 @@ test('traçabilité : chaque page choisie avec ses liens ; page vide signalée (
   );
 });
 
+test('Relire une page sans l’initiative : la page seule, ni faits calculés ni partie commune (AS41)', () => {
+  const read = assistantContextText(
+    'fr',
+    onlyChosenPages({
+      ...data,
+      chosenPages: [{ reference: 'DNF-PA-001', title: 'Vision', content: page('Plafond : 500 CHF.'), links: null }],
+    }),
+  );
+  assert.equal(read, '## Page DNF-PA-001 — Vision (dernier enregistrement)\n\nPlafond : 500 CHF.\n');
+});
+
+test('traçabilité sans l’initiative : les seuls besoins, exigences et tickets liés aux pages, avec leurs champs (AS41)', () => {
+  const narrowed = onlyChosenPages({
+    ...data,
+    chosenPages: [
+      {
+        reference: 'DNF-PA-001',
+        title: 'Vision',
+        content: page('Texte'),
+        links: { needs: [], requirements: ['DNF-EX-001'], tickets: ['DNF-AC-001'] },
+      },
+    ],
+  });
+  assert.equal(narrowed.initiativeSent, false);
+  assert.deepEqual(narrowed.needs, []);
+  assert.deepEqual(narrowed.requirements.map((r) => r.reference), ['DNF-EX-001']);
+  assert.deepEqual(narrowed.tickets.map((t) => t.reference), ['DNF-AC-001']);
+  assert.deepEqual([narrowed.stakeholders, narrowed.suggestedActions, narrowed.pages, narrowed.babok], [[], [], [], null]);
+  const read = assistantContextText('fr', narrowed);
+  assert.ok(
+    read.startsWith(
+      '## Besoins liés aux pages choisies\n\n- —\n\n## Exigences liées aux pages choisies\n\n- DNF-EX-001 — Saisie d’une note de frais',
+    ),
+  );
+  assert.ok(read.includes('## Tickets liés aux pages choisies\n\n- DNF-AC-001'));
+  assert.ok(!read.includes('Faits calculés'));
+  assert.ok(!read.includes('# Initiative'));
+  assert.ok(!read.includes('Parties prenantes'));
+  assert.ok(!read.includes('Actions suggérées'));
+  assert.ok(!read.includes('DNF-QU-001'));
+  // Ticket fermé : toujours sans sa description (AS15).
+  assert.ok(read.includes('DNF-AC-001') && !read.includes('DESCRIPTION-FERMEE'));
+  assert.ok(read.endsWith('- Exigences liées : DNF-EX-001\n- Tickets liés : DNF-AC-001\n\nTexte\n'));
+});
+
 const FORMAT_FR =
   'Mets en forme ta réponse en Markdown, avec des titres courts et des listes à puces : cette consigne remplace toute consigne précédente qui demande du texte brut.';
 
+test('sans l’initiative : instructions générales et de l’usage adaptées (AS41)', () => {
+  const review = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'review_page', mode: 'quick', data: 'D', pages: ['P-003'], initiativeSent: false });
+  assert.ok(
+    review.instructions.includes(
+      '\nSeule la page choisie t’est transmise, pas le reste de l’initiative : ne suppose rien de ses besoins, de ses exigences ni de ses tickets.\n',
+    ),
+  );
+  assert.ok(!review.instructions.includes('faits calculés'));
+  assert.ok(review.input.includes('Relis la page P-003. Relève les contradictions dans la page (chiffres, dates, montants, rôles ou règles qui ne concordent pas) et les points'));
+  const one = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'quick', data: 'D', pages: ['P-003'], initiativeSent: false });
+  assert.ok(one.instructions.includes('\nSeules les pages choisies et les besoins, exigences et tickets qui leur sont liés te sont transmis, pas le reste de l’initiative.\n'));
+  assert.ok(one.input.includes('Confronte la page P-003 aux besoins et aux exigences qui lui sont liés.'));
+  assert.ok(one.input.includes('les éléments de la page qu’aucune exigence liée ne couvre'));
+  const two = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'quick', data: 'D', pages: ['P-003', 'P-005'], initiativeSent: false });
+  assert.ok(two.input.includes('Confronte les pages P-003 et P-005 aux besoins et aux exigences qui leur sont liés.'));
+  assert.ok(two.input.includes('Compare aussi les deux pages entre elles'));
+  const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'review_page', mode: 'quick', data: 'D', pages: ['P-003'], initiativeSent: false });
+  assert.ok(en.instructions.includes('Only the chosen page is sent to you'));
+});
+
 test('Relire une page : instruction de l’usage, la page nommée par sa référence (AS29)', () => {
-  const body = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'review_page', mode: 'quick', data: 'D', pages: ['DNF-PA-003'] });
+  const body = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'review_page', mode: 'quick', data: 'D', pages: ['DNF-PA-003'], initiativeSent: true });
   assert.equal(
     body.input,
     '<donnees>\nD\n</donnees>\n\n' +
@@ -387,21 +453,21 @@ test('Relire une page : instruction de l’usage, la page nommée par sa référ
 });
 
 test('traçabilité sur une page puis sur deux pages : instructions de l’usage (AS29)', () => {
-  const one = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003'] });
+  const one = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003'], initiativeSent: true });
   assert.equal(
     one.input,
     '<donnees>\nD\n</donnees>\n\n' +
       'Confronte la page P-003 aux besoins et aux exigences de l’initiative. Liste les contradictions entre la page et un besoin ou une exigence, en citant les deux ; les éléments de la page qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à la page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui.\n\n' +
       FORMAT_FR,
   );
-  const two = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003', 'P-005'] });
+  const two = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003', 'P-005'], initiativeSent: true });
   assert.ok(
     two.input.includes(
       'Confronte les pages P-003 et P-005 aux besoins et aux exigences de l’initiative. Liste les contradictions entre une page et un besoin ou une exigence, en citant les deux ; les éléments des pages qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à une page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui. ' +
         'Compare aussi les deux pages entre elles : liste chaque contradiction, en citant les passages, et indique laquelle des deux pages devrait probablement être corrigée, ou quelle question poser et à qui.\n\n',
     ),
   );
-  const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'check_traceability', mode: 'quick', data: 'D', pages: ['P-003', 'P-005'] });
+  const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'check_traceability', mode: 'quick', data: 'D', pages: ['P-003', 'P-005'], initiativeSent: true });
   assert.ok(en.input.includes('pages P-003 and P-005'));
 });
 

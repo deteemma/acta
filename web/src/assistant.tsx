@@ -24,6 +24,7 @@ import {
   isClosedTicketStatus,
   isFinalStatus,
   isOfferedAssistantUsage,
+  initiativeIsOptional,
   isPageUsage,
   isRequirementUsage,
   isThoroughAdvised,
@@ -398,6 +399,7 @@ const NOT_SENT_COMMON: readonly MessageKey[] = [
 function transmittedLines(
   usage: AssistantUsage,
   references: readonly string[],
+  initiativeSent: boolean,
   t: (key: MessageKey, params?: Record<string, string>) => string,
   locale: Locale,
 ): { sent: string[]; notSent: string[] } {
@@ -406,6 +408,18 @@ function transmittedLines(
   if (usage === 'review_page') own.push(t('assistant.sent.review_page', { pages }));
   // Texte validé de la maquette, le même pour une ou deux pages (ticket 08).
   else if (usage === 'check_traceability') own.push(t('assistant.sent.check_traceability', { pages }));
+  // Sans l'initiative (AS41, ticket 22) : la partie commune passe dans « Non transmis ».
+  if (!initiativeSent && initiativeIsOptional(usage)) {
+    const linked = usage === 'check_traceability';
+    return {
+      sent: [...own, ...(linked ? [t('assistant.sent.linkedElements')] : [])],
+      notSent: [
+        t(linked ? 'assistant.notSent.restOfInitiative' : 'assistant.notSent.initiative'),
+        t('assistant.notSent.otherPageContents'),
+        ...NOT_SENT_COMMON.map((key) => t(key)),
+      ],
+    };
+  }
   // Préparer un atelier : l'action, puis la ligne BABOK (ticket 08).
   else if (isActionUsage(usage)) own.push(t('assistant.sent.prepare_workshop', { action: references[0] ?? '' }));
   // Brouillon Gherkin : « Pour EX-004 : … », une ou plusieurs exigences (ticket 08).
@@ -430,16 +444,19 @@ function Transmitted({
   initiallyOpen,
   usage,
   references,
+  initiativeSent,
 }: {
   title: MessageKey;
   initiallyOpen: boolean;
   usage: AssistantUsage;
   /** Références de l'élément choisi (pages, action ou exigences), dans l'ordre de la demande. */
   references: readonly string[];
+  /** « Transmettre l'initiative » (AS41). */
+  initiativeSent: boolean;
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
-  const { sent, notSent } = transmittedLines(usage, references, t, locale);
+  const { sent, notSent } = transmittedLines(usage, references, initiativeSent, t, locale);
   return (
     <section className="assistant-transmitted">
       <button type="button" className="link assistant-disclosure" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -509,6 +526,8 @@ interface AskAssistantFormProps {
   initialQuestion?: string | undefined;
   initialSecondPageId?: string | undefined;
   initialOtherRequirementIds?: readonly string[] | undefined;
+  /** « Transmettre l'initiative », repris par « Reposer » (AS41) ; cochée sinon. */
+  initialInitiativeSent?: boolean | undefined;
 }
 
 /**
@@ -525,6 +544,7 @@ function AskAssistantForm({
   initialQuestion = '',
   initialSecondPageId = '',
   initialOtherRequirementIds = [],
+  initialInitiativeSent = true,
   onSent,
   autofocus = false,
 }: AskAssistantFormProps & {
@@ -547,6 +567,8 @@ function AskAssistantForm({
   const [mode, setMode] = useState<AssistantMode>(initialMode);
   const [question, setQuestion] = useState(initialQuestion);
   const [secondPageId, setSecondPageId] = useState(initialSecondPageId);
+  // Cochée à chaque nouvelle demande, sans mémoire d'une demande à l'autre (AS41).
+  const [initiativeSent, setInitiativeSent] = useState(initialInitiativeSent);
   // Deux exigences au plus à ajouter à celle d'origine (AS10) ; « » : aucune.
   const [otherRequirementIds, setOtherRequirementIds] = useState<string[]>(() =>
     Array.from({ length: GHERKIN_REQUIREMENT_COUNT.max - 1 }, (_, i) => initialOtherRequirementIds[i] ?? ''),
@@ -555,7 +577,7 @@ function AskAssistantForm({
   const [error, setError] = useState<UiError | null>(null);
   // Le fil et une fenêtre ouverte par-dessus ont chacun leurs boutons radio.
   const formId = useId();
-  const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds }, send);
+  const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds, initiativeSent }, send);
   // Pages choisies : la page d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
   const chosenPages =
     onPage && usage && isPageUsage(usage)
@@ -578,6 +600,8 @@ function AskAssistantForm({
     locale,
     ...(!readsInitiative(usage) && { question }),
     ...(chosen.length > 0 && { elementIds: chosen.map((e) => e.id) }),
+    // Seuls Relire une page et la traçabilité peuvent ne pas transmettre l'initiative (AS41).
+    ...(initiativeIsOptional(usage) && { initiativeSent }),
   };
   // Brouillon Gherkin : une seule langue (AS29b).
   const ready =
@@ -594,7 +618,7 @@ function AskAssistantForm({
       requested.dispatchEvent(new Event('requested'));
       return true;
     } catch (e) {
-      setError(refusalError(e, t));
+      setError(refusalError(e, t, usage != null && initiativeIsOptional(usage) && initiativeSent));
       return false;
     } finally {
       setSending(false);
@@ -627,6 +651,15 @@ function AskAssistantForm({
       )}
       {onPage && usage && isPageUsage(usage) && (
         <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
+      )}
+      {usage && initiativeIsOptional(usage) && (
+        <div className="assistant-initiative-sent">
+          <label className="checkbox">
+            <input type="checkbox" checked={initiativeSent} onChange={(e) => setInitiativeSent(e.target.checked)} />
+            {t('assistant.initiativeSent')}
+          </label>
+          <small>{t(`assistant.initiativeSentHint.${usage}`)}</small>
+        </div>
       )}
       {chosenAction && (
         <fieldset className="assistant-choices assistant-pages">
@@ -661,7 +694,13 @@ function AskAssistantForm({
         </p>
       )}
       {usage && readsInitiative(usage) && (
-        <Transmitted title="assistant.transmitted" initiallyOpen={false} usage={usage} references={chosen.map((e) => e.reference)} />
+        <Transmitted
+          title="assistant.transmitted"
+          initiallyOpen={false}
+          usage={usage}
+          references={chosen.map((e) => e.reference)}
+          initiativeSent={initiativeSent}
+        />
       )}
       <ErrorMessage error={error} />
       <div className="section-buttons">
@@ -808,7 +847,16 @@ function FreeQuestion({
 }
 
 /** Refus de l'envoi ; « demande non terminée » nomme la demande qui attend (AS3, ticket 08). */
-function refusalError(error: unknown, t: (key: MessageKey, params?: Record<string, string | number>) => string): UiError {
+function refusalError(
+  error: unknown,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  /** L'initiative était transmise alors que l'auteur pouvait ne pas la transmettre (AS41). */
+  initiativeCouldBeLeftOut: boolean,
+): UiError {
+  // Plafond dépassé : on propose aussi de ne pas transmettre l'initiative (AS20, AS41).
+  if (error instanceof ApiError && error.refusal === 'dataTooLarge' && initiativeCouldBeLeftOut) {
+    return { key: 'assistant.refusal.dataTooLargeWithInitiative' };
+  }
   if (error instanceof ApiError && error.refusal === 'unfinished') {
     const body = error.body as UnfinishedRequestBody;
     return {
@@ -1101,6 +1149,8 @@ function AskAgain({
       ...(onRequirement && { onRequirement, otherRequirementIds }),
       ...(isOfferedAssistantUsage(request.usage) && { usage: request.usage }),
       mode: request.mode,
+      // Choix repris, modifiable (AS41).
+      initiativeSent: request.initiativeSent,
       ...(request.question != null && { question: request.question }),
       ...(secondPageId && onPage?.pages.some((p) => p.id === secondPageId) && { secondPageId }),
     });
@@ -1317,7 +1367,13 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
       </div>
       <p className="assistant-nature">{t('assistant.nature')}</p>
       {read && (
-        <Transmitted title="assistant.dataRead" initiallyOpen={false} usage={request.usage} references={request.elementReferences} />
+        <Transmitted
+          title="assistant.dataRead"
+          initiallyOpen={false}
+          usage={request.usage}
+          references={request.elementReferences}
+          initiativeSent={request.initiativeSent}
+        />
       )}
     </article>
   );

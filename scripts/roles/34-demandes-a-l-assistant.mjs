@@ -128,6 +128,10 @@ if (installed) {
     assert.equal((await post('check_traceability', [pageA.id, otherPage.id])).status, 400);
     assert.equal((await post('status_review', [pageA.id])).status, 400);
   });
+  await check('« Transmettre l’initiative » décochée hors de Relire une page et de la traçabilité : 400 (AS41)', async () => {
+    const r = await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'quick', locale: 'fr', initiativeSent: false });
+    assert.equal(r.status, 400);
+  });
   await check('action à préparer absente, en trop, fermée, autre type ou d’une autre initiative : 400 (AS10, AS22)', async () => {
     const post = (elementIds) => call(chloe, 'POST', requests(), { usage: 'prepare_workshop', mode: 'quick', locale: 'fr', elementIds });
     assert.equal((await post([])).status, 400);
@@ -338,6 +342,29 @@ await check('pages choisies : nombre selon l’usage, pages distinctes de l’in
     // Sans élément : aucune référence, quoi qu'envoie l'auteur.
     await as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]);
     assert.deepEqual((await ask('status_review', [])).rows[0].element_references, []);
+  }),
+);
+await check('« Transmettre l’initiative » : transmise par défaut, décochable pour les seuls usages sur une page, figée ensuite (AS41, ticket 22)', () =>
+  inTransaction(async (as) => {
+    const ask = (usage, elementIds, initiativeSent) =>
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, mode, locale, initiative_sent)
+        VALUES (gen_random_uuid(), $1, $2, $3::uuid[], 'quick', 'fr', $4) RETURNING id, initiative_sent`,
+        [asInitiativeId, usage, elementIds, initiativeSent]);
+    await rejects(ask('status_review', [], false), /assistant_request_initiative_sent/);
+    const { rows } = await ask('review_page', [pageA.id], false);
+    assert.equal(rows[0].initiative_sent, false);
+    // Avec un passage de statut permis : seul le choix est refusé.
+    await rejects(
+      as(chloe, `UPDATE assistant_request SET initiative_sent = true, status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]),
+      /ne se modifie pas/,
+    );
+    await as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]);
+    const traceability = await ask('check_traceability', [pageA.id, pageB.id], false);
+    assert.equal(traceability.rows[0].initiative_sent, false);
+    await as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [traceability.rows[0].id]);
+    // Sans choix : l'initiative est transmise.
+    const { rows: byDefault } = await as(chloe, insert.replace('RETURNING id', 'RETURNING initiative_sent'), [asInitiativeId]);
+    assert.equal(byDefault[0].initiative_sent, true);
   }),
 );
 await check('action à préparer : une action non fermée de l’initiative, référence écrite par la base (AS10, ticket 16)', () =>

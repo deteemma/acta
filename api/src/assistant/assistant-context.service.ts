@@ -16,6 +16,7 @@ import {
   linkSide,
   type Locale,
   memberName,
+  onlyChosenPages,
   type ReadElement,
   readElements,
   type ReadingAssistantUsage,
@@ -65,7 +66,13 @@ export interface ReadRequest {
    * l'action ; vide sans élément.
    */
   elementIds: readonly string[];
+  /** L'initiative est transmise ; faux seulement pour Relire une page et la traçabilité (AS41). */
+  initiativeSent: boolean;
 }
+
+/** Données lues selon le choix de l'auteur (AS41) : toute l'initiative, ou les pages choisies seules. */
+const transmitted = (data: Omit<AssistantContext, 'initiativeSent'>, initiativeSent: boolean): AssistantContext =>
+  initiativeSent ? { ...data, initiativeSent } : onlyChosenPages({ ...data, initiativeSent });
 
 const name = (row: { user_id: string; email: string | null; display_name: string | null }) =>
   memberName({ userId: row.user_id, email: row.email, displayName: row.display_name });
@@ -91,7 +98,7 @@ export class AssistantContextService {
    * choisie pour Préparer un atelier. La question libre n'en lit aucune (AS11) :
    * elle ne passe pas par ici.
    */
-  read(authorId: string, initiativeId: string, { usage, elementIds }: ReadRequest, locale: Locale): Promise<ReadResult> {
+  read(authorId: string, initiativeId: string, { usage, elementIds, initiativeSent }: ReadRequest, locale: Locale): Promise<ReadResult> {
     return this.database.asUser(authorId, async (tx) => {
       const access = await authorAccess(tx, initiativeId);
       if (access !== 'ok') return { outcome: access };
@@ -102,12 +109,15 @@ export class AssistantContextService {
       if (chosenPages === null || chosenAction === null || chosenRequirements === null) return { outcome: 'elementGone' };
       // Exigence qui n'est plus de solution fonctionnelle (AS17).
       if (chosenRequirements === 'unsuitable') return { outcome: 'elementUnsuitable' };
-      const data = {
-        ...(await this.readCommon(tx, initiativeId, locale, { babok: receivesBabok(usage), suggestedActions: true })),
-        chosenPages,
-        chosenAction: chosenAction ?? null,
-        chosenRequirements,
-      };
+      const data = transmitted(
+        {
+          ...(await this.readCommon(tx, initiativeId, locale, { babok: receivesBabok(usage), suggestedActions: initiativeSent })),
+          chosenPages,
+          chosenAction: chosenAction ?? null,
+          chosenRequirements,
+        },
+        initiativeSent,
+      );
       const text = assistantContextText(locale, data);
       const elements = readElements(data);
       if (chosenAction) return { outcome: 'read', text, references: [chosenAction.reference], elements };
@@ -134,16 +144,20 @@ export class AssistantContextService {
     // Partie commune lue une fois par langue : les libellés en dépendent.
     const common = new Map<Locale, Awaited<ReturnType<AssistantContextService['readCommon']>>>();
     const result = new Map<string, ReadElement[]>();
-    for (const { id, usage, elementIds, locale } of requests) {
+    for (const { id, usage, elementIds, locale, initiativeSent } of requests) {
       if (!common.has(locale)) common.set(locale, await this.readCommon(tx, initiativeId, locale, { babok: false, suggestedActions: false }));
       const chosenAction = isActionUsage(usage) ? await readChosenAction(tx, initiativeId, elementIds, locale) : null;
       const chosenRequirements = isRequirementUsage(usage) ? await readChosenRequirements(tx, initiativeId, elementIds, locale, { partial: true }) : [];
-      const data: AssistantContext = {
-        ...common.get(locale)!,
-        chosenPages: isPageUsage(usage) ? ((await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability', { partial: true })) ?? []) : [],
-        chosenAction,
-        chosenRequirements: Array.isArray(chosenRequirements) ? chosenRequirements : [],
-      };
+      // Comparé à ce qui serait transmis aujourd'hui, selon le même choix (AS19, AS41).
+      const data = transmitted(
+        {
+          ...common.get(locale)!,
+          chosenPages: isPageUsage(usage) ? ((await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability', { partial: true })) ?? []) : [],
+          chosenAction,
+          chosenRequirements: Array.isArray(chosenRequirements) ? chosenRequirements : [],
+        },
+        initiativeSent,
+      );
       result.set(id, readElements(data));
     }
     return result;
@@ -155,7 +169,7 @@ export class AssistantContextService {
     initiativeId: string,
     locale: Locale,
     include: { babok: boolean; suggestedActions: boolean },
-  ): Promise<Omit<AssistantContext, 'chosenPages' | 'chosenAction' | 'chosenRequirements'>> {
+  ): Promise<Omit<AssistantContext, 'initiativeSent' | 'chosenPages' | 'chosenAction' | 'chosenRequirements'>> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
     const ticketTypes = await loadTicketTypes(tx);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assistantChanges, assistantChangesText, hasChangeSignal, readElements } from './assistant-changes.js';
-import type { AssistantContext } from './assistant-context.js';
+import { type AssistantContext, onlyChosenPages } from './assistant-context.js';
 import type { PageNode } from './pages.js';
 
 type Requirement = AssistantContext['requirements'][number];
@@ -39,6 +39,7 @@ const ticket = (reference: string, patch: Partial<Ticket> = {}): Ticket => ({
 
 /** Données lues d'une initiative réduite (ticket 02, « Dématérialisation des notes de frais »). */
 const context = (patch: Partial<AssistantContext> = {}): AssistantContext => ({
+  initiativeSent: true,
   now: '2026-11-26T10:00:00.000Z',
   today: '2026-11-26',
   initiative: {
@@ -153,6 +154,34 @@ test('Traçabilité et cohérence : un lien ajouté ou retiré sur une page choi
     chosenPages: [chosenPage({ links: links(['DNF-EX-001']) }), chosenPage({ reference: 'DNF-PA-004', title: 'Budget', links: links(['DNF-EX-002']) })],
   });
   assert.deepEqual(changes(before, after), [{ element: 'page', label: 'DNF-PA-004', change: 'modified' }]);
+});
+
+test('sans l’initiative : seuls comptent les pages choisies et leurs éléments liés, ni la fiche ni les autres (AS19, AS41)', () => {
+  const linked = { needs: [], requirements: ['DNF-EX-001'], tickets: [] };
+  const narrowed = (patch: Partial<AssistantContext> = {}) =>
+    onlyChosenPages(
+      context({
+        requirements: [requirement('DNF-EX-001'), requirement('DNF-EX-002')],
+        chosenPages: [chosenPage({ links: linked })],
+        ...patch,
+      }),
+    );
+  const before = readElements(narrowed());
+  assert.deepEqual(
+    before.map((e) => `${e.kind}:${e.label}`),
+    ['requirement:DNF-EX-001', 'page:DNF-PA-003'],
+  );
+  // Fiche ou exigence non liée modifiée : aucun signal.
+  const elsewhere = narrowed({
+    initiative: { ...context().initiative, name: 'Autre nom' },
+    requirements: [requirement('DNF-EX-001'), requirement('DNF-EX-002', { title: 'Changée' })],
+  });
+  assert.deepEqual(assistantChanges(before, readElements(elsewhere)), []);
+  // Exigence liée ou page choisie modifiée : signal.
+  const linkedChanged = narrowed({ requirements: [requirement('DNF-EX-001', { title: 'Changée' }), requirement('DNF-EX-002')] });
+  assert.deepEqual(assistantChanges(before, readElements(linkedChanged)), [{ element: 'requirement', label: 'DNF-EX-001', change: 'modified' }]);
+  const pageChanged = narrowed({ chosenPages: [chosenPage({ links: linked, content: doc('Autre texte.') })] });
+  assert.deepEqual(assistantChanges(before, readElements(pageChanged)), [{ element: 'page', label: 'DNF-PA-003', change: 'modified' }]);
 });
 
 test('Préparer un atelier : description, parties prenantes concernées ou liens de l’action la donnent modifiée, même fermée (AS19)', () => {

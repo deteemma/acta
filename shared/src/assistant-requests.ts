@@ -92,6 +92,13 @@ export const PAGE_COUNT: Record<PageAssistantUsage, { min: number; max: number }
 export const isThoroughAdvised = (usage: AssistantUsage): boolean =>
   usage === 'check_traceability' || usage === 'draft_gherkin';
 
+/**
+ * « Transmettre l'initiative » (AS41) : pour Relire une page et la traçabilité,
+ * l'auteur peut ne transmettre que les pages choisies (et, pour la traçabilité,
+ * les éléments qui leur sont liés), en bloc. Case cochée par défaut, sans mémoire.
+ */
+export const initiativeIsOptional = (usage: AssistantUsage): usage is PageAssistantUsage => isPageUsage(usage);
+
 /** Usages qui lisent l'initiative : tous sauf la question libre (AS11, AS14). */
 export type ReadingAssistantUsage = Exclude<AssistantUsage, 'free_question'>;
 
@@ -204,8 +211,13 @@ export const createAssistantRequestSchema = z
      * premier, où l'avis se range (décision du 26.11.2026), puis la seconde page.
      */
     elementIds: z.array(z.uuid()).default([]),
+    /** « Transmettre l'initiative » (AS41) : faux seulement pour Relire une page et la traçabilité. */
+    initiativeSent: z.boolean().default(true),
   })
-  .superRefine(({ usage, question, elementIds }, ctx) => {
+  .superRefine(({ usage, question, elementIds, initiativeSent }, ctx) => {
+    if (!initiativeSent && !initiativeIsOptional(usage)) {
+      ctx.addIssue({ code: 'custom', path: ['initiativeSent'], message: 'initiative toujours transmise pour cet usage' });
+    }
     if (isPageUsage(usage)) {
       const { min, max } = PAGE_COUNT[usage];
       if (elementIds.length < min || elementIds.length > max) {
@@ -248,6 +260,8 @@ export interface AssistantRequestDto {
   /** Références de l'élément choisi, écrites par la base à la création (P-003…). */
   elementReferences: string[];
   mode: AssistantMode;
+  /** L'initiative est transmise (AS41) ; faux seulement pour Relire une page et la traçabilité. */
+  initiativeSent: boolean;
   /** Texte de la question libre ; null pour les autres usages. */
   question: string | null;
   status: AssistantRequestStatus;

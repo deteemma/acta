@@ -637,6 +637,7 @@ function Shell({ user }: { user: User }) {
                     initialQuestion={content.question}
                     initialSecondPageId={content.secondPageId}
                     initialOtherRequirementIds={content.otherRequirementIds}
+                    initialInitiativeSent={content.initiativeSent}
                     onClose={close}
                   />
                 );

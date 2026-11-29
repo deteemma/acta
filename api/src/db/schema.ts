@@ -272,6 +272,8 @@ export interface AssistantRequestTable {
   element_references: ColumnType<string[], never, never>;
   question: ColumnType<string | null, string | null | undefined, never>;
   mode: ColumnType<AssistantMode, AssistantMode, never>;
+  /** L'initiative est transmise ; faux seulement pour Relire une page et la traçabilité (migration 0048, AS41). */
+  initiative_sent: ColumnType<boolean, boolean | undefined, never>;
   locale: ColumnType<Locale, Locale, never>;
   status: ColumnType<AssistantRequestStatus, AssistantRequestStatus | undefined, AssistantRequestStatus>;
   created_at: ColumnType<Date, never, never>;

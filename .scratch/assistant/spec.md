@@ -91,6 +91,7 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
 - **AS20** — **Plafond** (paramètre AS32), sans aucune troncature :
   - à la création, une demande dont l'estimation (AS21) dépasse le plafond est refusée : « Trop de données pour cet usage : choisissez une page plus courte ou moins d'exigences. » ;
   - au passage En cours, un dépassement la rend Échouée, « données trop volumineuses ».
+- **AS41** — **Transmettre l'initiative** (décision du 29.11.2026, ticket 22) : pour Relire une page et Traçabilité, une case « Transmettre l'initiative », cochée par défaut, permet de ne pas transmettre la partie commune ni les faits calculés, en bloc. Le contenu des pages choisies est toujours transmis ; pour la traçabilité, s'y ajoutent le texte des seuls besoins, exigences et tickets liés à ces pages. L'encadré, la rubrique « Données lues », le signal (AS19), le message du plafond (AS20) et les instructions (AS28, AS29) suivent ce choix ; « Reposer » le reprend, modifiable. Détail au ticket 22.
 - **AS21** — **Estimation de la taille** (décision du 27.11.2026) : nombre de caractères des données lues, divisé par 3, arrondi au nombre entier supérieur. Les mesures donnent de 3,0 à 3,5 caractères par token : l'estimation est un peu pessimiste, si bien qu'une demande acceptée ne dépasse pas réellement le plafond. 16 000 tokens représentent donc environ 48 000 caractères. Le calcul est une fonction unique de `shared/`, utilisée à la création et au passage En cours. Le compte porte sur les données lues seules (faits calculés compris), sans les instructions (AS27).
 
 ### Interface (ticket 08)
@@ -238,3 +239,4 @@ Découpage du 26.11.2026, en tranches verticales : le ticket 12 traverse toutes 
 | [19 — Fil de l'assistant et effacement](issues/19-fil-de-l-assistant-et-effacement.md) | 14 |
 | [20 — Avis non lu](issues/20-avis-non-lu.md) | 12 |
 | [21 — Administration de l'assistant](issues/21-administration-de-l-assistant.md) | 13 |
+| [22 — Transmettre l'initiative, ou seulement la page](issues/22-transmettre-l-initiative.md) | 15 |

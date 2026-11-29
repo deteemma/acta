@@ -86,9 +86,11 @@ export class AssistantRequestsService {
       const current = await this.data.currentElements(
         tx,
         initiativeId,
-        rows.flatMap(({ id, usage, status, read_elements, element_ids, locale }) =>
+        rows.flatMap(({ id, usage, status, read_elements, element_ids, locale, initiative_sent }) =>
           // Demandes passées En cours avant la migration 0044 : sans empreinte, sans signal.
-          hasChangeSignal(status, usage) && read_elements ? [{ id, usage, elementIds: element_ids, locale }] : [],
+          hasChangeSignal(status, usage) && read_elements
+            ? [{ id, usage, elementIds: element_ids, locale, initiativeSent: initiative_sent }]
+            : [],
         ),
       );
       return Promise.all(
@@ -260,7 +262,7 @@ export class AssistantRequestsService {
   async create(
     userId: string,
     initiativeId: string,
-    { usage, mode, locale, question, elementIds }: CreateAssistantRequest,
+    { usage, mode, locale, question, elementIds, initiativeSent }: CreateAssistantRequest,
   ): Promise<AssistantRequestDto> {
     await this.database.asUser(userId, async (tx) => {
       await refuseIfUnfinished(tx);
@@ -277,7 +279,7 @@ export class AssistantRequestsService {
     // rien de l'initiative (AS11).
     let data: string | null = null;
     if (readsInitiative(usage)) {
-      const read = await this.data.read(userId, initiativeId, { usage, elementIds }, locale);
+      const read = await this.data.read(userId, initiativeId, { usage, elementIds, initiativeSent }, locale);
       // Élément choisi introuvable dans l'initiative : la demande est mal formée.
       if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') throw new BadRequestException();
       if (read.outcome !== 'read') throw new ForbiddenException();
@@ -301,6 +303,8 @@ export class AssistantRequestsService {
             element_ids: elementIds,
             question: question ?? null,
             mode,
+            // Choix de l'auteur, figé avec la demande (AS41, migration 0048).
+            initiative_sent: initiativeSent,
             locale,
           })
           .returningAll()
@@ -392,6 +396,7 @@ async function toDto(
     elementIds: row.element_ids,
     elementReferences: row.element_references,
     mode: row.mode,
+    initiativeSent: row.initiative_sent,
     question: row.question,
     status: row.status,
     createdAt: row.created_at.toISOString(),

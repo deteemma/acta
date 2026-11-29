@@ -35,6 +35,8 @@ export interface PendingRequest {
   /** Texte de la question libre ; null pour les autres usages (migration 0040). */
   question: string | null;
   mode: AssistantMode;
+  /** L'initiative est transmise (AS41, migration 0048). */
+  initiativeSent: boolean;
   locale: Locale;
 }
 
@@ -99,7 +101,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
           ? []
           : await tx
               .selectFrom('assistant_request')
-              .select(['id', 'initiative_id', 'author_id', 'usage', 'element_ids', 'question', 'mode', 'locale'])
+              .select(['id', 'initiative_id', 'author_id', 'usage', 'element_ids', 'question', 'mode', 'initiative_sent', 'locale'])
               .where('status', '=', 'pending')
               .orderBy('created_at')
               .orderBy('id')
@@ -113,6 +115,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
         elementIds: row.element_ids,
         question: row.question,
         mode: row.mode,
+        initiativeSent: row.initiative_sent,
         locale: row.locale,
       }));
       return { settings, pending };

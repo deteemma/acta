@@ -97,6 +97,8 @@ export type DialogContent =
       question?: string;
       secondPageId?: string;
       otherRequirementIds?: string[];
+      /** « Transmettre l'initiative », repris par « Reposer » (AS41). */
+      initiativeSent?: boolean;
     };
 
 interface Entry {

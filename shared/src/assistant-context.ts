@@ -27,6 +27,12 @@ import type { StakeholderLevel, StakeholderRole } from './stakeholders.js';
  * écartée ici.
  */
 export interface AssistantContext {
+  /**
+   * L'initiative est transmise (AS41). Faux : ni faits calculés, ni fiche, ni
+   * parties prenantes, ni actions suggérées, ni liste des pages ; besoins,
+   * exigences et tickets réduits à ceux liés aux pages choisies (onlyChosenPages).
+   */
+  initiativeSent: boolean;
   /** Instant de la lecture (ISO). */
   now: string;
   /** Date du jour, AAAA-MM-JJ. */
@@ -158,6 +164,29 @@ export function assistantDate(locale: Locale, isoDate: string): string {
 /** Jours entre deux dates AAAA-MM-JJ. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
+/**
+ * Données lues sans l'initiative (AS41, ticket 22) : les pages choisies seules
+ * et, pour la traçabilité (pages avec leurs liens), le texte des seuls besoins,
+ * exigences et tickets qui leur sont liés, avec les champs de la partie commune.
+ */
+export function onlyChosenPages(data: AssistantContext): AssistantContext {
+  const linked = (kind: 'needs' | 'requirements' | 'tickets') => new Set(data.chosenPages.flatMap((p) => p.links?.[kind] ?? []));
+  const needs = linked('needs');
+  const requirements = linked('requirements');
+  const tickets = linked('tickets');
+  return {
+    ...data,
+    initiativeSent: false,
+    stakeholders: [],
+    needs: data.needs.filter((n) => needs.has(n.reference)),
+    requirements: data.requirements.filter((r) => requirements.has(r.reference)),
+    tickets: data.tickets.filter((t) => tickets.has(t.reference)),
+    suggestedActions: [],
+    pages: [],
+    babok: null,
+  };
+}
+
 /** Le texte des données lues, en Markdown, faits calculés en tête (AS16). */
 export function assistantContextText(locale: Locale, data: AssistantContext): string {
   const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
@@ -172,6 +201,9 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
 
   const { initiative, today } = data;
   const lines: string[] = [];
+  // Sans l'initiative (AS41) : seuls les besoins, exigences et tickets liés, pour la traçabilité.
+  const sent = data.initiativeSent;
+  const withLinked = sent || data.chosenPages.some((page) => page.links != null);
 
   // Faits calculés par ACTA (AS16).
   const facts: string[] = [`- ${t('assistantContext.today', { date: date(today) })}`];
@@ -219,11 +251,11 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     const covered = data.babok.tasks.filter((task) => task.covered).length;
     facts.push(`- ${t('assistantContext.coveredTasks', { covered, total: data.babok.tasks.length })}`);
   }
-  lines.push(...section(t('assistantContext.facts'), facts));
+  if (sent) lines.push(...section(t('assistantContext.facts'), facts));
 
   // Fiche de l'initiative.
   const owners = initiative.members.filter((m) => m.role === 'owner').map((m) => m.name);
-  lines.push(
+  if (sent) lines.push(
     `# ${t('assistantContext.initiative', { name: initiative.name, code: initiative.code })}`,
     '',
     ...(
@@ -245,7 +277,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
   );
 
   const level = (value: StakeholderLevel | null) => (value ? t(`stakeholderLevel.${value}`) : EMPTY);
-  lines.push(
+  if (sent) lines.push(
     ...section(
       t('tree.stakeholders'),
       data.stakeholders.map(
@@ -259,9 +291,9 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  lines.push(
+  if (withLinked) lines.push(
     ...section(
-      t('tree.needs'),
+      t(sent ? 'tree.needs' : 'assistantContext.linkedNeedsTitle'),
       data.needs.flatMap((n) => [
         `- ${n.reference} — ${n.title} — ${fields([
           ['assistantContext.nature', t(`needNature.${n.nature}`)],
@@ -272,9 +304,9 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  lines.push(
+  if (withLinked) lines.push(
     ...section(
-      t('tree.requirements'),
+      t(sent ? 'tree.requirements' : 'assistantContext.linkedRequirementsTitle'),
       data.requirements.flatMap((r) => {
         const type = t(`requirementType.${r.type}`) + (r.subtype ? ` (${t(`requirementSubtype.${r.subtype}`)})` : '');
         return [
@@ -291,9 +323,9 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  lines.push(
+  if (withLinked) lines.push(
     ...section(
-      t('tree.tickets'),
+      t(sent ? 'tree.tickets' : 'assistantContext.linkedTicketsTitle'),
       data.tickets.flatMap((ticket) => {
         const optional: [MessageKey, string | null][] = [
           ['assistantContext.epic', ticket.epic],
@@ -314,14 +346,14 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  lines.push(
+  if (sent) lines.push(
     ...section(
       t('assistantContext.suggestedActions'),
       data.suggestedActions.map((s) => `- ${s.title} — ${s.justification}`),
     ),
   );
 
-  lines.push(
+  if (sent) lines.push(
     ...section(
       t('assistantContext.pagesList'),
       data.pages.map((p) => `- ${p.reference} — ${p.title}${p.parent ? ` (${t('assistantContext.parentPage')}${colon(locale)}${p.parent})` : ''}`),
@@ -538,6 +570,8 @@ export type HermesRunContent =
       data: string;
       /** Références des pages choisies, dans l'ordre de la demande, nommées dans l'instruction (AS29). */
       pages: string[];
+      /** L'initiative est transmise ; sinon, instructions adaptées (AS41). */
+      initiativeSent: boolean;
     }
   | {
       usage: 'free_question';
@@ -559,9 +593,19 @@ export function enumeration(locale: Locale, items: readonly string[]): string {
 
 /** Instruction de l'usage (AS29), les références des éléments choisis remplacées par ACTA. */
 function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { usage: 'free_question' }>): string {
-  if (content.usage === 'review_page') return translate(locale, 'assistantInstructions.review_page', { page: content.pages[0] ?? '' });
+  if (content.usage === 'review_page') {
+    // Sans l'initiative, la relecture porte sur la page seule (AS41).
+    const key = content.initiativeSent ? 'assistantInstructions.review_page' : 'assistantInstructions.review_page_alone';
+    return translate(locale, key, { page: content.pages[0] ?? '' });
+  }
   if (content.usage === 'check_traceability') {
     const [page1 = '', page2] = content.pages;
+    // Sans l'initiative, la confrontation porte sur les éléments liés aux pages (AS41).
+    if (!content.initiativeSent) {
+      return page2
+        ? translate(locale, 'assistantInstructions.check_traceability_two_linked', { page1, page2 })
+        : translate(locale, 'assistantInstructions.check_traceability_linked', { page: page1 });
+    }
     return page2
       ? translate(locale, 'assistantInstructions.check_traceability_two', { page1, page2 })
       : translate(locale, 'assistantInstructions.check_traceability', { page: page1 });
@@ -575,6 +619,16 @@ function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { u
     });
   }
   return translate(locale, `assistantInstructions.${content.usage}`);
+}
+
+/**
+ * Instructions générales (AS28) : sans l'initiative, la ligne des faits calculés
+ * cède la place à ce qui est transmis (AS41).
+ */
+function generalInstructions(content: Exclude<HermesRunContent, { usage: 'free_question' }>): MessageKey {
+  if (content.usage === 'review_page' && !content.initiativeSent) return 'assistantInstructions.generalPageOnly';
+  if (content.usage === 'check_traceability' && !content.initiativeSent) return 'assistantInstructions.generalLinkedOnly';
+  return 'assistantInstructions.general';
 }
 
 export function hermesRunRequest({
@@ -593,7 +647,7 @@ export function hermesRunRequest({
     input = [`<question>${content.question}</question>`, format];
   } else {
     const tag = translate(locale, 'assistantInstructions.dataTag');
-    instructions = translate(locale, 'assistantInstructions.general');
+    instructions = translate(locale, generalInstructions(content));
     input = [`<${tag}>\n${content.data}\n</${tag}>`, usageInstruction(locale, content), format];
   }
   return {

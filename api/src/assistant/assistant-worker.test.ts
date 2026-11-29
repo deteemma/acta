@@ -40,6 +40,7 @@ interface StoredRequest {
   elementIds: string[];
   question: string | null;
   mode: AssistantMode;
+  initiativeSent: boolean;
   status: AssistantRequestStatus;
   readAt: Date | null;
   readElements: ReadElement[] | null;
@@ -63,6 +64,7 @@ class MemoryQueue implements AssistantQueue {
       elementIds: [],
       question: null,
       mode: 'quick',
+      initiativeSent: true,
       status: 'pending',
       readAt: null,
       readElements: null,
@@ -107,6 +109,7 @@ class MemoryQueue implements AssistantQueue {
         elementIds: r.elementIds,
         question: r.question,
         mode: r.mode,
+        initiativeSent: r.initiativeSent,
         locale: 'fr',
       }));
     return { settings: { ...this.settings }, pending };
@@ -291,11 +294,23 @@ describe('usages sur une page (AS14, AS17, AS29)', () => {
 
     await tick();
 
-    assert.deepEqual(reader.requests, [{ usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'] }]);
+    assert.deepEqual(reader.requests, [{ usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et pages\n</donnees>'));
     assert.ok(body.input.includes('Confronte les pages DNF-PA-003 et DNF-PA-005'));
     assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('Relire une page sans l’initiative : le choix est lu, instructions adaptées (AS41)', async () => {
+    queue.add({ id: 'r1', usage: 'review_page', elementIds: ['p-origine'], initiativeSent: false });
+    reader.result = { outcome: 'read', text: 'Page seule', references: ['DNF-PA-003'], elements: ELEMENTS };
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'review_page', elementIds: ['p-origine'], initiativeSent: false }]);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.instructions.includes('Seule la page choisie t’est transmise'));
+    assert.ok(body.input.includes('Relis la page DNF-PA-003. Relève les contradictions dans la page'));
   });
 
   test('page choisie supprimée avant le passage En cours : Échouée « l’élément choisi n’existe plus », rien n’est envoyé', async () => {
@@ -318,7 +333,7 @@ describe('Préparer un atelier (AS14, AS17, AS29)', () => {
 
     await tick();
 
-    assert.deepEqual(reader.requests, [{ usage: 'prepare_workshop', elementIds: ['a-atelier'] }]);
+    assert.deepEqual(reader.requests, [{ usage: 'prepare_workshop', elementIds: ['a-atelier'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et action\n</donnees>'));
     assert.ok(body.input.includes('Aide le BA à préparer l’action DNF-AC-007, d’après sa description'));
@@ -344,7 +359,7 @@ describe('Brouillon Gherkin (AS14, AS17, AS29)', () => {
 
     await tick();
 
-    assert.deepEqual(reader.requests, [{ usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'] }]);
+    assert.deepEqual(reader.requests, [{ usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et exigences\n</donnees>'));
     assert.ok(body.input.includes('Rédige un brouillon de scénarios Gherkin pour DNF-EX-004 et DNF-EX-005, en anglais'));

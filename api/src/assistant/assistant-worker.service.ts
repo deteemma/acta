@@ -198,12 +198,17 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone' | 'elementUnsuitable'> }
   > {
     if (readsInitiative(usage)) {
-      const read = await this.data.read(request.authorId, request.initiativeId, { usage, elementIds: request.elementIds }, request.locale);
+      const read = await this.data.read(
+        request.authorId,
+        request.initiativeId,
+        { usage, elementIds: request.elementIds, initiativeSent: request.initiativeSent },
+        request.locale,
+      );
       if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') return { kind: 'failed', reason: read.outcome };
       if (read.outcome !== 'read') return { kind: 'cancelled', reason: read.outcome };
       if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'failed', reason: 'dataTooLarge' };
       const content: HermesRunContent = isPageUsage(usage)
-        ? { usage, data: read.text, pages: read.references }
+        ? { usage, data: read.text, pages: read.references, initiativeSent: request.initiativeSent }
         : isActionUsage(usage)
           ? { usage, data: read.text, action: read.references[0] ?? '' }
           : isRequirementUsage(usage)

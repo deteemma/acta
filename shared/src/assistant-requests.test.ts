@@ -10,6 +10,8 @@ import {
   canAskAgain,
   canRephrase,
   createAssistantRequestSchema,
+  ASSISTANT_USAGES,
+  initiativeIsOptional,
   eraseAllConfirmMessage,
   erasingCancelsFirst,
   threadRequests,
@@ -189,6 +191,18 @@ test('Contrôler la traçabilité : une ou deux pages, distinctes (AS10)', () =>
   assert.equal(ask([P1, P2, '33333333-3333-4333-8333-333333333333']), false);
 });
 
+test('« Transmettre l’initiative » : par défaut ; décochable pour Relire une page et la traçabilité seulement (AS41)', () => {
+  const parse = (usage: AssistantUsage, elementIds: string[], initiativeSent?: boolean) =>
+    createAssistantRequestSchema.safeParse({ usage, locale: 'fr', elementIds, initiativeSent });
+  const parsed = parse('review_page', [P1]);
+  assert.equal(parsed.success && parsed.data.initiativeSent, true);
+  assert.equal(parse('review_page', [P1], false).success, true);
+  assert.equal(parse('check_traceability', [P1, P2], false).success, true);
+  assert.equal(parse('status_review', [], false).success, false);
+  assert.equal(parse('status_review', [], true).success, true);
+  assert.deepEqual(ASSISTANT_USAGES.filter(initiativeIsOptional), ['review_page', 'check_traceability']);
+});
+
 test('Préparer un atelier : une action, et une seule (AS10)', () => {
   const ask = (elementIds?: string[]) =>
     createAssistantRequestSchema.safeParse({ usage: 'prepare_workshop', locale: 'fr', elementIds }).success;
@@ -251,6 +265,7 @@ const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): Assi
   elementIds,
   elementReferences: elementIds.map((e) => `REF-${e.slice(0, 1)}`),
   mode: 'quick',
+  initiativeSent: true,
   question: null,
   status: 'answered',
   createdAt: '2026-11-27T10:00:00.000Z',
@@ -350,6 +365,7 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     elementIds: usage === 'review_page' ? [P1] : [],
     elementReferences: usage === 'review_page' ? ['DNF-PA-001'] : [],
     mode: 'quick',
+    initiativeSent: true,
     question: null,
     status,
     createdAt,

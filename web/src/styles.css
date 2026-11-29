@@ -2816,6 +2816,11 @@ details.ticket-type h5 {
   display: block;
   color: var(--muted);
 }
+/* « Transmettre l'initiative » et son aide (ticket 22). */
+.assistant-initiative-sent small {
+  display: block;
+  color: var(--muted);
+}
 .assistant-choices legend {
   margin-bottom: var(--space-1);
   font-weight: 600;

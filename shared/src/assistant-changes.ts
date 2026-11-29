@@ -83,8 +83,9 @@ export function readElements(data: AssistantContext): ReadElement[] {
     label,
     fingerprint: hash(value),
   });
-  // La fiche, membres compris ; « fiche de l'initiative » dans le signal.
-  const elements: ReadElement[] = [element('initiative', 'initiative', data.initiative.code, data.initiative)];
+  // La fiche, membres compris ; « fiche de l'initiative » dans le signal. Sans
+  // l'initiative (AS41), elle n'est pas transmise et ne compte pas.
+  const elements: ReadElement[] = data.initiativeSent ? [element('initiative', 'initiative', data.initiative.code, data.initiative)] : [];
   for (const { id, ...stakeholder } of data.stakeholders) elements.push(element('stakeholder', id, stakeholder.name, stakeholder));
   for (const need of data.needs) elements.push(element('need', need.reference, need.reference, need));
   // Exigence choisie pour le Gherkin : sa langue et son Contexte s'y ajoutent ; ses scénarios sont nommés à part.
@@ -113,6 +114,13 @@ export function readElements(data: AssistantContext): ReadElement[] {
     const chosen = chosenPage.get(page.reference);
     const value = chosen ? { title: chosen.title, parent: page.parent, content: chosen.content, links: chosen.links } : { title: page.title };
     elements.push(element('page', page.reference, page.reference, value));
+  }
+  // Sans l'initiative (AS41), pas de liste des pages : seules comptent les pages
+  // choisies, leur dernier enregistrement et leurs liens.
+  if (!data.initiativeSent) {
+    for (const chosen of data.chosenPages) {
+      elements.push(element('page', chosen.reference, chosen.reference, { title: chosen.title, content: chosen.content, links: chosen.links }));
+    }
   }
   for (const requirement of data.chosenRequirements) {
     for (const scenario of requirement.scenarios) elements.push(element('scenario', scenario.reference, scenario.reference, scenario));
