@@ -186,6 +186,8 @@ test('le chemin d’un nœud part de la racine : fil d’Ariane et dépliage ; v
 test('chaque écran d’une initiative désigne son nœud ; « Mes actions » n’en désigne aucun', () => {
   const initiativeId = 'i';
   assert.equal(screenNodeKey({ kind: 'myActions' }), null);
+  // Le fil de l'assistant est hors de l'arborescence, en bas de la colonne de gauche (AS22).
+  assert.equal(screenNodeKey({ kind: 'assistantThread', initiativeId }), null);
   assert.equal(screenNodeKey({ kind: 'initiative', initiativeId, tab: 'members' }), 'initiative');
   assert.equal(screenNodeKey({ kind: 'dashboard', initiativeId, tab: 'tasks' }), 'dashboard');
   assert.equal(screenNodeKey({ kind: 'team', initiativeId, tab: 'designations' }), 'team');

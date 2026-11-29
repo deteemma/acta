@@ -8,7 +8,11 @@ import {
   applicableTimeoutMinutes,
   canCancel,
   canAskAgain,
+  canRephrase,
   createAssistantRequestSchema,
+  eraseAllConfirmMessage,
+  erasingCancelsFirst,
+  threadRequests,
   estimateTokens,
   exceedsDataLimit,
   FREE_QUESTION_MAX_LENGTH,
@@ -46,6 +50,17 @@ test('« Assistant momentanément indisponible » sur une demande En attente seu
 test('« Reposer la question » sur une demande Échouée seulement (AS7)', () => {
   assert.equal(canAskAgain('failed'), true);
   for (const status of ['pending', 'running', 'answered', 'cancelled'] as const) assert.equal(canAskAgain(status), false);
+});
+
+test('« Reposer en précisant » sur un avis, donc une demande Répondue seulement (AS12, AS22)', () => {
+  assert.equal(canRephrase('answered'), true);
+  for (const status of ['pending', 'running', 'failed', 'cancelled'] as const) assert.equal(canRephrase(status), false);
+});
+
+test('effacer une demande non terminée l’annule d’abord ; une demande terminée s’efface directement (AS9)', () => {
+  assert.equal(erasingCancelsFirst('pending'), true);
+  assert.equal(erasingCancelsFirst('running'), true);
+  for (const status of ['answered', 'failed', 'cancelled'] as const) assert.equal(erasingCancelsFirst(status), false);
 });
 
 test('travail Hermes pas encore fini : la demande reste En cours', () => {
@@ -255,6 +270,25 @@ test('rangement : sans élément sur l’initiative ; sur une page, seulement ce
   assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point', 'libre']);
   assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
   assert.deepEqual(requestsOnPage(requests, P2).map((r) => r.id), ['trace']);
+});
+
+test('fil de l’assistant : toutes les demandes de l’initiative, de la plus ancienne à la plus récente (AS22)', () => {
+  const at = (request: AssistantRequestDto, createdAt: string) => ({ ...request, createdAt });
+  const requests = [
+    at(dto('récente', 'free_question'), '2026-11-27T12:00:00.000Z'),
+    at(dto('relire', 'review_page', [P1]), '2026-11-27T11:00:00.000Z'),
+    at(dto('ancienne', 'status_review'), '2026-11-26T09:00:00.000Z'),
+  ];
+  assert.deepEqual(threadRequests(requests).map((r) => r.id), ['ancienne', 'relire', 'récente']);
+  // La liste reçue n'est pas réordonnée.
+  assert.equal(requests[0]!.id, 'récente');
+});
+
+test('« Effacer toutes mes demandes » : le nombre de demandes effacées, au singulier pour une seule', () => {
+  assert.match(eraseAllConfirmMessage('fr', 5), /^Effacer définitivement vos 5 demandes sur cette initiative, questions et avis compris \?/);
+  assert.match(eraseAllConfirmMessage('fr', 1), /^Effacer définitivement votre demande sur cette initiative, question et avis compris \?/);
+  assert.match(eraseAllConfirmMessage('en', 2), /2 requests/);
+  assert.match(eraseAllConfirmMessage('en', 1), /your request on this initiative/);
 });
 
 test('rangement : un atelier sur l’action à préparer, ni sur l’initiative ni sur une page (AS22)', () => {

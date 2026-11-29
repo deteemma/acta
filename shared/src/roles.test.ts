@@ -137,6 +137,13 @@ test('assistant : tout membre annule ses demandes, lecteur et initiative archiv�
   assert.equal(can(null, 'cancelAssistantRequest'), false);
 });
 
+test('assistant : tout membre efface ses demandes, lecteur et initiative archivée compris ; un non-membre rien (AS9, AS40)', () => {
+  for (const role of ['owner', 'contributor', 'reader'] as const) {
+    assert.equal(can(role, 'eraseAssistantRequest', { archived: true }), true);
+  }
+  assert.equal(can(null, 'eraseAssistantRequest'), false);
+});
+
 test('propriétaires et contributeurs écrivent les scénarios, tout membre les lit ; archivée : lecture seule (phase 3, D17)', () => {
   assert.equal(can('owner', 'editScenarios'), true);
   assert.equal(can('contributor', 'editScenarios'), true);

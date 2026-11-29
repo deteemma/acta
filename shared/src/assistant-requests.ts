@@ -144,6 +144,18 @@ export const showsAssistantUnavailable = (status: AssistantRequestStatus, hermes
 export const canAskAgain = (status: AssistantRequestStatus): boolean => status === 'failed';
 
 /**
+ * « Reposer en précisant » : sur un avis, donc une demande Répondue, une nouvelle
+ * demande pré-remplie, mode repris et modifiable (AS12, AS22).
+ */
+export const canRephrase = (status: AssistantRequestStatus): boolean => status === 'answered';
+
+/**
+ * L'auteur efface sa demande à tout statut, définitivement (AS9) ; une demande
+ * non terminée est d'abord annulée, pour que le travail s'arrête chez Hermes.
+ */
+export const erasingCancelsFirst = (status: AssistantRequestStatus): boolean => !isFinalStatus(status);
+
+/**
  * Les six raisons d'échec (AS7) : délai dépassé ; assistant indisponible ;
  * l'assistant n'a pas pu répondre ; données trop volumineuses ; l'élément choisi
  * n'existe plus ; l'élément choisi ne convient plus à cet usage.
@@ -272,6 +284,24 @@ export function latestAdvice(requests: readonly AssistantRequestDto[]): Assistan
   return requests
     .filter((r) => r.status === 'answered' && isUsageWithoutElement(r.usage) && readsInitiative(r.usage))
     .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
+}
+
+/**
+ * Fil de l'assistant de l'initiative (AS22) : toutes les demandes de l'auteur sur
+ * elle, avec ou sans élément, de la plus ancienne à la plus récente.
+ */
+export function threadRequests(requests: readonly AssistantRequestDto[]): AssistantRequestDto[] {
+  return [...requests].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+}
+
+/**
+ * Confirmation de « Effacer toutes mes demandes de cette initiative » (ticket 08),
+ * avec le nombre de demandes ; au singulier pour une seule.
+ */
+export function eraseAllConfirmMessage(locale: Locale, count: number): string {
+  return count === 1
+    ? translate(locale, 'assistant.eraseAllConfirmOne')
+    : translate(locale, 'assistant.eraseAllConfirm', { n: count });
 }
 
 /** Demandes rangées sur l'initiative : celles sans élément (AS22). */

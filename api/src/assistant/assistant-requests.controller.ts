@@ -1,4 +1,4 @@
-import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
   type AssistantRequestDto,
   type CreateAssistantRequest,
@@ -53,6 +53,31 @@ export class AssistantRequestsController {
   ): Promise<AssistantRequestDto> {
     this.requireInstalled();
     return this.requests.cancel(user.id, initiativeId, requestId);
+  }
+
+  /** Effacer définitivement sa demande, annulée d'abord si elle n'est pas terminée (AS9). */
+  @Delete(':requestId')
+  @HttpCode(204)
+  @RequireInitiativeRole('eraseAssistantRequest')
+  async erase(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<void> {
+    this.requireInstalled();
+    await this.requests.erase(user.id, initiativeId, requestId);
+  }
+
+  /** « Effacer toutes mes demandes de cette initiative » (AS9) : les siennes seulement. */
+  @Delete()
+  @HttpCode(204)
+  @RequireInitiativeRole('eraseAssistantRequest')
+  async eraseAll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+  ): Promise<void> {
+    this.requireInstalled();
+    await this.requests.erase(user.id, initiativeId);
   }
 
   private requireInstalled(): void {

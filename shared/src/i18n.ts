@@ -1177,6 +1177,18 @@ const fr = {
   'assistant.cancel': 'Annuler la demande',
   'assistant.cancelConfirm': 'Annuler cette demande ? L’assistant s’arrête et aucun avis partiel n’est conservé.',
   'assistant.askAgain': 'Reposer la question',
+  // Fil de l'assistant et effacement (ticket 19 ; textes du ticket 08 et de la maquette).
+  'assistant.rephrase': 'Reposer en précisant',
+  'assistant.erase': 'Effacer',
+  'assistant.eraseConfirm': 'Effacer définitivement cette demande et son avis ? Ils ne pourront pas être retrouvés.',
+  'assistant.eraseAll': 'Effacer toutes mes demandes de cette initiative',
+  'assistant.eraseAllConfirm':
+    'Effacer définitivement vos {n} demandes sur cette initiative, questions et avis compris ? Ils ne pourront pas être retrouvés.',
+  // Une seule demande : accord au singulier (proposition, à valider par la responsable).
+  'assistant.eraseAllConfirmOne':
+    'Effacer définitivement votre demande sur cette initiative, question et avis compris ? Elle ne pourra pas être retrouvée.',
+  'assistant.thread': 'Assistant',
+  'assistant.isolated': 'Chaque demande est traitée seule : l’assistant ne tient pas compte des précédentes.',
   'assistantFailure.timeout': 'délai dépassé',
   'assistantFailure.unavailable': 'assistant indisponible',
   'assistantFailure.noAnswer': 'l’assistant n’a pas pu répondre',
@@ -2477,6 +2489,16 @@ const en: Record<MessageKey, string> = {
   'assistant.cancel': 'Cancel request',
   'assistant.cancelConfirm': 'Cancel this request? The assistant stops and no partial advice is kept.',
   'assistant.askAgain': 'Ask again',
+  'assistant.rephrase': 'Ask again with more detail',
+  'assistant.erase': 'Erase',
+  'assistant.eraseConfirm': 'Permanently erase this request and its advice? They cannot be recovered.',
+  'assistant.eraseAll': 'Erase all my requests on this initiative',
+  'assistant.eraseAllConfirm':
+    'Permanently erase your {n} requests on this initiative, questions and advice included? They cannot be recovered.',
+  'assistant.eraseAllConfirmOne':
+    'Permanently erase your request on this initiative, question and advice included? It cannot be recovered.',
+  'assistant.thread': 'Assistant',
+  'assistant.isolated': 'Each request is handled on its own: the assistant does not take previous ones into account.',
   'assistantFailure.timeout': 'time limit exceeded',
   'assistantFailure.unavailable': 'assistant unavailable',
   'assistantFailure.noAnswer': 'the assistant could not answer',

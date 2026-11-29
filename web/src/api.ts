@@ -320,6 +320,9 @@ export const api = {
   /** Annuler sa demande non terminée (AS6) ; une demande déjà terminée revient telle quelle. */
   cancelAssistantRequest: (id: string, requestId: string) =>
     request<AssistantRequestDto>(`/initiatives/${id}/assistant-requests/${requestId}/cancel`, { method: 'POST' }),
+  eraseAssistantRequest: (id: string, requestId: string) =>
+    request<void>(`/initiatives/${id}/assistant-requests/${requestId}`, { method: 'DELETE' }),
+  eraseAllAssistantRequests: (id: string) => request<void>(`/initiatives/${id}/assistant-requests`, { method: 'DELETE' }),
   dismissSuggestedAction: (id: string, key: string) =>
     request<void>(`/initiatives/${id}/suggested-actions/${encodeURIComponent(key)}/dismissal`, { method: 'PUT' }),
   // Parties prenantes (ticket 08).

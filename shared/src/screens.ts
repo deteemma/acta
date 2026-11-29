@@ -78,6 +78,11 @@ export type Screen =
   /** Modèle de page de l'administration ; `null` : ajout d'un modèle. */
   | { kind: 'pageTemplate'; templateId: string | null }
   | { kind: 'initiative'; initiativeId: string; tab: InitiativeTab }
+  /**
+   * Fil de l'assistant (AS22) : toutes les demandes de l'auteur sur l'initiative ;
+   * entrée « Assistant » en bas de la colonne de gauche, hors de l'arborescence.
+   */
+  | { kind: 'assistantThread'; initiativeId: string }
   | { kind: 'dashboard'; initiativeId: string; tab: DashboardTab }
   | { kind: 'team'; initiativeId: string; tab: TeamTab }
   /** Membre de l'équipe, par l'identifiant de son compte. */
@@ -105,6 +110,8 @@ export type InitiativeScreen = Exclude<Screen, GlobalScreen>;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const ID = new RegExp(`^${UUID}$`, 'i');
 const INITIATIVE_PATH = new RegExp(`^/initiatives/(${UUID})((?:/[^/]+)*)/?$`, 'i');
+/** Segment du fil de l'assistant, distinct de l'onglet « Assistant » de l'initiative. */
+const ASSISTANT_THREAD = 'assistant-thread';
 /** Segment de l'ajout d'un modèle de page. */
 const NEW_TEMPLATE = 'new';
 /** Identifiant d'un élément du référentiel : sa section, précédée de « ae- » pour l'Extension Agile. */
@@ -132,6 +139,8 @@ export function screenPath(screen: Screen): string {
   switch (screen.kind) {
     case 'initiative':
       return base + tabSegment(INITIATIVE_TABS, screen.tab);
+    case 'assistantThread':
+      return `${base}/${ASSISTANT_THREAD}`;
     case 'dashboard':
       return `${base}/dashboard${tabSegment(DASHBOARD_TABS, screen.tab)}`;
     case 'team':
@@ -205,6 +214,8 @@ function parseInitiativePath(path: string): Screen | null {
   const segments = match[2]!.split('/').filter(Boolean);
   const [first, ...rest] = segments;
   switch (first) {
+    case ASSISTANT_THREAD:
+      return rest.length === 0 ? { kind: 'assistantThread', initiativeId } : null;
     case 'dashboard': {
       const tab = readTab(DASHBOARD_TABS, rest);
       return tab && { kind: 'dashboard', initiativeId, tab };

@@ -1,8 +1,9 @@
 // Assistant (spécification .scratch/assistant/spec.md, textes du ticket 08) : bouton
-// « Demander à l'assistant », fenêtre de la demande, onglet « Assistant » et carte
-// de l'avis. Absent sans assistant installé (AS25). Composants maison (ADR-0017),
+// « Demander à l'assistant », fenêtre de la demande, onglet « Assistant », fil de
+// l'assistant de l'initiative, carte de l'avis et effacement. Absent sans assistant installé (AS25). Composants maison (ADR-0017),
 // tokens de design (ADR-0018). Règles dans @app/shared (assistant-requests.ts).
 import {
+  acceptsScenarios,
   ACTION_USAGES,
   type AssistantMode,
   type AssistantRequestDto,
@@ -10,14 +11,17 @@ import {
   ASSISTANT_MODES,
   canAskAgain,
   canCancel,
+  canRephrase,
   DEFAULT_ASSISTANT_MODE,
   enumeration,
+  eraseAllConfirmMessage,
   FREE_QUESTION_MAX_LENGTH,
   FREE_QUESTION_WARNING_LENGTH,
   type AssistantUsage,
   GHERKIN_REQUIREMENT_COUNT,
   gherkinDraftLanguage,
   isActionUsage,
+  isClosedTicketStatus,
   isFinalStatus,
   isOfferedAssistantUsage,
   isPageUsage,
@@ -34,13 +38,15 @@ import {
   readsInitiative,
   receivesBabok,
   REQUIREMENT_USAGES,
+  type RequirementDto,
   sameGherkinLanguage,
   sortByReference,
+  threadRequests,
   type UnfinishedRequestBody,
   USAGES_WITHOUT_ELEMENT,
 } from '@app/shared';
-import { AlertTriangle, ChevronDown, ChevronRight, Info, RefreshCw, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronRight, Info, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
 import {
@@ -54,7 +60,9 @@ import {
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDate } from './initiative-sheet';
+import type { InitiativeData } from './initiative-tree';
 import { RichText } from './rich-text';
+import { useTicketTypes } from './ticket-types';
 import { useUnsavedForm } from './unsaved-changes';
 
 /** Intervalle de relecture tant qu'une demande n'est pas terminée. */
@@ -238,7 +246,43 @@ function Transmitted({
  * une exigence (`onRequirement`), le brouillon Gherkin, seul usage, l'exigence
  * déjà choisie et deux autres à ajouter, de même langue (ticket 08, AS29b).
  */
-export function AskAssistantDialog({
+export function AskAssistantDialog({ onClose, ...form }: AskAssistantFormProps & { onClose: () => void }) {
+  const { t } = useI18n();
+  const [sent, setSent] = useState<AssistantRequestDto | null>(null);
+  return (
+    <Dialog title={t('assistant.ask')} onClose={onClose}>
+      {sent ? (
+        <div className="assistant-sent">
+          <RequestProgress request={sent} />
+        </div>
+      ) : (
+        <AskAssistantForm {...form} onSent={setSent} autofocus />
+      )}
+    </Dialog>
+  );
+}
+
+interface AskAssistantFormProps {
+  initiativeId: string;
+  onPage?: AssistantPageContext | undefined;
+  onAction?: AssistantActionContext | undefined;
+  onRequirement?: AssistantRequirementContext | undefined;
+  /**
+   * Usage, mode, question, seconde page et autres exigences repris par « Reposer
+   * la question » ou « Reposer en précisant », modifiables avant l'envoi (AS7, AS12).
+   */
+  initialUsage?: OfferedAssistantUsage | null | undefined;
+  initialMode?: AssistantMode | undefined;
+  initialQuestion?: string | undefined;
+  initialSecondPageId?: string | undefined;
+  initialOtherRequirementIds?: readonly string[] | undefined;
+}
+
+/**
+ * Formulaire de la demande, dans la fenêtre ou en bas du fil de l'assistant
+ * (AS22) : sans élément, il ne propose que les usages sans élément.
+ */
+function AskAssistantForm({
   initiativeId,
   onPage,
   onAction,
@@ -248,22 +292,12 @@ export function AskAssistantDialog({
   initialQuestion = '',
   initialSecondPageId = '',
   initialOtherRequirementIds = [],
-  onClose,
-}: {
-  initiativeId: string;
-  onPage?: AssistantPageContext | undefined;
-  onAction?: AssistantActionContext | undefined;
-  onRequirement?: AssistantRequirementContext | undefined;
-  /**
-   * Usage, mode, question, seconde page et autres exigences repris par « Reposer
-   * la question », modifiables avant l'envoi (AS7, AS12).
-   */
-  initialUsage?: OfferedAssistantUsage | null | undefined;
-  initialMode?: AssistantMode | undefined;
-  initialQuestion?: string | undefined;
-  initialSecondPageId?: string | undefined;
-  initialOtherRequirementIds?: readonly string[] | undefined;
-  onClose: () => void;
+  onSent,
+  autofocus = false,
+}: AskAssistantFormProps & {
+  onSent: (request: AssistantRequestDto) => void;
+  /** Focus sur la question libre à l'ouverture : dans la fenêtre seulement. */
+  autofocus?: boolean;
 }) {
   const { t, locale } = useI18n();
   const usages: readonly OfferedAssistantUsage[] = onRequirement
@@ -286,7 +320,8 @@ export function AskAssistantDialog({
   );
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
-  const [sent, setSent] = useState<AssistantRequestDto | null>(null);
+  // Le fil et une fenêtre ouverte par-dessus ont chacun leurs boutons radio.
+  const formId = useId();
   const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds }, send);
   // Pages choisies : la page d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
   const chosenPages =
@@ -322,7 +357,7 @@ export function AskAssistantDialog({
     setSending(true);
     setError(null);
     try {
-      setSent(await api.createAssistantRequest(initiativeId, input));
+      onSent(await api.createAssistantRequest(initiativeId, input));
       requested.dispatchEvent(new Event('requested'));
       return true;
     } catch (e) {
@@ -334,90 +369,75 @@ export function AskAssistantDialog({
   }
 
   return (
-    <Dialog title={t('assistant.ask')} onClose={onClose}>
-      {sent ? (
-        <div className="assistant-sent">
-          <RequestProgress request={sent} />
-        </div>
+    <form className="assistant-form" onSubmit={submit}>
+      {single ? (
+        <p className="assistant-single-usage">
+          <strong>{t(`assistant.usage.${single}`)}</strong>
+          <small>{t(`assistant.usageHint.${single}`)}</small>
+        </p>
       ) : (
-        <form className="assistant-form" onSubmit={submit}>
-          {single ? (
-            <p className="assistant-single-usage">
-              <strong>{t(`assistant.usage.${single}`)}</strong>
-              <small>{t(`assistant.usageHint.${single}`)}</small>
-            </p>
-          ) : (
-            <fieldset className="assistant-choices assistant-usages">
-              <legend>{t('assistant.usageQuestion')}</legend>
-              {usages.map((u) => (
-                <label key={u} className={usage === u ? 'is-checked' : ''}>
-                  <input type="radio" name="assistant-usage" checked={usage === u} onChange={() => setUsage(u)} />
-                  <span>
-                    <strong>{t(`assistant.usage.${u}`)}</strong>
-                    <small>{t(`assistant.usageHint.${u}`)}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {usage && !readsInitiative(usage) && <FreeQuestion question={question} onChange={setQuestion} />}
-          {onPage && usage && isPageUsage(usage) && (
-            <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
-          )}
-          {chosenAction && (
-            <fieldset className="assistant-choices assistant-pages">
-              <legend>{t('assistant.pick.prepare_workshop')}</legend>
-              <p>
-                {chosenAction.reference} · {chosenAction.title}
-              </p>
-            </fieldset>
-          )}
-          {onRequirement && usage && isRequirementUsage(usage) && (
-            <RequirementChoice
-              onRequirement={onRequirement}
-              otherIds={otherRequirementIds}
-              onOtherIds={setOtherRequirementIds}
-            />
-          )}
-          <fieldset className="assistant-choices assistant-modes">
-            <legend>{t('assistant.modeQuestion')}</legend>
-            {ASSISTANT_MODES.map((m) => (
-              <label key={m} className={mode === m ? 'is-checked' : ''}>
-                <input type="radio" name="assistant-mode" checked={mode === m} onChange={() => setMode(m)} />
-                <span>
-                  <strong>{t(`assistant.mode.${m}`)}</strong>
-                  <small>
-                    {t(`assistant.modeHint.${m}`)}
-                    {m === 'thorough' && usage && isThoroughAdvised(usage) && ` ${t('assistant.modeAdvised')}`}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {mode === 'thorough' && (
-            <p className="assistant-warning">
-              <AlertTriangle aria-hidden="true" />
-              {t('assistant.thoroughWarning')}
-            </p>
-          )}
-          {usage && readsInitiative(usage) && (
-            <Transmitted
-              title="assistant.transmitted"
-              initiallyOpen={false}
-              usage={usage}
-              references={chosen.map((e) => e.reference)}
-            />
-          )}
-          <ErrorMessage error={error} />
-          <div className="section-buttons">
-            <button type="submit" className="primary" disabled={sending || !ready}>
-              <Sparkles aria-hidden="true" />
-              {t('assistant.send')}
-            </button>
-          </div>
-        </form>
+        <fieldset className="assistant-choices assistant-usages">
+          <legend>{t('assistant.usageQuestion')}</legend>
+          {usages.map((u) => (
+            <label key={u} className={usage === u ? 'is-checked' : ''}>
+              <input type="radio" name={`assistant-usage-${formId}`} checked={usage === u} onChange={() => setUsage(u)} />
+              <span>
+                <strong>{t(`assistant.usage.${u}`)}</strong>
+                <small>{t(`assistant.usageHint.${u}`)}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       )}
-    </Dialog>
+      {usage && !readsInitiative(usage) && (
+        <FreeQuestion question={question} onChange={setQuestion} autofocus={autofocus} counterId={`assistant-question-counter-${formId}`} />
+      )}
+      {onPage && usage && isPageUsage(usage) && (
+        <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
+      )}
+      {chosenAction && (
+        <fieldset className="assistant-choices assistant-pages">
+          <legend>{t('assistant.pick.prepare_workshop')}</legend>
+          <p>
+            {chosenAction.reference} · {chosenAction.title}
+          </p>
+        </fieldset>
+      )}
+      {onRequirement && usage && isRequirementUsage(usage) && (
+        <RequirementChoice onRequirement={onRequirement} otherIds={otherRequirementIds} onOtherIds={setOtherRequirementIds} />
+      )}
+      <fieldset className="assistant-choices assistant-modes">
+        <legend>{t('assistant.modeQuestion')}</legend>
+        {ASSISTANT_MODES.map((m) => (
+          <label key={m} className={mode === m ? 'is-checked' : ''}>
+            <input type="radio" name={`assistant-mode-${formId}`} checked={mode === m} onChange={() => setMode(m)} />
+            <span>
+              <strong>{t(`assistant.mode.${m}`)}</strong>
+              <small>
+                {t(`assistant.modeHint.${m}`)}
+                {m === 'thorough' && usage && isThoroughAdvised(usage) && ` ${t('assistant.modeAdvised')}`}
+              </small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {mode === 'thorough' && (
+        <p className="assistant-warning">
+          <AlertTriangle aria-hidden="true" />
+          {t('assistant.thoroughWarning')}
+        </p>
+      )}
+      {usage && readsInitiative(usage) && (
+        <Transmitted title="assistant.transmitted" initiallyOpen={false} usage={usage} references={chosen.map((e) => e.reference)} />
+      )}
+      <ErrorMessage error={error} />
+      <div className="section-buttons">
+        <button type="submit" className="primary" disabled={sending || !ready}>
+          <Sparkles aria-hidden="true" />
+          {t('assistant.send')}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -513,7 +533,17 @@ function RequirementChoice({
 }
 
 /** Question libre (AS10, AS11, ticket 08) : avertissement, texte, compteur rouge au-delà de 1 900 caractères. */
-function FreeQuestion({ question, onChange }: { question: string; onChange: (question: string) => void }) {
+function FreeQuestion({
+  question,
+  onChange,
+  autofocus,
+  counterId,
+}: {
+  question: string;
+  onChange: (question: string) => void;
+  autofocus: boolean;
+  counterId: string;
+}) {
   const { t, locale } = useI18n();
   const length = questionLength(question);
   const formatCount = (value: number) => new Intl.NumberFormat(intlLocale(locale)).format(value);
@@ -528,14 +558,14 @@ function FreeQuestion({ question, onChange }: { question: string; onChange: (que
         // Compte en unités UTF-16, jamais moins que le compte en caractères : la limite tient.
         maxLength={FREE_QUESTION_MAX_LENGTH}
         aria-label={t('assistant.usage.free_question')}
-        aria-describedby="assistant-question-counter"
+        aria-describedby={counterId}
         placeholder={t('assistant.freePlaceholder')}
         value={question}
         onChange={(e) => onChange(e.target.value)}
-        data-autofocus
+        data-autofocus={autofocus || undefined}
       />
       <small
-        id="assistant-question-counter"
+        id={counterId}
         className={`assistant-counter${length > FREE_QUESTION_WARNING_LENGTH ? ' is-near' : ''}`}
       >
         {t('assistant.freeCounter', { n: formatCount(length), max: formatCount(FREE_QUESTION_MAX_LENGTH) })}
@@ -610,9 +640,7 @@ export function AssistantRequests({
             key={request.id}
             request={request}
             initiallyOpen={index === 0}
-            onPage={onPage}
-            onAction={onAction}
-            onRequirement={onRequirement}
+            contexts={{ onPage, onAction, onRequirement }}
           />
         ))
       )}
@@ -620,18 +648,25 @@ export function AssistantRequests({
   );
 }
 
+/**
+ * Éléments d'où « Reposer la question » et « Reposer en précisant » repartent
+ * (AS7, AS12) : la page, l'action encore non fermée ou l'exigence encore de
+ * solution fonctionnelle ; absents si l'élément n'est plus proposé.
+ */
+export interface AskAgainContexts {
+  onPage?: AssistantPageContext | undefined;
+  onAction?: AssistantActionContext | undefined;
+  onRequirement?: AssistantRequirementContext | undefined;
+}
+
 function RequestCard({
   request,
   initiallyOpen,
-  onPage,
-  onAction,
-  onRequirement,
+  contexts,
 }: {
   request: AssistantRequestDto;
   initiallyOpen: boolean;
-  onPage: AssistantPageContext | undefined;
-  onAction: AssistantActionContext | undefined;
-  onRequirement: AssistantRequirementContext | undefined;
+  contexts: AskAgainContexts;
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
@@ -652,32 +687,64 @@ function RequestCard({
             })}
           </p>
         )}
-        <RequestProgress request={request} />
-        {request.status === 'answered' && request.advice && <AdviceCard request={request} advice={request.advice} />}
-        {canCancel(request.status) && <CancelRequest request={request} />}
-        {/* Sur une action fermée depuis, plus d'atelier à préparer ; sur une exigence
-            qui n'est plus de solution fonctionnelle, plus de brouillon (AS22). */}
-        {canAskAgain(request.status) &&
-          (!isActionUsage(request.usage) || onAction) &&
-          (!isRequirementUsage(request.usage) || onRequirement) && (
-            <AskAgain request={request} onPage={onPage} onAction={onAction} onRequirement={onRequirement} />
-          )}
+        <RequestOutcome request={request} contexts={contexts} />
       </div>
     </details>
   );
 }
 
-/** « Annuler la demande », après confirmation (AS6, ticket 08). */
-function CancelRequest({ request }: { request: AssistantRequestDto }) {
+/**
+ * Suite d'une demande, sous la demande elle-même : où elle en est ou son avis,
+ * puis « Annuler la demande », « Reposer la question » ou « Reposer en
+ * précisant », et « Effacer » (AS6, AS7, AS9, AS12, ticket 08).
+ */
+function RequestOutcome({ request, contexts }: { request: AssistantRequestDto; contexts: AskAgainContexts }) {
+  // Sur une page supprimée, une action fermée ou une exigence qui n'est plus de
+  // solution fonctionnelle depuis, plus de nouvelle demande (AS22).
+  const reusable =
+    isOfferedAssistantUsage(request.usage) &&
+    (!isPageUsage(request.usage) || contexts.onPage) &&
+    (!isActionUsage(request.usage) || contexts.onAction) &&
+    (!isRequirementUsage(request.usage) || contexts.onRequirement);
+  const again = canAskAgain(request.status) ? 'assistant.askAgain' : canRephrase(request.status) ? 'assistant.rephrase' : null;
+  return (
+    <>
+      <RequestProgress request={request} />
+      {request.status === 'answered' && request.advice && <AdviceCard request={request} advice={request.advice} />}
+      <div className="section-buttons">
+        {canCancel(request.status) && <CancelRequest request={request} />}
+        {again && reusable && <AskAgain request={request} label={again} contexts={contexts} />}
+        <EraseRequest request={request} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Bouton et sa confirmation en ligne (ticket 08) ; l'erreur s'affiche sous la
+ * rangée de boutons.
+ */
+function ConfirmedButton({
+  id,
+  label,
+  icon,
+  question,
+  onConfirm,
+}: {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  question: string;
+  onConfirm: () => Promise<void>;
+}) {
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
-  const confirmId = `assistant-cancel-${request.id}`;
+  const confirmId = `assistant-confirm-${id}`;
 
-  async function cancel() {
+  async function confirm() {
     try {
-      await api.cancelAssistantRequest(request.initiativeId, request.id);
-      requested.dispatchEvent(new Event('requested'));
+      await onConfirm();
     } catch (e) {
       setConfirming(false);
       setError(toUiError(e));
@@ -685,42 +752,99 @@ function CancelRequest({ request }: { request: AssistantRequestDto }) {
   }
 
   return (
-    <div className="section-buttons">
+    <>
       {confirming ? (
         <div role="alertdialog" aria-labelledby={confirmId} className="confirm">
-          <p id={confirmId}>{t('assistant.cancelConfirm')}</p>
+          <p id={confirmId}>{question}</p>
           <button type="button" autoFocus onClick={() => setConfirming(false)}>
             {t('common.no')}
           </button>{' '}
-          <button type="button" className="danger" onClick={() => void cancel()}>
+          <button type="button" className="danger" onClick={() => void confirm()}>
             {t('common.yes')}
           </button>
         </div>
       ) : (
         <button type="button" onClick={() => setConfirming(true)}>
-          {t('assistant.cancel')}
+          {icon}
+          {label}
         </button>
       )}
       <ErrorMessage error={error} />
-    </div>
+    </>
+  );
+}
+
+/** « Annuler la demande », après confirmation (AS6, ticket 08). */
+function CancelRequest({ request }: { request: AssistantRequestDto }) {
+  const { t } = useI18n();
+  return (
+    <ConfirmedButton
+      id={`cancel-${request.id}`}
+      label={t('assistant.cancel')}
+      question={t('assistant.cancelConfirm')}
+      onConfirm={async () => {
+        await api.cancelAssistantRequest(request.initiativeId, request.id);
+        requested.dispatchEvent(new Event('requested'));
+      }}
+    />
   );
 }
 
 /**
- * « Reposer la question » : une nouvelle demande, même usage, mode, question et
- * seconde page ou autres exigences, modifiables (AS7, AS12). Une seconde page ou
- * une exigence supprimée depuis, ou qui n'est plus proposée, n'est pas reprise.
+ * « Effacer », après confirmation : la demande et son avis, définitivement ; une
+ * demande non terminée est d'abord annulée par l'API (AS9, ticket 08).
+ */
+function EraseRequest({ request }: { request: AssistantRequestDto }) {
+  const { t } = useI18n();
+  return (
+    <ConfirmedButton
+      id={`erase-${request.id}`}
+      label={t('assistant.erase')}
+      icon={<Trash2 aria-hidden="true" />}
+      question={t('assistant.eraseConfirm')}
+      onConfirm={async () => {
+        await api.eraseAssistantRequest(request.initiativeId, request.id);
+        requested.dispatchEvent(new Event('requested'));
+      }}
+    />
+  );
+}
+
+/**
+ * « Effacer toutes mes demandes de cette initiative », après confirmation, avec
+ * leur nombre (AS9, ticket 08) ; absent sans demande.
+ */
+function EraseAllRequests({ initiativeId, count }: { initiativeId: string; count: number }) {
+  const { t, locale } = useI18n();
+  if (count === 0) return null;
+  return (
+    <ConfirmedButton
+      id={`erase-all-${initiativeId}`}
+      label={t('assistant.eraseAll')}
+      icon={<Trash2 aria-hidden="true" />}
+      question={eraseAllConfirmMessage(locale, count)}
+      onConfirm={async () => {
+        await api.eraseAllAssistantRequests(initiativeId);
+        requested.dispatchEvent(new Event('requested'));
+      }}
+    />
+  );
+}
+
+/**
+ * « Reposer la question » (demande Échouée) ou « Reposer en précisant » (avis) :
+ * une nouvelle demande, même usage, mode, question et seconde page ou autres
+ * exigences, modifiables (AS7, AS12). Une seconde page ou une exigence supprimée
+ * depuis, ou qui n'est plus proposée, n'est pas reprise.
  */
 function AskAgain({
   request,
-  onPage,
-  onAction,
-  onRequirement,
+  label,
+  contexts: { onPage, onAction, onRequirement },
 }: {
   request: AssistantRequestDto;
-  onPage: AssistantPageContext | undefined;
-  onAction: AssistantActionContext | undefined;
-  onRequirement: AssistantRequirementContext | undefined;
+  label: 'assistant.askAgain' | 'assistant.rephrase';
+  contexts: AskAgainContexts;
 }) {
   const { t } = useI18n();
   const { open } = useDialogs();
@@ -728,6 +852,7 @@ function AskAgain({
   const otherRequirementIds = onRequirement
     ? request.elementIds.slice(1).filter((id) => onRequirement.requirements.some((r) => r.id === id))
     : [];
+  // Toujours en fenêtre, même depuis le fil : la saisie en cours en bas du fil reste intacte.
   const again = () =>
     open({
       kind: 'askAssistant',
@@ -741,11 +866,107 @@ function AskAgain({
       ...(secondPageId && onPage?.pages.some((p) => p.id === secondPageId) && { secondPageId }),
     });
   return (
-    <div className="section-buttons">
-      <button type="button" onClick={again}>
-        <Sparkles aria-hidden="true" />
-        {t('assistant.askAgain')}
-      </button>
+    <button type="button" onClick={again}>
+      <Sparkles aria-hidden="true" />
+      {t(label)}
+    </button>
+  );
+}
+
+/** Exigence telle que la fenêtre du brouillon Gherkin la propose. */
+export const gherkinOption = (r: RequirementDto): GherkinRequirementOption => ({
+  id: r.id,
+  reference: r.reference,
+  title: r.title,
+  featureLanguage: r.featureLanguage,
+});
+
+/**
+ * Éléments d'où une demande repart, d'après l'initiative chargée, comme depuis
+ * l'onglet « Assistant » de l'élément : la page d'origine ; l'action, encore non
+ * fermée ; l'exigence, encore de solution fonctionnelle.
+ */
+function useAskAgainContexts(data: InitiativeData): (request: AssistantRequestDto) => AskAgainContexts {
+  const ticketTypes = useTicketTypes();
+  return (request) => {
+    const first = request.elementIds[0];
+    if (isPageUsage(request.usage)) {
+      const page = data.pages.find((p) => p.id === first);
+      return page ? { onPage: { page, pages: data.pages } } : {};
+    }
+    if (isActionUsage(request.usage)) {
+      const action = data.tickets.find((r) => r.id === first && r.type === 'action');
+      return action && !isClosedTicketStatus(ticketTypes, 'action', action.status)
+        ? { onAction: { action: { id: action.id, reference: action.reference, title: action.title } } }
+        : {};
+    }
+    if (isRequirementUsage(request.usage)) {
+      const functional = data.requirements.filter(acceptsScenarios);
+      const requirement = functional.find((r) => r.id === first);
+      return requirement ? { onRequirement: { requirement: gherkinOption(requirement), requirements: functional.map(gherkinOption) } } : {};
+    }
+    return {};
+  };
+}
+
+/**
+ * Fil de l'assistant de l'initiative (AS22, ticket 08) : toutes les demandes de
+ * l'auteur sur elle, de la plus ancienne à la plus récente ; la demande et sa
+ * suite l'une sous l'autre, alignées à gauche sur la même largeur ; en bas, la
+ * saisie des seuls usages sans élément.
+ */
+export function AssistantThread({ data, requests }: { data: InitiativeData; requests: AssistantRequestDto[] | null }) {
+  const { t, locale } = useI18n();
+  const initiativeId = data.initiative.id;
+  const contextsOf = useAskAgainContexts(data);
+  // Une nouvelle clé vide le formulaire, une fois la demande envoyée.
+  const [composerKey, setComposerKey] = useState(0);
+  const endRef = useRef<HTMLDivElement>(null);
+  const count = requests?.length ?? 0;
+  // La plus récente en bas, à l'ouverture et à chaque nouvelle demande.
+  useEffect(() => {
+    if (count > 0) endRef.current?.scrollIntoView({ block: 'end' });
+  }, [count]);
+
+  if (!requests) return <p>{t('common.loading')}</p>;
+  return (
+    <div className="assistant-thread">
+      <div className="assistant-thread-head">
+        <p className="muted">
+          {t('assistant.privacy')} {t('assistant.isolated')}
+        </p>
+        <div className="section-buttons">
+          <EraseAllRequests initiativeId={initiativeId} count={count} />
+        </div>
+      </div>
+      {requests.length === 0 ? (
+        <p>{t('assistant.empty')}</p>
+      ) : (
+        <ol className="assistant-turns">
+          {threadRequests(requests).map((request) => (
+            <li key={request.id} className="assistant-turn">
+              <div className="assistant-turn-asked">
+                <small className="muted">
+                  {formatDate(locale, request.createdAt)} · {t(`assistant.mode.${request.mode}`)}
+                </small>
+                <p>
+                  <strong>{t(`assistant.usage.${request.usage}`)}</strong>
+                  {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
+                </p>
+                {request.question && <blockquote className="assistant-question-text">{request.question}</blockquote>}
+              </div>
+              <div className="assistant-turn-answer">
+                <span className={`badge status tone-${STATUS_TONE[request.status]}`}>{t(`assistantStatus.${request.status}`)}</span>
+                <RequestOutcome request={request} contexts={contextsOf(request)} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div ref={endRef} />
+      <section className="assistant-composer" aria-label={t('assistant.ask')}>
+        <AskAssistantForm key={composerKey} initiativeId={initiativeId} onSent={() => setComposerKey((k) => k + 1)} />
+      </section>
     </div>
   );
 }

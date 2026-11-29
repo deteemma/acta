@@ -68,6 +68,13 @@ test('l’onglet Assistant de l’initiative a son adresse (AS22)', () => {
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/assistant`), { kind: 'initiative', initiativeId: ID, tab: 'assistant' });
 });
 
+test('le fil de l’assistant de l’initiative a son adresse, distincte de l’onglet Assistant (AS22)', () => {
+  assert.equal(screenPath({ kind: 'assistantThread', initiativeId: ID }), `/initiatives/${ID}/assistant-thread`);
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/assistant-thread`), { kind: 'assistantThread', initiativeId: ID });
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/assistant-thread/x`), { kind: 'myActions' });
+  assert.equal(screenInitiativeId({ kind: 'assistantThread', initiativeId: ID }), ID);
+});
+
 test('le tableau de bord, l’équipe et les branches ont leur adresse, onglets compris', () => {
   const cases = [
     [{ kind: 'dashboard', initiativeId: ID, tab: 'tasks' }, `/initiatives/${ID}/dashboard`],

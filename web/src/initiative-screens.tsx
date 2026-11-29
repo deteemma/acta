@@ -12,7 +12,6 @@ import {
   INITIATIVE_TABS,
   requestsOnInitiative,
   requestsOnRequirement,
-  type RequirementDto,
   type InitiativeDto,
   type InitiativeScreen,
   type InitiativeTreeNode,
@@ -34,7 +33,14 @@ import {
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { AskAssistantButton, AssistantRequests, LatestAdvice, useAssistantRequests } from './assistant';
+import {
+  AskAssistantButton,
+  AssistantRequests,
+  AssistantThread,
+  gherkinOption,
+  LatestAdvice,
+  useAssistantRequests,
+} from './assistant';
 import { isAssistantInstalled } from './auth';
 import { DashboardTasks } from './dashboard-screen';
 import { DataScreen, type Tab } from './data-screen';
@@ -229,6 +235,14 @@ export function InitiativeDataScreen({
         </DataScreen>
       );
     }
+    case 'assistantThread':
+      // Fil de l'assistant (AS22) : hors de l'arborescence, sous l'initiative ; absent sans assistant installé (AS25).
+      if (!assistantInstalled) return <MissingElement kind={t('initiative.kicker')} pending={false} crumbs={[tree]} onCrumb={onSelectNode} />;
+      return (
+        <DataScreen {...inInitiative} crumbs={[tree]} title={t('assistant.thread')}>
+          <AssistantThread data={data} requests={allAssistantRequests} />
+        </DataScreen>
+      );
     case 'dashboard':
       return (
         <DataScreen
@@ -417,7 +431,6 @@ export function InitiativeDataScreen({
       // onglet sur elle, ou sur une exigence qui a changé de type depuis un brouillon,
       // pour en retrouver les avis ; absents sans assistant installé.
       const requirementRequests = allAssistantRequests && requestsOnRequirement(allAssistantRequests, requirement.id);
-      const gherkinOption = (r: RequirementDto) => ({ id: r.id, reference: r.reference, title: r.title, featureLanguage: r.featureLanguage });
       const onRequirement = hasScenarios
         ? { requirement: gherkinOption(requirement), requirements: data.requirements.filter(acceptsScenarios).map(gherkinOption) }
         : undefined;

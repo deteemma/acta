@@ -181,6 +181,7 @@ export function screenNodeKey(screen: Screen): string | null {
     case 'babokElement':
     case 'admin':
     case 'pageTemplate':
+    case 'assistantThread': // Hors de l'arborescence, en bas de la colonne de gauche (AS22).
       return null;
     case 'initiative':
     case 'dashboard':

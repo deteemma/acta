@@ -11,6 +11,7 @@ import {
   type AssistantChange,
   assistantChanges,
   canCancel,
+  erasingCancelsFirst,
   hasChangeSignal,
   showsAssistantUnavailable,
   type AssistantRequestDto,
@@ -126,6 +127,41 @@ export class AssistantRequestsService {
     // L'auteur n'attend pas Hermes ; ses refus sont journalisés par le client.
     if (cancelled) void releaseHermesWork(this.hermes, requestId, runId);
     return dto;
+  }
+
+  /**
+   * Effacement définitif par l'auteur, sans trace (AS9, AS34) : sa demande
+   * `requestId`, ou toutes ses demandes de l'initiative sans `requestId`. Une
+   * demande non terminée est d'abord annulée : son travail s'arrête chez Hermes
+   * et sa session est supprimée.
+   */
+  async erase(userId: string, initiativeId: string, requestId?: string): Promise<void> {
+    const released = await this.database.asUser(userId, async (tx) => {
+      let query = tx
+        .selectFrom('assistant_request')
+        .select(['id', 'status', 'hermes_run_id'])
+        .where('initiative_id', '=', initiativeId)
+        .where('author_id', '=', userId);
+      if (requestId) query = query.where('id', '=', requestId);
+      const found = await query.forUpdate().execute();
+      if (requestId && found.length === 0) throw new NotFoundException();
+      if (found.length === 0) return [];
+      const unfinished = found.filter((r) => erasingCancelsFirst(r.status));
+      if (unfinished.length > 0) {
+        await tx
+          .updateTable('assistant_request')
+          .set({ status: 'cancelled', cancellation_reason: 'byAuthor' })
+          .where('id', 'in', unfinished.map((r) => r.id))
+          .execute();
+      }
+      await tx
+        .deleteFrom('assistant_request')
+        .where('id', 'in', found.map((r) => r.id))
+        .execute();
+      return unfinished.map((r) => ({ id: r.id, runId: r.hermes_run_id }));
+    });
+    // Après la validation, comme l'annulation : l'auteur n'attend pas Hermes.
+    for (const { id, runId } of released) void releaseHermesWork(this.hermes, id, runId);
   }
 
   async create(

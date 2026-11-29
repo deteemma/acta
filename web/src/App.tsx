@@ -9,7 +9,7 @@ import {
   screenNodeKey,
 } from '@app/shared';
 import type { User } from 'oidc-client-ts';
-import { BookOpen, ListChecks, LogOut, PanelLeft, Plus, Search, Settings2 } from 'lucide-react';
+import { BookOpen, ListChecks, LogOut, MessagesSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CreateActionDialog } from './actions';
 import { PageTemplateScreen } from './admin-page-templates';
@@ -20,7 +20,7 @@ import { AskAssistantDialog } from './assistant';
 import { BabokElementScreen, BabokScreen } from './babok-screens';
 import { DialogHost, DialogsProvider, SCREEN_TITLE_ID, ScreenForms, useDialogs } from './dialogs';
 import { EmptyState } from './empty-state';
-import { login, loginErrorFromUrl, logout, shouldRedirectToLogin } from './auth';
+import { isAssistantInstalled, login, loginErrorFromUrl, logout, shouldRedirectToLogin } from './auth';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { I18nProvider, LanguageSelector, useI18n } from './i18n';
 import { Logotype } from './logotype';
@@ -383,6 +383,21 @@ function Shell({ user }: { user: User }) {
               </div>
               {/* Hors de l'arborescence, affichés dans la zone de droite (N3). */}
               <div className="sidebar-end">
+                {/* Fil de l'assistant de l'initiative affichée (AS22) ; absent sans assistant installé (AS25). */}
+                {shownId && isAssistantInstalled() && (
+                  <button
+                    type="button"
+                    className="nav-item"
+                    aria-current={screen.kind === 'assistantThread' ? 'page' : undefined}
+                    onClick={() => {
+                      setTreeOpen(false);
+                      void goTo({ kind: 'assistantThread', initiativeId: shownId });
+                    }}
+                  >
+                    <MessagesSquare />
+                    {t('assistant.thread')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="nav-item"
@@ -678,6 +693,8 @@ function screenElementKey(screen: Screen): string {
       return `pageTemplate:${screen.templateId ?? 'new'}`;
     case 'member':
       return `${screen.initiativeId}:member:${screen.userId}`;
+    case 'assistantThread':
+      return `${screen.initiativeId}:assistantThread`;
     default:
       return `${screen.initiativeId}:${screenNodeKey(screen)}`;
   }

@@ -2963,6 +2963,61 @@ details.ticket-type h5 {
 .assistant-request-body > p {
   margin: 0;
 }
+/* Fil de l'assistant (AS22) : la demande et sa suite l'une sous l'autre, alignées
+   à gauche sur la même largeur, sans décalage façon messagerie (ticket 08,
+   correction du 27.11.2026) ; la saisie en bas. */
+.assistant-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 60rem;
+}
+.assistant-thread-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.assistant-thread-head > p,
+.assistant-thread > p {
+  margin: 0;
+}
+.assistant-turns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assistant-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.assistant-turn-asked,
+.assistant-turn-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.assistant-turn-asked p,
+.assistant-turn-answer > p {
+  margin: 0;
+}
+.assistant-turn-answer > .badge {
+  align-self: flex-start;
+}
+.assistant-composer {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
 /* L'avis : bordure en pointillés et étiquette « Avis de l'assistant », pour ne
    pas le confondre avec une action suggérée (carte pleine, règle fixe). */
 .assistant-advice {

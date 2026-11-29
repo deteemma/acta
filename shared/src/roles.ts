@@ -75,6 +75,12 @@ export const INITIATIVE_PERMISSIONS = {
    * base refuse toute autre demande (migration 0039).
    */
   cancelAssistantRequest: 'reader',
+  /**
+   * Effacer définitivement sa propre demande, ou toutes ses demandes de
+   * l'initiative (AS9, AS40) : seulement l'auteur ; la base refuse toute autre
+   * suppression (migration 0045).
+   */
+  eraseAssistantRequest: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -92,6 +98,7 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'askAssistant',
   'viewAssistantRequests',
   'cancelAssistantRequest',
+  'eraseAssistantRequest',
 ];
 
 export function can(

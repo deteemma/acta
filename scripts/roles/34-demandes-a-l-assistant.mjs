@@ -112,6 +112,13 @@ if (installed) {
     assert.equal((await call(chloe, 'POST', unknown)).status, 404);
     assert.equal((await call(admin, 'POST', unknown)).status, 404);
   });
+  await check('effacer une demande inconnue : 404 ; effacer toutes ses demandes, sans demande : 204 ; admin (non-membre) : 404 (AS9, AS40)', async () => {
+    const unknown = `${requests()}/00000000-0000-4000-8000-000000000000`;
+    assert.equal((await call(chloe, 'DELETE', unknown)).status, 404);
+    assert.equal((await call(admin, 'DELETE', unknown)).status, 404);
+    assert.equal((await call(chloe, 'DELETE', requests())).status, 204);
+    assert.equal((await call(admin, 'DELETE', requests())).status, 404);
+  });
   await check('pages choisies absentes, en double, inconnues ou d’une autre initiative : 400 (AS10)', async () => {
     const post = (usage, elementIds) => call(chloe, 'POST', requests(), { usage, mode: 'quick', locale: 'fr', elementIds });
     assert.equal((await post('review_page', [])).status, 400);
@@ -428,6 +435,39 @@ await check('l’auteur annule « par vous » seulement, sans toucher au travail
     await rejects(update(`status = 'cancelled', cancellation_reason = 'byAuthor'`), /passage de statut refusé/);
   }),
 );
+const erase = 'DELETE FROM assistant_request WHERE id = $1';
+await check('l’auteur efface sa demande terminée, initiative archivée comprise ; non terminée, il l’annule d’abord (AS9, AS40)', () =>
+  inTransaction(async (as) => {
+    const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    assert.equal((await as(chloe, erase, [id])).rowCount, 0, 'En attente : à annuler d’abord');
+    await as(null, `UPDATE assistant_request SET status = 'running', read_at = now(), timeout_minutes = 20,
+      hermes_run_id = 'run_x' WHERE id = $1`, [id], { worker: true });
+    assert.equal((await as(chloe, erase, [id])).rowCount, 0, 'En cours : à annuler d’abord');
+    assert.equal((await as(chloe, cancelByAuthor, [id])).rowCount, 1);
+    assert.equal((await as(chloe, erase, [id])).rowCount, 1, 'Annulée : effacée');
+    // Sans trace : même le traitement de fond, qui compte les chiffres, ne la voit plus (AS34).
+    assert.equal((await as(null, 'SELECT id FROM assistant_request WHERE id = $1', [id], { worker: true })).rowCount, 0);
+    const answered = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    await as(null, `UPDATE assistant_request SET status = 'running', read_at = now(), timeout_minutes = 20,
+      hermes_run_id = 'run_y' WHERE id = $1`, [answered], { worker: true });
+    await as(null, `UPDATE assistant_request SET status = 'answered', advice = 'Avis' WHERE id = $1`, [answered], { worker: true });
+    assert.equal((await as(chloe, erase, [answered])).rowCount, 1, 'Répondue : effacée avec son avis');
+  }),
+);
+await check('ni un autre membre, ni l’administrateur, ni l’auteur parti, ni le traitement de fond n’effacent la demande (AS9, AS40)', () =>
+  inTransaction(async (as) => {
+    const id = (await as(chloe, insert, [asInitiativeId])).rows[0].id;
+    assert.equal((await as(chloe, cancelByAuthor, [id])).rowCount, 1);
+    assert.equal((await as(alice, erase, [id])).rowCount, 0, 'la propriétaire');
+    assert.equal((await as(bruno, erase, [id])).rowCount, 0, 'un autre membre');
+    assert.equal((await as(admin, erase, [id], { admin: true })).rowCount, 0, 'l’administrateur');
+    assert.equal((await as(null, erase, [id], { worker: true })).rowCount, 0, 'le traitement de fond');
+    const left = await as(chloe, 'DELETE FROM initiative_member WHERE initiative_id = $1 AND user_id = $2', [asInitiativeId, chloe.sub]);
+    assert.equal(left.rowCount, 1, 'chloé quitte l’initiative');
+    assert.equal((await as(chloe, erase, [id])).rowCount, 0, 'l’auteur parti');
+    assert.equal((await as(null, 'SELECT id FROM assistant_request WHERE id = $1', [id], { worker: true })).rowCount, 1, 'la demande reste');
+  }),
+);
 await check('empreintes du signal de changement : posées par le seul traitement de fond au passage En cours, figées ensuite, jamais pour une question libre (AS11, AS19)', () =>
   inTransaction(async (as) => {
     const elements = `'[{"kind":"ticket","key":"T","label":"T","fingerprint":"a"}]'::jsonb`;
@@ -458,3 +498,56 @@ await check('l’initiative supprimée emporte ses demandes (AS9)', () =>
     assert.equal((await as(null, 'SELECT id FROM assistant_request WHERE id = $1', [id], { worker: true })).rowCount, 0);
   }),
 );
+
+/**
+ * Demandes de chloé validées en base, sans passer par l'API, pour que l'API les
+ * efface : `status` 'cancelled' (jamais En attente hors de la transaction, le
+ * traitement de fond ne la prend pas) ou 'running' (travail Hermes fictif).
+ */
+async function committedRequest(status) {
+  const client = new pg.Client({ connectionString: env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const role = (worker) =>
+      client.query(`SELECT set_config('app.user_id', $1, true), set_config('app.is_assistant_worker', $2, true)`, [
+        worker ? '' : chloe.sub,
+        String(worker),
+      ]);
+    await role(false);
+    const id = (await client.query(insert, [asInitiativeId])).rows[0].id;
+    if (status === 'cancelled') {
+      await client.query(cancelByAuthor, [id]);
+    } else {
+      await role(true);
+      await client.query(`UPDATE assistant_request SET status = 'running', read_at = now(), timeout_minutes = 20,
+        hermes_run_id = 'run_fictif' WHERE id = $1`, [id]);
+    }
+    await client.query('COMMIT');
+    return id;
+  } finally {
+    await client.end();
+  }
+}
+
+if (installed) {
+  await check('API, initiative archivée : seule chloé efface sa demande ; alice et bruno reçoivent 404 (AS9, AS40)', async () => {
+    const id = await committedRequest('cancelled');
+    assert.equal((await call(alice, 'DELETE', `${requests()}/${id}`)).status, 404, 'la propriétaire');
+    assert.equal((await call(bruno, 'DELETE', `${requests()}/${id}`)).status, 404, 'un autre membre');
+    assert.equal((await call(chloe, 'DELETE', `${requests()}/${id}`)).status, 204);
+    assert.ok(!(await call(chloe, 'GET', requests())).body.some((r) => r.id === id), 'effacée');
+  });
+  await check('API : chloé efface toutes ses demandes de l’initiative, En cours comprise, annulée d’abord (AS9)', async () => {
+    // Une seule demande non terminée par personne (AS3) : l'Annulée d'abord.
+    const done = await committedRequest('cancelled');
+    const running = await committedRequest('running');
+    assert.equal((await call(chloe, 'DELETE', requests())).status, 204);
+    assert.deepEqual((await call(chloe, 'GET', requests())).body, []);
+    // Sans trace, même pour le traitement de fond (AS34).
+    await inTransaction(async (as) => {
+      const { rowCount } = await as(null, 'SELECT id FROM assistant_request WHERE id = ANY($1::uuid[])', [[running, done]], { worker: true });
+      assert.equal(rowCount, 0);
+    });
+  });
+}
