@@ -57,3 +57,10 @@ Règles : [spécification](../spec.md) AS23, AS25. Détail au [ticket 08](08-maq
 3. **Élément supprimé.** Pour une demande dont la page, l'action ou l'exigence d'origine a été supprimée, le menu ouvre le fil de l'initiative, seul endroit où la demande se voit encore. D'accord ?
 4. **Lien sous le sélecteur.** « N avis non lus » sous le sélecteur ouvre le fil, comme dans la maquette, même quand l'avis se range sur une page : le fil montre toutes vos demandes. D'accord ?
 5. **Traduction anglaise** à relire (`shared/src/i18n.ts`, bloc `en`) : « Unread advice », « No unread advice », « 1 unread advice », « 3 unread advice » (« advice » n'a pas de pluriel en anglais), « Advice ready », « Failed: {reason} », « Read the advice », « See the reason ».
+
+**Réponses de la responsable (29.11.2026).** Les cinq points sont acceptés tels que réalisés :
+1. Les demandes terminées avant ce ticket sont tenues pour lues.
+2. Le dernier avis montré sur la vue d'ensemble ne le marque pas comme lu : seule l'ouverture de sa carte compte.
+3. Quand l'élément d'origine a été supprimé, le menu ouvre le fil de l'initiative.
+4. « N avis non lus » sous le sélecteur ouvre le fil.
+5. La traduction anglaise est relue et acceptée.

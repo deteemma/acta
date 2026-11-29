@@ -106,6 +106,7 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
   - dans le compteur global en haut à droite, à part de la cloche des alertes, qui ouvre un menu regroupé par initiative (ticket 08, complément du 27.11.2026) ;
   - sous le sélecteur d'initiative et sur l'entrée « Assistant ».
   Aucun courriel.
+  - Décisions du 29.11.2026 (ticket 20) : les demandes terminées avant la mise en service du signal sont tenues pour lues ; le dernier avis montré sur la vue d'ensemble ne le marque pas comme lu ; quand l'élément d'origine a été supprimé, le menu ouvre le fil de l'initiative ; « N avis non lus » sous le sélecteur ouvre le fil.
 - **AS24** — Composants d'interface maison (ADR 0017) et tokens de design (ADR 0018). Les textes existent en français et en anglais (ADR 0013).
 - **AS25** — **Assistant facultatif** (ADR 0022, point 12) : sans adresse ou sans clé de Hermes, ni bouton, ni onglet, ni fil, ni compteur, ni onglet d'administration.
 
