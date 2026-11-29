@@ -34,6 +34,28 @@ await check('alice crée deux pages, et une page dans une autre initiative', asy
   otherPage = await create(asOtherInitiativeId, 'Ailleurs');
 });
 
+// Action à préparer (ticket 16) : une action de l'initiative, une action terminée, une
+// question, une action d'une autre initiative.
+let action;
+let doneAction;
+let question;
+let otherAction;
+await check('alice crée deux actions, dont une terminée, une question, et une action dans l’autre initiative', async () => {
+  const newAction = async (initiativeId) => {
+    const r = await call(alice, 'POST', `/initiatives/${initiativeId}/actions`, { title: 'Atelier de cadrage', taskId: '4.1' });
+    assert.equal(r.status, 201);
+    return r.body;
+  };
+  action = await newAction(asInitiativeId);
+  doneAction = await newAction(asInitiativeId);
+  const done = await call(alice, 'PATCH', `/initiatives/${asInitiativeId}/actions/${doneAction.id}`, { status: 'done' });
+  assert.equal(done.body.status, 'done');
+  otherAction = await newAction(asOtherInitiativeId);
+  const r = await call(alice, 'POST', `/initiatives/${asInitiativeId}/tickets`, { type: 'question', title: 'Question' });
+  assert.equal(r.status, 201);
+  question = r.body;
+});
+
 if (installed) {
   await check('chloé (lectrice) lit ses demandes : 200, liste vide', async () => {
     const r = await call(chloe, 'GET', requests());
@@ -57,8 +79,17 @@ if (installed) {
     assert.equal((await post('check_traceability', [pageA.id, otherPage.id])).status, 400);
     assert.equal((await post('status_review', [pageA.id])).status, 400);
   });
+  await check('action à préparer absente, en trop, fermée, autre type ou d’une autre initiative : 400 (AS10, AS22)', async () => {
+    const post = (elementIds) => call(chloe, 'POST', requests(), { usage: 'prepare_workshop', mode: 'quick', locale: 'fr', elementIds });
+    assert.equal((await post([])).status, 400);
+    assert.equal((await post([action.id, question.id])).status, 400);
+    assert.equal((await post([doneAction.id])).status, 400);
+    assert.equal((await post([question.id])).status, 400);
+    assert.equal((await post([otherAction.id])).status, 400);
+    assert.equal((await post([pageA.id])).status, 400);
+  });
   await check('usage pas encore proposé, mode ou langue inconnus : 400', async () => {
-    assert.equal((await call(chloe, 'POST', requests(), { usage: 'prepare_workshop', mode: 'quick', locale: 'fr' })).status, 400);
+    assert.equal((await call(chloe, 'POST', requests(), { usage: 'draft_gherkin', mode: 'quick', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'lent', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'quick', locale: 'de' })).status, 400);
   });
@@ -212,6 +243,22 @@ await check('pages choisies : nombre selon l’usage, pages distinctes de l’in
     // Sans élément : aucune référence, quoi qu'envoie l'auteur.
     await as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]);
     assert.deepEqual((await ask('status_review', [])).rows[0].element_references, []);
+  }),
+);
+await check('action à préparer : une action non fermée de l’initiative, référence écrite par la base (AS10, ticket 16)', () =>
+  inTransaction(async (as) => {
+    const ask = (elementIds) =>
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, element_references, mode, locale)
+        VALUES (gen_random_uuid(), $1, 'prepare_workshop', $2::uuid[], '{FAUSSE-REF}', 'quick', 'fr') RETURNING id, element_references`,
+        [asInitiativeId, elementIds]);
+    await rejects(ask([]), /assistant_request_element_count/);
+    await rejects(ask([action.id, action.id]), /assistant_request_element_count|action non fermée inconnue/);
+    await rejects(ask([question.id]), /action non fermée inconnue/);
+    await rejects(ask([otherAction.id]), /action non fermée inconnue/);
+    await rejects(ask([pageA.id]), /action non fermée inconnue/);
+    await rejects(ask([doneAction.id]), /action non fermée inconnue/);
+    const { rows } = await ask([action.id]);
+    assert.deepEqual(rows[0].element_references, [action.reference]);
   }),
 );
 await check('l’auteur ne fait pas avancer sa demande ; le traitement de fond, par les seuls passages permis (AS2)', () =>

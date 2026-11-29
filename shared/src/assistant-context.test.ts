@@ -160,6 +160,7 @@ const data: AssistantContext = {
     agileHorizons: null,
   },
   chosenPages: [],
+  chosenAction: null,
 };
 
 const expectedFr = `## Faits calculés par ACTA
@@ -405,4 +406,68 @@ test('réglage de réflexion toujours explicite : coupé en rapide, activé en a
   const thorough = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'status_review', mode: 'thorough', data: '' });
   assert.deepEqual(quick.model_options, { reasoning: { enabled: false } });
   assert.deepEqual(thorough.model_options, { reasoning: { enabled: true } });
+});
+
+test('Préparer un atelier : l’action choisie, sa description, ses parties prenantes concernées et ses liens (AS14, ticket 07)', () => {
+  const read = assistantContextText('fr', {
+    ...data,
+    chosenAction: {
+      reference: 'DNF-AC-004',
+      title: 'Atelier de cadrage',
+      description: 'Réunir la finance.\nValider le plafond.',
+      stakeholders: ['Comptabilité', 'Direction financière'],
+      links: {
+        tickets: [
+          { side: 'blocked_by', reference: 'DNF-QU-001' },
+          { side: 'relates_to', reference: 'DNF-RI-002' },
+        ],
+        needs: ['DNF-BE-001'],
+        requirements: [],
+        pages: ['DNF-PA-001'],
+      },
+    },
+  });
+  assert.ok(
+    read.endsWith(
+      '## Action à préparer DNF-AC-004 — Atelier de cadrage\n\n' +
+        '- Description :\n  Réunir la finance.\n  Valider le plafond.\n' +
+        '- Parties prenantes concernées : Comptabilité, Direction financière\n' +
+        '- Tickets liés : est bloqué par DNF-QU-001, est lié à DNF-RI-002\n' +
+        '- Besoins liés : DNF-BE-001\n- Exigences liées : —\n- Pages liées : DNF-PA-001\n',
+    ),
+  );
+  // Le référentiel BABOK précède l'action (AS14).
+  assert.ok(read.indexOf('## Tâches du BABOK') < read.indexOf('## Action à préparer'));
+});
+
+test('Préparer un atelier : action sans description, sans partie prenante ni lien', () => {
+  const read = assistantContextText('en', {
+    ...data,
+    chosenAction: {
+      reference: 'DNF-AC-004',
+      title: 'Kick-off',
+      description: null,
+      stakeholders: [],
+      links: { tickets: [], needs: [], requirements: [], pages: [] },
+    },
+  });
+  assert.ok(
+    read.endsWith(
+      '## Action to prepare DNF-AC-004 — Kick-off\n\n' +
+        '- Description: —\n- Stakeholders concerned: —\n' +
+        '- Linked tickets: —\n- Linked needs: —\n- Linked requirements: —\n- Linked pages: —\n',
+    ),
+  );
+});
+
+test('Préparer un atelier : instruction de l’usage, l’action nommée par sa référence (AS29)', () => {
+  const body = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'prepare_workshop', mode: 'quick', data: 'D', action: 'DNF-AC-004' });
+  assert.equal(
+    body.input,
+    '<donnees>\nD\n</donnees>\n\n' +
+      'Aide le BA à préparer l’action DNF-AC-004, d’après sa description, ses parties prenantes concernées et ses liens : objectif, participants (parmi les parties prenantes de l’initiative), déroulé proposé, questions à poser, points de vigilance.\n\n' +
+      FORMAT_FR,
+  );
+  const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'prepare_workshop', mode: 'quick', data: 'D', action: 'DNF-AC-004' });
+  assert.ok(en.input.includes('Help the BA prepare action DNF-AC-004, based on its description'));
 });

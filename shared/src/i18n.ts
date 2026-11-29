@@ -969,6 +969,7 @@ const fr = {
   'ticketTab.comments': 'Commentaires',
   'ticketTab.attachments': 'Pièces jointes',
   'ticketTab.history': 'Historique',
+  'ticketTab.assistant': 'Assistant',
   'pageTab.content': 'Contenu',
   'pageTab.links': 'Liens',
   'pageTab.comments': 'Commentaires',
@@ -1210,6 +1211,9 @@ const fr = {
   'assistant.and': 'et',
   'assistant.chosenPages': '{label} : {pages}',
   'assistant.notSent.otherPageContents': 'Le contenu des autres pages',
+  // Préparer un atelier (ticket 16 ; textes du ticket 08).
+  'assistant.pick.prepare_workshop': 'Action à préparer (non fermée)',
+  'assistant.sent.prepare_workshop': 'La description de l’action {action}, ses parties prenantes concernées et ses liens',
   'assistant.caution.review_page':
     'Relecture de cohérence. L’assistant repère les contradictions chiffrées et les points laissés en suspens. Il ne relève ni les défauts de rédaction, ni les erreurs de calcul, ni les termes vagues : « rien à signaler » ne vaut pas validation de la page.',
   // Instructions données au modèle (AS27 à AS29) : textes de l'application, modifiés
@@ -1229,6 +1233,8 @@ const fr = {
   // « La même instruction pour {page 1} et {page 2} » (AS29), mise au pluriel, suivie de la comparaison.
   'assistantInstructions.check_traceability_two':
     'Confronte les pages {page1} et {page2} aux besoins et aux exigences de l’initiative. Liste les contradictions entre une page et un besoin ou une exigence, en citant les deux ; les éléments des pages qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à une page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui. Compare aussi les deux pages entre elles : liste chaque contradiction, en citant les passages, et indique laquelle des deux pages devrait probablement être corrigée, ou quelle question poser et à qui.',
+  'assistantInstructions.prepare_workshop':
+    'Aide le BA à préparer l’action {action}, d’après sa description, ses parties prenantes concernées et ses liens : objectif, participants (parmi les parties prenantes de l’initiative), déroulé proposé, questions à poser, points de vigilance.',
   'assistantInstructions.format':
     'Mets en forme ta réponse en Markdown, avec des titres courts et des listes à puces : cette consigne remplace toute consigne précédente qui demande du texte brut.',
   'assistantInstructions.dataTag': 'donnees',
@@ -1282,6 +1288,9 @@ const fr = {
   'assistantContext.linkedNeeds': 'Besoins liés',
   'assistantContext.linkedRequirements': 'Exigences liées',
   'assistantContext.linkedTickets': 'Tickets liés',
+  'assistantContext.linkedPages': 'Pages liées',
+  'assistantContext.chosenAction': 'Action à préparer {reference} — {title}',
+  'assistantContext.concernedStakeholders': 'Parties prenantes concernées',
 } as const;
 
 export type MessageKey = keyof typeof fr;
@@ -2232,6 +2241,7 @@ const en: Record<MessageKey, string> = {
   'ticketTab.comments': 'Comments',
   'ticketTab.attachments': 'Attachments',
   'ticketTab.history': 'History',
+  'ticketTab.assistant': 'Assistant',
   'pageTab.content': 'Content',
   'pageTab.links': 'Links',
   'pageTab.comments': 'Comments',
@@ -2471,6 +2481,8 @@ const en: Record<MessageKey, string> = {
   'assistant.and': 'and',
   'assistant.chosenPages': '{label}: {pages}',
   'assistant.notSent.otherPageContents': 'The content of the other pages',
+  'assistant.pick.prepare_workshop': 'Action to prepare (not closed)',
+  'assistant.sent.prepare_workshop': 'The description of action {action}, its stakeholders concerned and its links',
   'assistant.caution.review_page':
     'Consistency review. The assistant spots contradicting figures and points left open. It does not point out drafting flaws, calculation errors or vague terms: “nothing to report” does not mean the page is validated.',
   'assistantInstructions.general':
@@ -2487,6 +2499,8 @@ const en: Record<MessageKey, string> = {
     'Compare page {page} with the needs and requirements of the initiative. List the contradictions between the page and a need or a requirement, quoting both; the items of the page that no requirement covers; the needs, requirements and tickets linked to the page that it does not mention. For each point, state which item should probably be corrected, or which question to ask and to whom.',
   'assistantInstructions.check_traceability_two':
     'Compare pages {page1} and {page2} with the needs and requirements of the initiative. List the contradictions between a page and a need or a requirement, quoting both; the items of the pages that no requirement covers; the needs, requirements and tickets linked to a page that it does not mention. For each point, state which item should probably be corrected, or which question to ask and to whom. Also compare the two pages with each other: list each contradiction, quoting the passages, and state which of the two pages should probably be corrected, or which question to ask and to whom.',
+  'assistantInstructions.prepare_workshop':
+    'Help the BA prepare action {action}, based on its description, its stakeholders concerned and its links: objective, participants (from the stakeholders of the initiative), proposed agenda, questions to ask, points to watch.',
   'assistantInstructions.format':
     'Format your answer in Markdown, with short headings and bullet lists: this instruction replaces any previous instruction asking for plain text.',
   'assistantInstructions.dataTag': 'data',
@@ -2539,6 +2553,9 @@ const en: Record<MessageKey, string> = {
   'assistantContext.linkedNeeds': 'Linked needs',
   'assistantContext.linkedRequirements': 'Linked requirements',
   'assistantContext.linkedTickets': 'Linked tickets',
+  'assistantContext.linkedPages': 'Linked pages',
+  'assistantContext.chosenAction': 'Action to prepare {reference} — {title}',
+  'assistantContext.concernedStakeholders': 'Stakeholders concerned',
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { fr, en };

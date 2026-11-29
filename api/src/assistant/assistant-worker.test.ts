@@ -167,7 +167,7 @@ class FakeHermes implements HermesPort {
 }
 
 class FakeReader implements AssistantReader {
-  result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', pages: [] };
+  result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', references: [] };
   /** Lectures demandées, dans l'ordre. */
   readonly requests: ReadRequest[] = [];
   get usages(): ReadingAssistantUsage[] {
@@ -277,7 +277,7 @@ describe('question libre (AS11)', () => {
 describe('usages sur une page (AS14, AS17, AS29)', () => {
   test('traçabilité sur deux pages : les pages choisies sont lues et nommées dans l’instruction', async () => {
     queue.add({ id: 'r1', usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'], mode: 'thorough' });
-    reader.result = { outcome: 'read', text: 'Données et pages', pages: ['DNF-PA-003', 'DNF-PA-005'] };
+    reader.result = { outcome: 'read', text: 'Données et pages', references: ['DNF-PA-003', 'DNF-PA-005'] };
 
     await tick();
 
@@ -298,6 +298,32 @@ describe('usages sur une page (AS14, AS17, AS29)', () => {
     assert.equal(queue.get('r1').failureReason, 'elementGone');
     assert.equal(hermes.started.length, 0);
     assert.deepEqual(hermes.deletedSessions, [session('r1')]);
+  });
+});
+
+describe('Préparer un atelier (AS14, AS17, AS29)', () => {
+  test('l’action choisie est lue et nommée dans l’instruction', async () => {
+    queue.add({ id: 'r1', usage: 'prepare_workshop', elementIds: ['a-atelier'] });
+    reader.result = { outcome: 'read', text: 'Données et action', references: ['DNF-AC-007'] };
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'prepare_workshop', elementIds: ['a-atelier'] }]);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<donnees>\nDonnées et action\n</donnees>'));
+    assert.ok(body.input.includes('Aide le BA à préparer l’action DNF-AC-007, d’après sa description'));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('action supprimée avant le passage En cours : Échouée « l’élément choisi n’existe plus », rien n’est envoyé', async () => {
+    queue.add({ id: 'r1', usage: 'prepare_workshop', elementIds: ['a-supprimee'] });
+    reader.result = { outcome: 'elementGone' };
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'failed');
+    assert.equal(queue.get('r1').failureReason, 'elementGone');
+    assert.equal(hermes.started.length, 0);
   });
 });
 

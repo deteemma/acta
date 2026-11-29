@@ -8,6 +8,7 @@ import {
   type HermesRunContent,
   hermesRunRequest,
   hermesSessionId,
+  isActionUsage,
   isTimedOut,
   isOfferedAssistantUsage,
   isPageUsage,
@@ -198,8 +199,10 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       if (read.outcome !== 'read') return { kind: 'cancelled', reason: read.outcome };
       if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'failed', reason: 'dataTooLarge' };
       const content: HermesRunContent = isPageUsage(usage)
-        ? { usage, data: read.text, pages: read.pages }
-        : { usage, data: read.text };
+        ? { usage, data: read.text, pages: read.references }
+        : isActionUsage(usage)
+          ? { usage, data: read.text, action: read.references[0] ?? '' }
+          : { usage, data: read.text };
       return { kind: 'ok', content };
     }
     const access = await this.queue.authorAccess(request.authorId, request.initiativeId);

@@ -2793,6 +2793,14 @@ details.ticket-type h5 {
 .assistant-pages p {
   margin: 0;
 }
+/* Usage seul (Préparer un atelier, ticket 16) : déjà choisi, sans liste. */
+.assistant-single-usage {
+  margin: 0;
+}
+.assistant-single-usage small {
+  display: block;
+  color: var(--muted);
+}
 .assistant-choices legend {
   margin-bottom: var(--space-1);
   font-weight: 600;

@@ -33,9 +33,10 @@ export const REQUIREMENT_TABS = ['sheet', 'scenarios', 'trace', 'links', 'histor
 export type RequirementTab = (typeof REQUIREMENT_TABS)[number];
 /**
  * Onglets d'un ticket, de tout type : Fiche, Tickets de l'Epic (Epic seulement),
- * Liens, Commentaires, Pièces jointes, Historique.
+ * Liens, Commentaires, Pièces jointes, Historique, Assistant (Action seulement :
+ * demandes de l'auteur qui préparent son atelier, AS22 ; absent sans assistant installé, AS25).
  */
-export const TICKET_TABS = ['sheet', 'epic', 'links', 'comments', 'attachments', 'history'] as const;
+export const TICKET_TABS = ['sheet', 'epic', 'links', 'comments', 'attachments', 'history', 'assistant'] as const;
 export type TicketTab = (typeof TICKET_TABS)[number];
 /**
  * Onglets d'une page : Contenu, Liens, Commentaires, Pièces jointes, Historique,

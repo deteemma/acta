@@ -16,6 +16,8 @@ import {
   type AssistantUsage,
   type CreateAssistantRequest,
   exceedsDataLimit,
+  isActionUsage,
+  isClosedTicketStatus,
   readsInitiative,
   type UnfinishedRequestBody,
 } from '@app/shared';
@@ -23,6 +25,7 @@ import { type Selectable, sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation } from '../db/pg-errors.js';
 import type { AssistantRequestTable } from '../db/schema.js';
+import { loadTicketTypes } from '../ticket-types/ticket-types.service.js';
 import { AssistantAvailability } from './assistant-availability.js';
 import { AssistantContextService } from './assistant-context.service.js';
 import { HermesClient, type HermesPort, releaseHermesWork } from './hermes-client.service.js';
@@ -108,7 +111,11 @@ export class AssistantRequestsService {
     initiativeId: string,
     { usage, mode, locale, question, elementIds }: CreateAssistantRequest,
   ): Promise<AssistantRequestDto> {
-    await this.database.asUser(userId, (tx) => refuseIfUnfinished(tx));
+    await this.database.asUser(userId, async (tx) => {
+      await refuseIfUnfinished(tx);
+      // Préparer un atelier : sur un ticket Action non fermé de l'initiative (AS10, AS22).
+      if (isActionUsage(usage) && !(await isOpenAction(tx, initiativeId, elementIds[0]!))) throw new BadRequestException();
+    });
 
     // Estimation à la création, sur les données lues avec les droits de l'auteur,
     // contenu des pages choisies compris (AS20, AS21) ; la question libre ne lit
@@ -116,7 +123,7 @@ export class AssistantRequestsService {
     let data: string | null = null;
     if (readsInitiative(usage)) {
       const read = await this.data.read(userId, initiativeId, { usage, elementIds }, locale);
-      // Page choisie introuvable dans l'initiative : la demande est mal formée.
+      // Élément choisi introuvable dans l'initiative : la demande est mal formée.
       if (read.outcome === 'elementGone') throw new BadRequestException();
       if (read.outcome !== 'read') throw new ForbiddenException();
       data = read.text;
@@ -153,6 +160,18 @@ export class AssistantRequestsService {
       }
     });
   }
+}
+
+/** Ticket Action de l'initiative, lisible par l'auteur, à un statut non fermé. */
+async function isOpenAction(tx: Tx, initiativeId: string, ticketId: string): Promise<boolean> {
+  const row = await tx
+    .selectFrom('ticket')
+    .select('status')
+    .where('initiative_id', '=', initiativeId)
+    .where('id', '=', ticketId)
+    .where('type', '=', 'action')
+    .executeTakeFirst();
+  return row != null && !isClosedTicketStatus(await loadTicketTypes(tx), 'action', row.status);
 }
 
 /** Une seule demande non terminée par personne, toutes initiatives confondues (AS3). */

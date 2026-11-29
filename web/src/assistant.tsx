@@ -3,6 +3,7 @@
 // de l'avis. Absent sans assistant installé (AS25). Composants maison (ADR-0017),
 // tokens de design (ADR-0018). Règles dans @app/shared (assistant-requests.ts).
 import {
+  ACTION_USAGES,
   type AssistantMode,
   type AssistantRequestDto,
   ASSISTANT_MODES,
@@ -12,6 +13,7 @@ import {
   FREE_QUESTION_MAX_LENGTH,
   FREE_QUESTION_WARNING_LENGTH,
   type AssistantUsage,
+  isActionUsage,
   isFinalStatus,
   isOfferedAssistantUsage,
   isPageUsage,
@@ -34,7 +36,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Info, Sparkles } from 'lucide
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
-import { type AssistantPageContext, Dialog, useDialogs } from './dialogs';
+import { type AssistantActionContext, type AssistantPageContext, Dialog, useDialogs } from './dialogs';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDate } from './initiative-sheet';
@@ -80,14 +82,25 @@ export function useAssistantRequests(initiativeId: string): AssistantRequestDto[
 
 /**
  * Bouton de l'en-tête de l'écran de données (AS22) : initiative et tableau de
- * bord ; page, avec `onPage`.
+ * bord ; page, avec `onPage` ; ticket Action non fermé, avec `onAction`.
  */
-export function AskAssistantButton({ initiativeId, onPage }: { initiativeId: string; onPage?: AssistantPageContext }) {
+export function AskAssistantButton({
+  initiativeId,
+  onPage,
+  onAction,
+}: {
+  initiativeId: string;
+  onPage?: AssistantPageContext;
+  onAction?: AssistantActionContext;
+}) {
   const { t } = useI18n();
   const { open } = useDialogs();
   if (!isAssistantInstalled()) return null;
   return (
-    <button type="button" onClick={() => open({ kind: 'askAssistant', initiativeId, ...(onPage && { onPage }) })}>
+    <button
+      type="button"
+      onClick={() => open({ kind: 'askAssistant', initiativeId, ...(onPage && { onPage }), ...(onAction && { onAction }) })}
+    >
       <Sparkles aria-hidden="true" />
       {t('assistant.ask')}
     </button>
@@ -126,7 +139,9 @@ function transmittedLines(
   if (usage === 'review_page') own.push(t('assistant.sent.review_page', { pages }));
   // Texte validé de la maquette, le même pour une ou deux pages (ticket 08).
   else if (usage === 'check_traceability') own.push(t('assistant.sent.check_traceability', { pages }));
-  else if (receivesBabok(usage)) own.push(t('assistant.sent.babokTasks'));
+  // Préparer un atelier : l'action, puis la ligne BABOK (ticket 08).
+  else if (isActionUsage(usage)) own.push(t('assistant.sent.prepare_workshop', { action: references[0] ?? '' }));
+  if (receivesBabok(usage)) own.push(t('assistant.sent.babokTasks'));
   return {
     sent: [...own, ...SENT_COMMON.map((key) => t(key))],
     notSent: [
@@ -150,7 +165,7 @@ function Transmitted({
   title: MessageKey;
   initiallyOpen: boolean;
   usage: AssistantUsage;
-  /** Références des pages choisies, dans l'ordre de la demande. */
+  /** Références de l'élément choisi (pages ou action), dans l'ordre de la demande. */
   references: readonly string[];
 }) {
   const { t } = useI18n();
@@ -190,11 +205,13 @@ function Transmitted({
  * Fenêtre de la demande (AS12, AS22) : usage, élément, mode, question libre,
  * encadré, envoi, puis position dans la file. Depuis l'initiative, les usages
  * sans élément ; depuis une page (`onPage`), les usages sur une page, la page
- * déjà choisie et une seconde à ajouter pour la traçabilité (ticket 08).
+ * déjà choisie et une seconde à ajouter pour la traçabilité ; depuis une action
+ * (`onAction`), Préparer un atelier, seul usage, l'action déjà choisie (ticket 08).
  */
 export function AskAssistantDialog({
   initiativeId,
   onPage,
+  onAction,
   initialUsage = null,
   initialMode = DEFAULT_ASSISTANT_MODE,
   initialQuestion = '',
@@ -203,6 +220,7 @@ export function AskAssistantDialog({
 }: {
   initiativeId: string;
   onPage?: AssistantPageContext | undefined;
+  onAction?: AssistantActionContext | undefined;
   /** Usage, mode, question et seconde page repris par « Reposer la question », modifiables avant l'envoi (AS7, AS12). */
   initialUsage?: OfferedAssistantUsage | null | undefined;
   initialMode?: AssistantMode | undefined;
@@ -211,9 +229,11 @@ export function AskAssistantDialog({
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  const usages: readonly OfferedAssistantUsage[] = onPage ? PAGE_USAGES : USAGES_WITHOUT_ELEMENT;
-  // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'élément (ticket 08).
-  const [usage, setUsage] = useState<OfferedAssistantUsage | null>(initialUsage);
+  const usages: readonly OfferedAssistantUsage[] = onAction ? ACTION_USAGES : onPage ? PAGE_USAGES : USAGES_WITHOUT_ELEMENT;
+  // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'élément ; un usage
+  // seul est déjà choisi, sans liste (« usage, s'il y en a plusieurs », ticket 08).
+  const single = usages.length === 1 ? usages[0]! : null;
+  const [usage, setUsage] = useState<OfferedAssistantUsage | null>(initialUsage ?? single);
   const [mode, setMode] = useState<AssistantMode>(initialMode);
   const [question, setQuestion] = useState(initialQuestion);
   const [secondPageId, setSecondPageId] = useState(initialSecondPageId);
@@ -226,13 +246,15 @@ export function AskAssistantDialog({
     onPage && usage && isPageUsage(usage)
       ? [onPage.page, ...(usage === 'check_traceability' ? onPage.pages.filter((p) => p.id === secondPageId) : [])]
       : [];
+  const chosenAction = onAction && usage && isActionUsage(usage) ? onAction.action : null;
+  const chosen = chosenAction ? [chosenAction] : chosenPages;
   // La question n'accompagne que la question libre ; les règles de création décident de l'envoi (AS10, AS11).
   const input = usage && {
     usage,
     mode,
     locale,
     ...(!readsInitiative(usage) && { question }),
-    ...(chosenPages.length > 0 && { elementIds: chosenPages.map((p) => p.id) }),
+    ...(chosen.length > 0 && { elementIds: chosen.map((e) => e.id) }),
   };
   const ready = input != null && isValidAssistantRequest(input);
 
@@ -260,21 +282,36 @@ export function AskAssistantDialog({
         </div>
       ) : (
         <form className="assistant-form" onSubmit={submit}>
-          <fieldset className="assistant-choices assistant-usages">
-            <legend>{t('assistant.usageQuestion')}</legend>
-            {usages.map((u) => (
-              <label key={u} className={usage === u ? 'is-checked' : ''}>
-                <input type="radio" name="assistant-usage" checked={usage === u} onChange={() => setUsage(u)} />
-                <span>
-                  <strong>{t(`assistant.usage.${u}`)}</strong>
-                  <small>{t(`assistant.usageHint.${u}`)}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          {single ? (
+            <p className="assistant-single-usage">
+              <strong>{t(`assistant.usage.${single}`)}</strong>
+              <small>{t(`assistant.usageHint.${single}`)}</small>
+            </p>
+          ) : (
+            <fieldset className="assistant-choices assistant-usages">
+              <legend>{t('assistant.usageQuestion')}</legend>
+              {usages.map((u) => (
+                <label key={u} className={usage === u ? 'is-checked' : ''}>
+                  <input type="radio" name="assistant-usage" checked={usage === u} onChange={() => setUsage(u)} />
+                  <span>
+                    <strong>{t(`assistant.usage.${u}`)}</strong>
+                    <small>{t(`assistant.usageHint.${u}`)}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {usage && !readsInitiative(usage) && <FreeQuestion question={question} onChange={setQuestion} />}
           {onPage && usage && isPageUsage(usage) && (
             <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
+          )}
+          {chosenAction && (
+            <fieldset className="assistant-choices assistant-pages">
+              <legend>{t('assistant.pick.prepare_workshop')}</legend>
+              <p>
+                {chosenAction.reference} · {chosenAction.title}
+              </p>
+            </fieldset>
           )}
           <fieldset className="assistant-choices assistant-modes">
             <legend>{t('assistant.modeQuestion')}</legend>
@@ -302,7 +339,7 @@ export function AskAssistantDialog({
               title="assistant.transmitted"
               initiallyOpen={false}
               usage={usage}
-              references={chosenPages.map((p) => p.reference)}
+              references={chosen.map((e) => e.reference)}
             />
           )}
           <ErrorMessage error={error} />
@@ -428,10 +465,13 @@ const STATUS_TONE = {
 export function AssistantRequests({
   requests,
   onPage,
+  onAction,
 }: {
   requests: AssistantRequestDto[] | null;
   /** Onglet d'une page : « Reposer la question » repart d'elle. */
   onPage?: AssistantPageContext;
+  /** Onglet d'une action encore non fermée : « Reposer la question » repart d'elle ; absent sinon. */
+  onAction?: AssistantActionContext | undefined;
 }) {
   const { t } = useI18n();
   if (!requests) return <p>{t('common.loading')}</p>;
@@ -442,7 +482,7 @@ export function AssistantRequests({
         <p>{t('assistant.empty')}</p>
       ) : (
         requests.map((request, index) => (
-          <RequestCard key={request.id} request={request} initiallyOpen={index === 0} onPage={onPage} />
+          <RequestCard key={request.id} request={request} initiallyOpen={index === 0} onPage={onPage} onAction={onAction} />
         ))
       )}
     </div>
@@ -453,10 +493,12 @@ function RequestCard({
   request,
   initiallyOpen,
   onPage,
+  onAction,
 }: {
   request: AssistantRequestDto;
   initiallyOpen: boolean;
   onPage: AssistantPageContext | undefined;
+  onAction: AssistantActionContext | undefined;
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
@@ -480,7 +522,10 @@ function RequestCard({
         <RequestProgress request={request} />
         {request.status === 'answered' && request.advice && <AdviceCard request={request} advice={request.advice} />}
         {canCancel(request.status) && <CancelRequest request={request} />}
-        {canAskAgain(request.status) && <AskAgain request={request} onPage={onPage} />}
+        {/* Sur une action fermée depuis, plus d'atelier à préparer (AS22). */}
+        {canAskAgain(request.status) && (!isActionUsage(request.usage) || onAction) && (
+          <AskAgain request={request} onPage={onPage} onAction={onAction} />
+        )}
       </div>
     </details>
   );
@@ -530,7 +575,15 @@ function CancelRequest({ request }: { request: AssistantRequestDto }) {
  * seconde page, modifiables (AS7, AS12). Une seconde page supprimée depuis n'est
  * plus proposée.
  */
-function AskAgain({ request, onPage }: { request: AssistantRequestDto; onPage: AssistantPageContext | undefined }) {
+function AskAgain({
+  request,
+  onPage,
+  onAction,
+}: {
+  request: AssistantRequestDto;
+  onPage: AssistantPageContext | undefined;
+  onAction: AssistantActionContext | undefined;
+}) {
   const { t } = useI18n();
   const { open } = useDialogs();
   const secondPageId = request.elementIds[1];
@@ -539,6 +592,7 @@ function AskAgain({ request, onPage }: { request: AssistantRequestDto; onPage: A
       kind: 'askAssistant',
       initiativeId: request.initiativeId,
       ...(onPage && { onPage }),
+      ...(onAction && { onAction }),
       ...(isOfferedAssistantUsage(request.usage) && { usage: request.usage }),
       mode: request.mode,
       ...(request.question != null && { question: request.question }),

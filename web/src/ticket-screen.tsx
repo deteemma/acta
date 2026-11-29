@@ -1,6 +1,7 @@
 // Ticket de tout type dans l'écran de données (ADR-0021, N11 ; ticket 18,
 // décision 11) : onglets Fiche, Tickets de l'Epic (Epic seulement), Liens,
-// Commentaires, Pièces jointes, Historique ; l'Action garde sa fiche (actions.tsx).
+// Commentaires, Pièces jointes, Historique, Assistant (Action seulement) ; l'Action
+// garde sa fiche (actions.tsx).
 // « Nouveau ticket », où le type décide des champs, en fenêtre de dialogue (N15).
 // Règles dans @app/shared (tickets.ts, roles.ts).
 import {
@@ -14,6 +15,7 @@ import {
   createActionSchema,
   createTicketSchema,
   isAssigneeRequired,
+  isClosedTicketStatus,
   epicProgress,
   type InitiativeDto,
   type InitiativeMemberDto,
@@ -22,6 +24,7 @@ import {
   type MessageKey,
   newTicketTypes,
   offersAgileTechnique,
+  requestsOnAction,
   RISK_LEVELS,
   selectableTicketStatuses,
   type RiskLevel,
@@ -41,6 +44,8 @@ import {
 import { useEffect, useState } from 'react';
 import { ActionSheet, AgileTechniqueField, TaskOptions, TechniqueOptions, TermLabel } from './actions';
 import { api, ApiError } from './api';
+import { AskAssistantButton, AssistantRequests, useAssistantRequests } from './assistant';
+import { isAssistantInstalled } from './auth';
 import { DataScreen } from './data-screen';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
@@ -105,6 +110,7 @@ export function TicketScreen({
 }) {
   const { t } = useI18n();
   const { typeLabel } = useTicketLabels();
+  const ticketTypes = useTicketTypes();
   const [loaded, setLoaded] = useState<LoadedTicket | null>(null);
   const [versions, setVersions] = useState<TicketVersionDto[]>([]);
   // Augmente à chaque enregistrement : l'historique se recharge.
@@ -133,7 +139,17 @@ export function TicketScreen({
   };
 
   const ticket = loaded?.dto;
-  const tabs = ticketTabs(row.type);
+  // Assistant (AS22, AS25) : onglet d'une action, bouton sur une action non fermée,
+  // absents sans assistant installé.
+  const assistantInstalled = isAssistantInstalled();
+  const status = ticket?.status ?? row.status;
+  const allAssistantRequests = useAssistantRequests(initiativeId);
+  const assistantRequests = allAssistantRequests && requestsOnAction(allAssistantRequests, row.id);
+  const onAction =
+    isAction && !isClosedTicketStatus(ticketTypes, 'action', status)
+      ? { action: { id: row.id, reference: row.reference, title: ticket?.title ?? row.title } }
+      : undefined;
+  const tabs = ticketTabs(row.type).filter((id) => id !== 'assistant' || (isAction && assistantInstalled));
   const tab = tabs.includes(asked) ? asked : 'sheet';
   const epicTickets = sortByReference(rows.filter((r) => r.epic?.id === row.id));
   return (
@@ -143,11 +159,13 @@ export function TicketScreen({
       kind={typeLabel(row.type)}
       reference={row.reference}
       title={ticket?.title ?? row.title}
-      badges={<TicketStatusLabel type={row.type} status={ticket?.status ?? row.status} />}
+      badges={<TicketStatusLabel type={row.type} status={status} />}
+      actions={assistantInstalled && onAction && <AskAssistantButton initiativeId={initiativeId} onAction={onAction} />}
       tabs={tabs.map((id) => ({
         id,
         label: t(`ticketTab.${id}` as MessageKey),
         ...(id === 'epic' && { count: epicTickets.length }),
+        ...(id === 'assistant' && assistantRequests && { count: assistantRequests.length }),
       }))}
       tab={tab}
       onTab={onTab}
@@ -198,6 +216,7 @@ export function TicketScreen({
           )}
           {tab === 'attachments' && <TicketAttachments initiativeId={initiativeId} ticketId={row.id} initiative={ticket.initiative} />}
           {tab === 'history' && <TicketHistory type={row.type} babok={isAction ? babok : null} versions={versions} />}
+          {tab === 'assistant' && <AssistantRequests requests={assistantRequests} onAction={onAction} />}
         </>
       )}
     </DataScreen>

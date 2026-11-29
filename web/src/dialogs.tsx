@@ -36,6 +36,11 @@ export interface AssistantPageContext {
   pages: readonly PageRow[];
 }
 
+/** Ticket Action non fermé d'où part « Préparer un atelier » (AS10, AS22). */
+export interface AssistantActionContext {
+  action: { id: string; reference: string; title: string };
+}
+
 /** Ce qu'une fenêtre de dialogue peut afficher. */
 export type DialogContent =
   | { kind: 'palette' }
@@ -57,7 +62,8 @@ export type DialogContent =
   | { kind: 'createScenario'; initiativeId: string; requirementId: string; language: Locale }
   /**
    * « Demander à l'assistant » depuis l'initiative ou son tableau de bord, ou
-   * depuis une page, avec `onPage` (AS22) ; avec `usage`, `mode`, `question` et
+   * depuis une page, avec `onPage`, ou depuis une action non fermée, avec
+   * `onAction` (AS22) ; avec `usage`, `mode`, `question` et
    * `secondPageId`, « Reposer la question » d'une demande Échouée, repris et
    * modifiables (AS7, AS12).
    */
@@ -65,6 +71,7 @@ export type DialogContent =
       kind: 'askAssistant';
       initiativeId: string;
       onPage?: AssistantPageContext;
+      onAction?: AssistantActionContext;
       usage?: OfferedAssistantUsage;
       mode?: AssistantMode;
       question?: string;

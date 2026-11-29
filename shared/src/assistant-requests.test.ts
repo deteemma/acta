@@ -18,6 +18,7 @@ import {
   isTimedOut,
   latestAdvice,
   requestsOnInitiative,
+  requestsOnAction,
   requestsOnPage,
   questionLength,
   queuePositionMessage,
@@ -164,6 +165,15 @@ test('Contrôler la traçabilité : une ou deux pages, distinctes (AS10)', () =>
   assert.equal(ask([P1, P2, '33333333-3333-4333-8333-333333333333']), false);
 });
 
+test('Préparer un atelier : une action, et une seule (AS10)', () => {
+  const ask = (elementIds?: string[]) =>
+    createAssistantRequestSchema.safeParse({ usage: 'prepare_workshop', locale: 'fr', elementIds }).success;
+  assert.equal(ask([P1]), true);
+  assert.equal(ask(undefined), false);
+  assert.equal(ask([]), false);
+  assert.equal(ask([P1, P2]), false);
+});
+
 test('les usages sans élément n’en portent aucun (AS10)', () => {
   const ask = (usage: string, elementIds?: string[]) =>
     createAssistantRequestSchema.safeParse({ usage, locale: 'fr', elementIds, ...(usage === 'free_question' && { question: 'Q ?' }) })
@@ -215,6 +225,14 @@ test('rangement : sans élément sur l’initiative ; sur une page, seulement ce
   assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point', 'libre']);
   assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
   assert.deepEqual(requestsOnPage(requests, P2).map((r) => r.id), ['trace']);
+});
+
+test('rangement : un atelier sur l’action à préparer, ni sur l’initiative ni sur une page (AS22)', () => {
+  const requests = [dto('point', 'status_review'), dto('relire', 'review_page', [P1]), dto('atelier', 'prepare_workshop', [P1])];
+  assert.deepEqual(requestsOnAction(requests, P1).map((r) => r.id), ['atelier']);
+  assert.deepEqual(requestsOnAction(requests, P2), []);
+  assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
+  assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point']);
 });
 
 test('compteur de la question libre : un caractère hors du plan de base compte pour un (ticket 08)', () => {

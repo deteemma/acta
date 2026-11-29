@@ -2,8 +2,15 @@
 // Hermes (AS26 à AS29, AS36 bis). L'API lit l'initiative avec les droits de
 // l'auteur (ADR-0006, ADR-0022) et remplit AssistantContext ; le texte est
 // assemblé ici, une seule fois, pour l'estimation de la taille (AS21) comme pour l'envoi.
-import type { AssistantMode, OfferedAssistantUsage, PageAssistantUsage, ReadingAssistantUsage } from './assistant-requests.js';
+import type {
+  ActionAssistantUsage,
+  AssistantMode,
+  OfferedAssistantUsage,
+  PageAssistantUsage,
+  ReadingAssistantUsage,
+} from './assistant-requests.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
+import type { LinkSide } from './links.js';
 import type { NeedNature } from './needs.js';
 import type { PageNode } from './pages.js';
 import type { RequirementSubtype, RequirementType } from './requirements.js';
@@ -99,6 +106,25 @@ export interface AssistantContext {
     /** Références des besoins, exigences et tickets liés. */
     links: { needs: string[]; requirements: string[]; tickets: string[] } | null;
   }[];
+  /**
+   * Action choisie pour Préparer un atelier (AS14, ticket 07, point 3) : sa
+   * description (null si elle est fermée, AS15), ses parties prenantes concernées
+   * et ses liens, ceux de son onglet Liens. Null pour les autres usages.
+   */
+  chosenAction: {
+    reference: string;
+    title: string;
+    description: string | null;
+    /** Noms des parties prenantes concernées. */
+    stakeholders: string[];
+    links: {
+      /** Nature vue depuis l'action (« est bloqué par DNF-QU-001 »). */
+      tickets: { side: LinkSide; reference: string }[];
+      needs: string[];
+      requirements: string[];
+      pages: string[];
+    };
+  } | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -317,6 +343,30 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     );
   }
 
+  // Action à préparer : description, parties prenantes concernées, liens (ticket 07, point 3).
+  const action = data.chosenAction;
+  if (action) {
+    const descriptionLabel = t('assistantContext.description');
+    const description = action.description?.trim()
+      ? [`- ${descriptionLabel}${colon(locale).trimEnd()}`, ...action.description.split(/\r?\n/).map((line) => `  ${line}`)]
+      : [`- ${descriptionLabel}${colon(locale)}${EMPTY}`];
+    const item = (key: MessageKey, items: readonly string[]) => `- ${t(key)}${colon(locale)}${list(items)}`;
+    lines.push(
+      `## ${t('assistantContext.chosenAction', { reference: action.reference, title: action.title })}`,
+      '',
+      ...description,
+      item('assistantContext.concernedStakeholders', action.stakeholders),
+      item(
+        'assistantContext.linkedTickets',
+        action.links.tickets.map((l) => `${t(`linkSide.${l.side}`)} ${l.reference}`),
+      ),
+      item('assistantContext.linkedNeeds', action.links.needs),
+      item('assistantContext.linkedRequirements', action.links.requirements),
+      item('assistantContext.linkedPages', action.links.pages),
+      '',
+    );
+  }
+
   return lines.join('\n');
 }
 
@@ -424,9 +474,15 @@ export const hermesSessionId = (requestId: string) => `acta-${requestId}`;
 /** Ce que porte le message : les données lues, ou la question libre, qui n'en transmet aucune (AS11). */
 export type HermesRunContent =
   | {
-      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage>;
+      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage | ActionAssistantUsage>;
       /** Texte des données lues (assistantContextText). */
       data: string;
+    }
+  | {
+      usage: ActionAssistantUsage;
+      data: string;
+      /** Référence de l'action à préparer, nommée dans l'instruction (AS29). */
+      action: string;
     }
   | {
       usage: PageAssistantUsage;
@@ -449,6 +505,7 @@ function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { u
       ? translate(locale, 'assistantInstructions.check_traceability_two', { page1, page2 })
       : translate(locale, 'assistantInstructions.check_traceability', { page: page1 });
   }
+  if (content.usage === 'prepare_workshop') return translate(locale, 'assistantInstructions.prepare_workshop', { action: content.action });
   return translate(locale, `assistantInstructions.${content.usage}`);
 }
 

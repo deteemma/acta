@@ -172,6 +172,7 @@ test('un ticket, de tout type, a son adresse, et chacun de ses onglets ; la Fich
     [{ kind: 'ticket', initiativeId: ID, ticketId: ELEMENT, tab: 'comments' }, `${base}/comments`],
     [{ kind: 'ticket', initiativeId: ID, ticketId: ELEMENT, tab: 'attachments' }, `${base}/attachments`],
     [{ kind: 'ticket', initiativeId: ID, ticketId: ELEMENT, tab: 'history' }, `${base}/history`],
+    [{ kind: 'ticket', initiativeId: ID, ticketId: ELEMENT, tab: 'assistant' }, `${base}/assistant`],
   ] as const;
   for (const [screen, path] of cases) {
     assert.equal(screenPath(screen), path);

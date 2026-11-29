@@ -7,8 +7,10 @@ import {
   type BabokElementDto,
   can,
   type InitiativeRole,
+  isActionUsage,
   isClosedTicketStatus,
   isPageUsage,
+  linkSide,
   type Locale,
   memberName,
   type ReadingAssistantUsage,
@@ -32,19 +34,19 @@ import { loadTicketTypes } from '../ticket-types/ticket-types.service.js';
 export type AuthorAccess = 'ok' | 'accessLost' | 'accountDeactivated';
 
 /**
- * Issue de la lecture (AS8, AS17) : les données lues, avec les références des
- * pages choisies dans l'ordre de la demande ; les droits perdus ; ou un élément
- * choisi qui n'existe plus.
+ * Issue de la lecture (AS8, AS17) : les données lues, avec les références de
+ * l'élément choisi (pages ou action) dans l'ordre de la demande ; les droits
+ * perdus ; ou un élément choisi qui n'existe plus.
  */
 export type ReadResult =
-  | { outcome: 'read'; text: string; pages: string[] }
+  | { outcome: 'read'; text: string; references: string[] }
   | { outcome: Exclude<AuthorAccess, 'ok'> }
   | { outcome: 'elementGone' };
 
 /** Ce que la demande fait lire : son usage et l'élément choisi (AS14). */
 export interface ReadRequest {
   usage: ReadingAssistantUsage;
-  /** Pages choisies, la page d'origine en premier ; vide sans élément. */
+  /** Élément choisi : les pages, la page d'origine en premier, ou l'action ; vide sans élément. */
   elementIds: readonly string[];
 }
 
@@ -67,19 +69,22 @@ export class AssistantContextService {
 
   /**
    * Données lues pour un usage qui lit l'initiative (AS14) : la partie commune,
-   * le référentiel BABOK pour Prochaines étapes et Faire le point, les pages
-   * choisies pour Relire une page et la traçabilité. La question libre n'en lit
-   * aucune (AS11) : elle ne passe pas par ici.
+   * le référentiel BABOK pour Prochaines étapes, Faire le point et Préparer un
+   * atelier, les pages choisies pour Relire une page et la traçabilité, l'action
+   * choisie pour Préparer un atelier. La question libre n'en lit aucune (AS11) :
+   * elle ne passe pas par ici.
    */
   read(authorId: string, initiativeId: string, { usage, elementIds }: ReadRequest, locale: Locale): Promise<ReadResult> {
     return this.database.asUser(authorId, async (tx) => {
       const access = await authorAccess(tx, initiativeId);
       if (access !== 'ok') return { outcome: access };
       const chosenPages = isPageUsage(usage) ? await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability') : [];
-      // Page choisie supprimée entre-temps (AS17).
-      if (chosenPages === null) return { outcome: 'elementGone' };
-      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage), chosenPages);
-      return { outcome: 'read', text: assistantContextText(locale, data), pages: chosenPages.map((p) => p.reference) };
+      const chosenAction = isActionUsage(usage) ? await readChosenAction(tx, initiativeId, elementIds, locale) : undefined;
+      // Élément choisi supprimé entre-temps (AS17).
+      if (chosenPages === null || chosenAction === null) return { outcome: 'elementGone' };
+      const data = await this.readContext(tx, initiativeId, locale, receivesBabok(usage), chosenPages, chosenAction ?? null);
+      const references = chosenAction ? [chosenAction.reference] : chosenPages.map((p) => p.reference);
+      return { outcome: 'read', text: assistantContextText(locale, data), references };
     });
   }
 
@@ -89,6 +94,7 @@ export class AssistantContextService {
     locale: Locale,
     withBabok: boolean,
     chosenPages: AssistantContext['chosenPages'],
+    chosenAction: AssistantContext['chosenAction'],
   ): Promise<AssistantContext> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
@@ -281,8 +287,93 @@ export class AssistantContextService {
           }
         : null,
       chosenPages,
+      chosenAction,
     };
   }
+}
+
+/**
+ * Action choisie pour Préparer un atelier, sous la RLS de l'auteur (ticket 07,
+ * point 3) : sa description, ses parties prenantes concernées et ses liens,
+ * ceux de son onglet Liens (tickets avec leur nature, besoins, exigences, pages).
+ * Null si elle n'existe plus, ou n'est plus une action de l'initiative (AS17).
+ * Fermée entre-temps, la demande se poursuit, sans la description (AS15, AS17).
+ */
+async function readChosenAction(
+  tx: Tx,
+  initiativeId: string,
+  elementIds: readonly string[],
+  locale: Locale,
+): Promise<AssistantContext['chosenAction']> {
+  const [actionId] = elementIds;
+  if (!actionId || elementIds.length !== 1) return null;
+  const action = await tx
+    .selectFrom('ticket')
+    .select(['id', 'reference', 'title', 'status', 'description'])
+    .where('initiative_id', '=', initiativeId)
+    .where('id', '=', actionId)
+    .where('type', '=', 'action')
+    .executeTakeFirst();
+  if (!action) return null;
+  const ticketTypes = await loadTicketTypes(tx);
+  const closed = isClosedTicketStatus(ticketTypes, 'action', action.status);
+
+  const stakeholders = await tx
+    .selectFrom('action_stakeholder as l')
+    .innerJoin('stakeholder as s', 's.id', 'l.stakeholder_id')
+    .select('s.name')
+    .where('l.initiative_id', '=', initiativeId)
+    .where('l.ticket_id', '=', actionId)
+    .execute();
+  const ticketLinks = await tx
+    .selectFrom('ticket_link as l')
+    .innerJoin('ticket as source', 'source.id', 'l.source_id')
+    .innerJoin('ticket as target', 'target.id', 'l.target_id')
+    .select(['l.source_id', 'l.target_id', 'l.kind', 'source.reference as source_reference', 'target.reference as target_reference'])
+    .where('l.initiative_id', '=', initiativeId)
+    .where((eb) => eb.or([eb('l.source_id', '=', actionId), eb('l.target_id', '=', actionId)]))
+    .execute();
+  const needs = await tx
+    .selectFrom('ticket_need as l')
+    .innerJoin('need as n', 'n.id', 'l.need_id')
+    .select('n.reference')
+    .where('l.initiative_id', '=', initiativeId)
+    .where('l.ticket_id', '=', actionId)
+    .execute();
+  const requirements = await tx
+    .selectFrom('ticket_requirement as l')
+    .innerJoin('requirement as r', 'r.id', 'l.requirement_id')
+    .select('r.reference')
+    .where('l.initiative_id', '=', initiativeId)
+    .where('l.ticket_id', '=', actionId)
+    .execute();
+  const pages = await tx
+    .selectFrom('page_ticket as l')
+    .innerJoin('page as p', 'p.id', 'l.page_id')
+    .select('p.reference')
+    .where('l.initiative_id', '=', initiativeId)
+    .where('l.ticket_id', '=', actionId)
+    .execute();
+
+  const references = (rows: { reference: string }[]) => rows.map((r) => r.reference).sort();
+  return {
+    reference: action.reference,
+    title: action.title,
+    // Jamais la description d'un ticket fermé (AS15).
+    description: closed ? null : action.description,
+    stakeholders: stakeholders.map((s) => s.name).sort((a, b) => a.localeCompare(b, locale)),
+    links: {
+      tickets: ticketLinks
+        .map((l) => ({
+          side: linkSide({ sourceId: l.source_id, targetId: l.target_id, kind: l.kind }, actionId),
+          reference: l.source_id === actionId ? l.target_reference : l.source_reference,
+        }))
+        .sort((a, b) => a.reference.localeCompare(b.reference)),
+      needs: references(needs),
+      requirements: references(requirements),
+      pages: references(pages),
+    },
+  };
 }
 
 /**

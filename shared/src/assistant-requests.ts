@@ -29,10 +29,22 @@ export type PageAssistantUsage = (typeof PAGE_USAGES)[number];
 export const isPageUsage = (usage: AssistantUsage): usage is PageAssistantUsage => PAGE_USAGES.some((u) => u === usage);
 
 /**
- * Usages déjà proposés : sans élément (tickets 12 et 14) et sur une page
- * (ticket 15) ; les tickets 16 et 17 ajoutent les autres.
+ * Usages posés depuis un ticket Action non fermé (AS10, AS22) : l'action est
+ * déjà choisie, et c'est le seul élément.
  */
-export const OFFERED_ASSISTANT_USAGES = [...USAGES_WITHOUT_ELEMENT, ...PAGE_USAGES] as const satisfies readonly AssistantUsage[];
+export const ACTION_USAGES = ['prepare_workshop'] as const satisfies readonly AssistantUsage[];
+export type ActionAssistantUsage = (typeof ACTION_USAGES)[number];
+export const isActionUsage = (usage: AssistantUsage): usage is ActionAssistantUsage => ACTION_USAGES.some((u) => u === usage);
+
+/**
+ * Usages déjà proposés : sans élément (tickets 12 et 14), sur une page
+ * (ticket 15) et sur une action (ticket 16) ; le ticket 17 ajoute le Gherkin.
+ */
+export const OFFERED_ASSISTANT_USAGES = [
+  ...USAGES_WITHOUT_ELEMENT,
+  ...PAGE_USAGES,
+  ...ACTION_USAGES,
+] as const satisfies readonly AssistantUsage[];
 export type OfferedAssistantUsage = (typeof OFFERED_ASSISTANT_USAGES)[number];
 export const isOfferedAssistantUsage = (usage: AssistantUsage): usage is OfferedAssistantUsage =>
   OFFERED_ASSISTANT_USAGES.some((offered) => offered === usage);
@@ -143,6 +155,8 @@ export const createAssistantRequestSchema = z
       } else if (new Set(elementIds).size !== elementIds.length) {
         ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'pages distinctes' });
       }
+    } else if (isActionUsage(usage)) {
+      if (elementIds.length !== 1) ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'une action' });
     } else if (elementIds.length > 0) {
       ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'aucun élément pour cet usage' });
     }
@@ -227,6 +241,11 @@ export function requestsOnInitiative(requests: readonly AssistantRequestDto[]): 
  */
 export function requestsOnPage(requests: readonly AssistantRequestDto[], pageId: string): AssistantRequestDto[] {
   return requests.filter((r) => isPageUsage(r.usage) && r.elementIds[0] === pageId);
+}
+
+/** Demandes rangées sur une action : celles qui préparent son atelier (AS22). */
+export function requestsOnAction(requests: readonly AssistantRequestDto[], ticketId: string): AssistantRequestDto[] {
+  return requests.filter((r) => isActionUsage(r.usage) && r.elementIds[0] === ticketId);
 }
 
 /** La demande, telle qu'elle partirait, respecte-t-elle les règles de création (AS10, AS11) ? */
