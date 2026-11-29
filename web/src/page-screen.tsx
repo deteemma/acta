@@ -37,6 +37,7 @@ import {
   isPageSaveRefusal,
   pageTextLength,
   type ReferenceDto,
+  requestsOnPage,
   sortByReference,
 } from '@app/shared';
 import { ArrowDown, ArrowUp, FilePlus, IndentDecrease, IndentIncrease, Pencil, Plus } from 'lucide-react';
@@ -44,6 +45,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { api, ApiError } from './api';
 import { BabokName } from './babok-screens';
 import { PageComments } from './comments';
+import { AskAssistantButton, AssistantRequests, useAssistantRequests } from './assistant';
+import { isAssistantInstalled } from './auth';
 import { DataScreen } from './data-screen';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
@@ -164,6 +167,17 @@ export function PageScreen({
     void loadPage();
   }, [loadPage]);
 
+  // Assistant (AS22, AS25) : demandes parties de cette page, bouton et onglet absents sans assistant installé.
+  const assistantInstalled = isAssistantInstalled();
+  const allAssistantRequests = useAssistantRequests(initiativeId);
+  const assistantRequests = allAssistantRequests && requestsOnPage(allAssistantRequests, row.id);
+  const onPage = { page: row, pages };
+  const tabs = PAGE_TABS.filter((id) => id !== 'assistant' || assistantInstalled).map((id) => ({
+    id,
+    label: t(`pageTab.${id}` as MessageKey),
+    ...(id === 'assistant' && assistantRequests && { count: assistantRequests.length }),
+  }));
+
   const lastVersion = page?.versions.lastVersion ?? null;
   return (
     <PageImageSource.Provider value={initiativeId}>
@@ -182,7 +196,8 @@ export function PageScreen({
             </>
           )
         }
-        tabs={PAGE_TABS.map((id) => ({ id, label: t(`pageTab.${id}` as MessageKey) }))}
+        actions={assistantInstalled && !missing && <AskAssistantButton initiativeId={initiativeId} onPage={onPage} />}
+        tabs={tabs}
         tab={tab}
         onTab={onTab}
       >
@@ -240,6 +255,7 @@ export function PageScreen({
                 initiative={{ myRole: initiative.myRole, archived }}
               />
             )}
+            {tab === 'assistant' && assistantInstalled && <AssistantRequests requests={assistantRequests} onPage={onPage} />}
             {tab === 'history' && (
               <PageHistoryTab
                 initiativeId={initiativeId}

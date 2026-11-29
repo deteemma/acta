@@ -38,7 +38,7 @@ test('le nœud Pages a son adresse, et chaque page la sienne, onglet par onglet 
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/pages`), { kind: 'pages', initiativeId: ID });
   // L'adresse d'une page d'avant les onglets ouvre son Contenu.
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/pages/${PAGE}/`), { kind: 'page', initiativeId: ID, pageId: PAGE, tab: 'content' });
-  for (const tab of ['links', 'comments', 'attachments', 'history'] as const) {
+  for (const tab of ['links', 'comments', 'attachments', 'history', 'assistant'] as const) {
     assert.deepEqual(parseScreenPath(`/initiatives/${ID}/pages/${PAGE}/${tab}`), { kind: 'page', initiativeId: ID, pageId: PAGE, tab });
   }
   for (const path of [`/initiatives/${ID}/pages/pas-un-id`, `/initiatives/${ID}/pages/${PAGE}/inconnu`, `/initiatives/${ID}/pages/${PAGE}/links/x`]) {

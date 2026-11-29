@@ -11,24 +11,30 @@ import {
   DEFAULT_ASSISTANT_MODE,
   FREE_QUESTION_MAX_LENGTH,
   FREE_QUESTION_WARNING_LENGTH,
+  type AssistantUsage,
   isFinalStatus,
   isOfferedAssistantUsage,
+  isPageUsage,
+  isThoroughAdvised,
   isValidAssistantRequest,
   latestAdvice,
   type Locale,
   type MessageKey,
-  OFFERED_ASSISTANT_USAGES,
   type OfferedAssistantUsage,
+  PAGE_USAGES,
   questionLength,
   queuePositionMessage,
   readsInitiative,
+  receivesBabok,
+  sortByReference,
   type UnfinishedRequestBody,
+  USAGES_WITHOUT_ELEMENT,
 } from '@app/shared';
 import { AlertTriangle, ChevronDown, ChevronRight, Info, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
-import { Dialog, useDialogs } from './dialogs';
+import { type AssistantPageContext, Dialog, useDialogs } from './dialogs';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDate } from './initiative-sheet';
@@ -72,22 +78,24 @@ export function useAssistantRequests(initiativeId: string): AssistantRequestDto[
   return installed ? requests : null;
 }
 
-/** Bouton de l'en-tête de l'écran de données : initiative et tableau de bord (AS22). */
-export function AskAssistantButton({ initiativeId }: { initiativeId: string }) {
+/**
+ * Bouton de l'en-tête de l'écran de données (AS22) : initiative et tableau de
+ * bord ; page, avec `onPage`.
+ */
+export function AskAssistantButton({ initiativeId, onPage }: { initiativeId: string; onPage?: AssistantPageContext }) {
   const { t } = useI18n();
   const { open } = useDialogs();
   if (!isAssistantInstalled()) return null;
   return (
-    <button type="button" onClick={() => open({ kind: 'askAssistant', initiativeId })}>
+    <button type="button" onClick={() => open({ kind: 'askAssistant', initiativeId, ...(onPage && { onPage }) })}>
       <Sparkles aria-hidden="true" />
       {t('assistant.ask')}
     </button>
   );
 }
 
-/** Ce qui sera transmis, avant l'envoi, et « Données lues » de l'avis (ticket 08). */
-const SENT: readonly MessageKey[] = [
-  'assistant.sent.babokTasks',
+/** Partie commune, transmise à tous les usages qui lisent l'initiative (ticket 08). */
+const SENT_COMMON: readonly MessageKey[] = [
   'assistant.sent.sheet',
   'assistant.sent.analysis',
   'assistant.sent.tickets',
@@ -95,8 +103,7 @@ const SENT: readonly MessageKey[] = [
   'assistant.sent.pageList',
   'assistant.sent.facts',
 ];
-const NOT_SENT: readonly MessageKey[] = [
-  'assistant.notSent.pageContents',
+const NOT_SENT_COMMON: readonly MessageKey[] = [
   'assistant.notSent.comments',
   'assistant.notSent.history',
   'assistant.notSent.attachments',
@@ -105,16 +112,50 @@ const NOT_SENT: readonly MessageKey[] = [
 ];
 
 /**
- * Encadré « Ce qui sera transmis » (avant l'envoi) ou rubrique « Données lues »
- * (dans l'avis), propres à l'usage (ticket 07, point 11). Aujourd'hui le même
- * pour les deux usages qui lisent l'initiative : Prochaines étapes et Faire le
- * point reçoivent les mêmes données. La question libre n'en reçoit aucune : son
- * avertissement en tient lieu (ticket 08). Les tickets 15 à 17 ajouteront les
- * lignes des usages avec élément.
+ * Lignes « Transmis à l'assistant » et « Non transmis » de l'usage (ticket 08) :
+ * la ligne propre à l'usage, nommant les pages choisies par leur référence, puis
+ * la partie commune.
  */
-function Transmitted({ title, initiallyOpen }: { title: MessageKey; initiallyOpen: boolean }) {
+function transmittedLines(
+  usage: AssistantUsage,
+  references: readonly string[],
+  t: (key: MessageKey, params?: Record<string, string>) => string,
+): { sent: string[]; notSent: string[] } {
+  const pages = references.join(` ${t('assistant.and')} `);
+  const own: string[] = [];
+  if (usage === 'review_page') own.push(t('assistant.sent.review_page', { pages }));
+  // Texte validé de la maquette, le même pour une ou deux pages (ticket 08).
+  else if (usage === 'check_traceability') own.push(t('assistant.sent.check_traceability', { pages }));
+  else if (receivesBabok(usage)) own.push(t('assistant.sent.babokTasks'));
+  return {
+    sent: [...own, ...SENT_COMMON.map((key) => t(key))],
+    notSent: [
+      t(isPageUsage(usage) ? 'assistant.notSent.otherPageContents' : 'assistant.notSent.pageContents'),
+      ...NOT_SENT_COMMON.map((key) => t(key)),
+    ],
+  };
+}
+
+/**
+ * Encadré « Ce qui sera transmis » (avant l'envoi) ou rubrique « Données lues »
+ * (dans l'avis), propres à l'usage (ticket 07, point 11). La question libre n'en
+ * reçoit aucune : son avertissement en tient lieu (ticket 08).
+ */
+function Transmitted({
+  title,
+  initiallyOpen,
+  usage,
+  references,
+}: {
+  title: MessageKey;
+  initiallyOpen: boolean;
+  usage: AssistantUsage;
+  /** Références des pages choisies, dans l'ordre de la demande. */
+  references: readonly string[];
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
+  const { sent, notSent } = transmittedLines(usage, references, t);
   return (
     <section className="assistant-transmitted">
       <button type="button" className="link assistant-disclosure" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -126,16 +167,16 @@ function Transmitted({ title, initiallyOpen }: { title: MessageKey; initiallyOpe
           <div>
             <h4>{t('assistant.sentTitle')}</h4>
             <ul>
-              {SENT.map((key) => (
-                <li key={key}>{t(key)}</li>
+              {sent.map((line) => (
+                <li key={line}>{line}</li>
               ))}
             </ul>
           </div>
           <div>
             <h4>{t('assistant.notSentTitle')}</h4>
             <ul>
-              {NOT_SENT.map((key) => (
-                <li key={key}>{t(key)}</li>
+              {notSent.map((line) => (
+                <li key={line}>{line}</li>
               ))}
             </ul>
           </div>
@@ -145,32 +186,54 @@ function Transmitted({ title, initiallyOpen }: { title: MessageKey; initiallyOpe
   );
 }
 
-/** Fenêtre de la demande (AS12, AS22) : usage, mode, question libre, encadré, envoi, puis position dans la file. */
+/**
+ * Fenêtre de la demande (AS12, AS22) : usage, élément, mode, question libre,
+ * encadré, envoi, puis position dans la file. Depuis l'initiative, les usages
+ * sans élément ; depuis une page (`onPage`), les usages sur une page, la page
+ * déjà choisie et une seconde à ajouter pour la traçabilité (ticket 08).
+ */
 export function AskAssistantDialog({
   initiativeId,
+  onPage,
   initialUsage = null,
   initialMode = DEFAULT_ASSISTANT_MODE,
   initialQuestion = '',
+  initialSecondPageId = '',
   onClose,
 }: {
   initiativeId: string;
-  /** Usage, mode et question repris par « Reposer la question », modifiables avant l'envoi (AS7, AS12). */
-  initialUsage?: OfferedAssistantUsage | null;
-  initialMode?: AssistantMode;
-  initialQuestion?: string;
+  onPage?: AssistantPageContext | undefined;
+  /** Usage, mode, question et seconde page repris par « Reposer la question », modifiables avant l'envoi (AS7, AS12). */
+  initialUsage?: OfferedAssistantUsage | null | undefined;
+  initialMode?: AssistantMode | undefined;
+  initialQuestion?: string | undefined;
+  initialSecondPageId?: string | undefined;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'initiative (ticket 08).
+  const usages: readonly OfferedAssistantUsage[] = onPage ? PAGE_USAGES : USAGES_WITHOUT_ELEMENT;
+  // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'élément (ticket 08).
   const [usage, setUsage] = useState<OfferedAssistantUsage | null>(initialUsage);
   const [mode, setMode] = useState<AssistantMode>(initialMode);
   const [question, setQuestion] = useState(initialQuestion);
+  const [secondPageId, setSecondPageId] = useState(initialSecondPageId);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
   const [sent, setSent] = useState<AssistantRequestDto | null>(null);
-  const submit = useUnsavedForm({ usage, mode, question }, send);
+  const submit = useUnsavedForm({ usage, mode, question, secondPageId }, send);
+  // Pages choisies : la page d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
+  const chosenPages =
+    onPage && usage && isPageUsage(usage)
+      ? [onPage.page, ...(usage === 'check_traceability' ? onPage.pages.filter((p) => p.id === secondPageId) : [])]
+      : [];
   // La question n'accompagne que la question libre ; les règles de création décident de l'envoi (AS10, AS11).
-  const input = usage && { usage, mode, locale, ...(!readsInitiative(usage) && { question }) };
+  const input = usage && {
+    usage,
+    mode,
+    locale,
+    ...(!readsInitiative(usage) && { question }),
+    ...(chosenPages.length > 0 && { elementIds: chosenPages.map((p) => p.id) }),
+  };
   const ready = input != null && isValidAssistantRequest(input);
 
   async function send(): Promise<boolean> {
@@ -199,7 +262,7 @@ export function AskAssistantDialog({
         <form className="assistant-form" onSubmit={submit}>
           <fieldset className="assistant-choices assistant-usages">
             <legend>{t('assistant.usageQuestion')}</legend>
-            {OFFERED_ASSISTANT_USAGES.map((u) => (
+            {usages.map((u) => (
               <label key={u} className={usage === u ? 'is-checked' : ''}>
                 <input type="radio" name="assistant-usage" checked={usage === u} onChange={() => setUsage(u)} />
                 <span>
@@ -210,6 +273,9 @@ export function AskAssistantDialog({
             ))}
           </fieldset>
           {usage && !readsInitiative(usage) && <FreeQuestion question={question} onChange={setQuestion} />}
+          {onPage && usage && isPageUsage(usage) && (
+            <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
+          )}
           <fieldset className="assistant-choices assistant-modes">
             <legend>{t('assistant.modeQuestion')}</legend>
             {ASSISTANT_MODES.map((m) => (
@@ -217,7 +283,10 @@ export function AskAssistantDialog({
                 <input type="radio" name="assistant-mode" checked={mode === m} onChange={() => setMode(m)} />
                 <span>
                   <strong>{t(`assistant.mode.${m}`)}</strong>
-                  <small>{t(`assistant.modeHint.${m}`)}</small>
+                  <small>
+                    {t(`assistant.modeHint.${m}`)}
+                    {m === 'thorough' && usage && isThoroughAdvised(usage) && ` ${t('assistant.modeAdvised')}`}
+                  </small>
                 </span>
               </label>
             ))}
@@ -228,7 +297,14 @@ export function AskAssistantDialog({
               {t('assistant.thoroughWarning')}
             </p>
           )}
-          {usage && readsInitiative(usage) && <Transmitted title="assistant.transmitted" initiallyOpen={false} />}
+          {usage && readsInitiative(usage) && (
+            <Transmitted
+              title="assistant.transmitted"
+              initiallyOpen={false}
+              usage={usage}
+              references={chosenPages.map((p) => p.reference)}
+            />
+          )}
           <ErrorMessage error={error} />
           <div className="section-buttons">
             <button type="submit" className="primary" disabled={sending || !ready}>
@@ -239,6 +315,42 @@ export function AskAssistantDialog({
         </form>
       )}
     </Dialog>
+  );
+}
+
+/**
+ * Pages choisies (AS10, ticket 08) : la page d'où part la demande, déjà choisie ;
+ * pour la traçabilité, une seconde page facultative parmi les autres pages.
+ */
+function PageChoice({
+  usage,
+  onPage,
+  secondPageId,
+  onSecondPage,
+}: {
+  usage: (typeof PAGE_USAGES)[number];
+  onPage: AssistantPageContext;
+  secondPageId: string;
+  onSecondPage: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const others = sortByReference(onPage.pages.filter((p) => p.id !== onPage.page.id));
+  const label = (p: { reference: string; title: string }) => `${p.reference} · ${p.title}`;
+  return (
+    <fieldset className="assistant-choices assistant-pages">
+      <legend>{t(`assistant.pick.${usage}`)}</legend>
+      <p>{label(onPage.page)}</p>
+      {usage === 'check_traceability' && others.length > 0 && (
+        <select aria-label={t('assistant.pick.addOptional')} value={secondPageId} onChange={(e) => onSecondPage(e.target.value)}>
+          <option value="">{t('assistant.pick.addOptional')}</option>
+          {others.map((p) => (
+            <option key={p.id} value={p.id}>
+              {label(p)}
+            </option>
+          ))}
+        </select>
+      )}
+    </fieldset>
   );
 }
 
@@ -309,8 +421,18 @@ const STATUS_TONE = {
   cancelled: 'muted',
 } as const;
 
-/** Onglet « Assistant » de l'initiative (AS22) : mes demandes, en cartes repliables. */
-export function AssistantRequests({ requests }: { requests: AssistantRequestDto[] | null }) {
+/**
+ * Onglet « Assistant » de l'initiative ou d'une page (AS22) : mes demandes
+ * rangées sur l'élément (requestsOnInitiative, requestsOnPage), en cartes repliables.
+ */
+export function AssistantRequests({
+  requests,
+  onPage,
+}: {
+  requests: AssistantRequestDto[] | null;
+  /** Onglet d'une page : « Reposer la question » repart d'elle. */
+  onPage?: AssistantPageContext;
+}) {
   const { t } = useI18n();
   if (!requests) return <p>{t('common.loading')}</p>;
   return (
@@ -319,13 +441,23 @@ export function AssistantRequests({ requests }: { requests: AssistantRequestDto[
       {requests.length === 0 ? (
         <p>{t('assistant.empty')}</p>
       ) : (
-        requests.map((request, index) => <RequestCard key={request.id} request={request} initiallyOpen={index === 0} />)
+        requests.map((request, index) => (
+          <RequestCard key={request.id} request={request} initiallyOpen={index === 0} onPage={onPage} />
+        ))
       )}
     </div>
   );
 }
 
-function RequestCard({ request, initiallyOpen }: { request: AssistantRequestDto; initiallyOpen: boolean }) {
+function RequestCard({
+  request,
+  initiallyOpen,
+  onPage,
+}: {
+  request: AssistantRequestDto;
+  initiallyOpen: boolean;
+  onPage: AssistantPageContext | undefined;
+}) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(initiallyOpen);
   return (
@@ -337,10 +469,18 @@ function RequestCard({ request, initiallyOpen }: { request: AssistantRequestDto;
       </summary>
       <div className="assistant-request-body">
         {request.question && <blockquote className="assistant-question-text">{request.question}</blockquote>}
+        {isPageUsage(request.usage) && (
+          <p className="muted">
+            {t('assistant.chosenPages', {
+              label: t(`assistant.pick.${request.usage}`),
+              pages: request.elementReferences.join(` ${t('assistant.and')} `),
+            })}
+          </p>
+        )}
         <RequestProgress request={request} />
         {request.status === 'answered' && request.advice && <AdviceCard request={request} advice={request.advice} />}
         {canCancel(request.status) && <CancelRequest request={request} />}
-        {canAskAgain(request.status) && <AskAgain request={request} />}
+        {canAskAgain(request.status) && <AskAgain request={request} onPage={onPage} />}
       </div>
     </details>
   );
@@ -385,17 +525,24 @@ function CancelRequest({ request }: { request: AssistantRequestDto }) {
   );
 }
 
-/** « Reposer la question » : une nouvelle demande, même usage, mode et question, modifiables (AS7, AS12). */
-function AskAgain({ request }: { request: AssistantRequestDto }) {
+/**
+ * « Reposer la question » : une nouvelle demande, même usage, mode, question et
+ * seconde page, modifiables (AS7, AS12). Une seconde page supprimée depuis n'est
+ * plus proposée.
+ */
+function AskAgain({ request, onPage }: { request: AssistantRequestDto; onPage: AssistantPageContext | undefined }) {
   const { t } = useI18n();
   const { open } = useDialogs();
+  const secondPageId = request.elementIds[1];
   const again = () =>
     open({
       kind: 'askAssistant',
       initiativeId: request.initiativeId,
+      ...(onPage && { onPage }),
       ...(isOfferedAssistantUsage(request.usage) && { usage: request.usage }),
       mode: request.mode,
       ...(request.question != null && { question: request.question }),
+      ...(secondPageId && onPage?.pages.some((p) => p.id === secondPageId) && { secondPageId }),
     });
   return (
     <div className="section-buttons">
@@ -462,11 +609,20 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
           {t(`assistant.mode.${request.mode}`)}
         </small>
       </header>
+      {/* Mise en garde de la relecture de cohérence, ajoutée par ACTA, jamais demandée au modèle (AS30). */}
+      {request.usage === 'review_page' && (
+        <p className="assistant-warning">
+          <AlertTriangle aria-hidden="true" />
+          {t('assistant.caution.review_page')}
+        </p>
+      )}
       <div className="assistant-advice-text">
         <RichText source={advice} />
       </div>
       <p className="assistant-nature">{t('assistant.nature')}</p>
-      {read && <Transmitted title="assistant.dataRead" initiallyOpen={false} />}
+      {read && (
+        <Transmitted title="assistant.dataRead" initiallyOpen={false} usage={request.usage} references={request.elementReferences} />
+      )}
     </article>
   );
 }

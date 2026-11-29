@@ -24,10 +24,17 @@ import {
   hasDirtyForm,
   leavePanels,
   type Locale,
+  type PageRow,
   type UnsavedChoice,
 } from '@app/shared';
 import { useI18n } from './i18n';
 import { FormRegistryContext, UnsavedChangesAlert } from './unsaved-changes';
+
+/** Page d'où part une demande à l'assistant, et les pages de l'initiative pour la seconde (AS10, AS22). */
+export interface AssistantPageContext {
+  page: PageRow;
+  pages: readonly PageRow[];
+}
 
 /** Ce qu'une fenêtre de dialogue peut afficher. */
 export type DialogContent =
@@ -49,16 +56,19 @@ export type DialogContent =
   /** Avec la langue de la validation de syntaxe (D15). */
   | { kind: 'createScenario'; initiativeId: string; requirementId: string; language: Locale }
   /**
-   * « Demander à l'assistant » depuis l'initiative ou son tableau de bord (AS22) ;
-   * avec `usage`, `mode` et `question`, « Reposer la question » d'une demande
-   * Échouée, repris et modifiables (AS7, AS12).
+   * « Demander à l'assistant » depuis l'initiative ou son tableau de bord, ou
+   * depuis une page, avec `onPage` (AS22) ; avec `usage`, `mode`, `question` et
+   * `secondPageId`, « Reposer la question » d'une demande Échouée, repris et
+   * modifiables (AS7, AS12).
    */
   | {
       kind: 'askAssistant';
       initiativeId: string;
+      onPage?: AssistantPageContext;
       usage?: OfferedAssistantUsage;
       mode?: AssistantMode;
       question?: string;
+      secondPageId?: string;
     };
 
 interface Entry {

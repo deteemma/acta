@@ -1,6 +1,53 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type AssistantContext, assistantContextText, hermesRunRequest } from './assistant-context.js';
+import { type AssistantContext, assistantContextText, hermesRunRequest, pageReadableText } from './assistant-context.js';
+import type { PageDoc, PageNode } from './pages.js';
+
+const text = (value: string, marks?: PageNode['marks']): PageNode => ({ type: 'text', text: value, ...(marks && { marks }) });
+const paragraph = (...content: PageNode[]): PageNode => ({ type: 'paragraph', ...(content.length && { content }) });
+const item = (...content: PageNode[]): PageNode => ({ type: 'listItem', content });
+const cell = (type: 'tableHeader' | 'tableCell', value: string): PageNode => ({ type, content: [paragraph(text(value))] });
+
+test('contenu d’une page en texte lisible : titres, listes, tableaux, jamais le JSON (AS21, ADR-0019)', () => {
+  const doc: PageDoc = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [text('Budget')] },
+      paragraph(text('Montant : '), text('500 CHF', [{ type: 'bold' }]), text(' par mois')),
+      {
+        type: 'bulletList',
+        content: [
+          item(paragraph(text('Premier point'))),
+          item(paragraph(text('Second point')), { type: 'bulletList', content: [item(paragraph(text('Sous-point')))] }),
+        ],
+      },
+      { type: 'orderedList', attrs: { start: 3 }, content: [item(paragraph(text('Étape trois'))), item(paragraph(text('Étape quatre')))] },
+      {
+        type: 'table',
+        content: [
+          { type: 'tableRow', content: [cell('tableHeader', 'Poste'), cell('tableHeader', 'Montant')] },
+          { type: 'tableRow', content: [cell('tableCell', 'Repas | boissons'), cell('tableCell', '30 CHF')] },
+        ],
+      },
+      // Les images ne sont jamais transmises (AS15).
+      { type: 'image', attrs: { attachmentId: '00000000-0000-4000-8000-000000000000' } },
+      paragraph(),
+      { type: 'heading', attrs: { level: 3 }, content: [text('Suite')] },
+      paragraph(text('Ligne 1'), { type: 'hardBreak' }, text('Ligne 2', [{ type: 'link', attrs: { href: 'https://exemple.test' } }])),
+    ],
+  };
+  assert.equal(
+    pageReadableText(doc),
+    '### Budget\n\n' +
+      'Montant : 500 CHF par mois\n\n' +
+      '- Premier point\n- Second point\n  - Sous-point\n\n' +
+      '3. Étape trois\n4. Étape quatre\n\n' +
+      '| Poste | Montant |\n| --- | --- |\n| Repas \\| boissons | 30 CHF |\n\n' +
+      '##### Suite\n\n' +
+      'Ligne 1\nLigne 2',
+  );
+  assert.equal(pageReadableText(null), '');
+});
 
 // Initiative fictive du ticket 02 (« Dématérialisation des notes de frais »), réduite.
 const data: AssistantContext = {
@@ -96,6 +143,7 @@ const data: AssistantContext = {
     ],
     agileHorizons: null,
   },
+  chosenPages: [],
 };
 
 const expectedFr = `## Faits calculés par ACTA
@@ -261,6 +309,79 @@ test('question libre en anglais : instructions anglaises, mêmes balises <questi
   const body = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'free_question', mode: 'quick', question: 'What is RACI?' });
   assert.ok(body.instructions.includes('No data from the BA’s initiative is sent to you'));
   assert.ok(body.input.startsWith('<question>What is RACI?</question>\n\nFormat your answer in Markdown'));
+});
+
+const page = (value: string): PageDoc => ({ type: 'doc', content: [paragraph(text(value))] });
+
+test('Relire une page : la page choisie, titre et contenu lisible, après la partie commune (AS14, ticket 07)', () => {
+  const read = assistantContextText('fr', {
+    ...data,
+    babok: null,
+    chosenPages: [{ reference: 'DNF-PA-001', title: 'Vision', content: page('Plafond : 500 CHF.'), links: null }],
+  });
+  assert.ok(
+    read.endsWith(
+      '## Pages (liste, sans leur contenu)\n\n- DNF-PA-001 — Vision\n- DNF-PA-002 — Détails (page parente : DNF-PA-001)\n\n' +
+        '## Page DNF-PA-001 — Vision (dernier enregistrement)\n\nPlafond : 500 CHF.\n',
+    ),
+  );
+  assert.ok(!read.includes('Liens'));
+});
+
+test('traçabilité : chaque page choisie avec ses liens ; page vide signalée (AS14, ticket 07)', () => {
+  const read = assistantContextText('fr', {
+    ...data,
+    babok: null,
+    chosenPages: [
+      {
+        reference: 'DNF-PA-001',
+        title: 'Vision',
+        content: page('Texte'),
+        links: { needs: ['DNF-BE-001'], requirements: [], tickets: ['DNF-AC-004', 'DNF-QU-001'] },
+      },
+      { reference: 'DNF-PA-002', title: 'Détails', content: null, links: { needs: [], requirements: ['DNF-EX-001'], tickets: [] } },
+    ],
+  });
+  assert.ok(
+    read.endsWith(
+      '## Page DNF-PA-001 — Vision (dernier enregistrement)\n\n' +
+        '- Besoins liés : DNF-BE-001\n- Exigences liées : —\n- Tickets liés : DNF-AC-004, DNF-QU-001\n\nTexte\n\n' +
+        '## Page DNF-PA-002 — Détails (dernier enregistrement)\n\n' +
+        '- Besoins liés : —\n- Exigences liées : DNF-EX-001\n- Tickets liés : —\n\nPage sans contenu\n',
+    ),
+  );
+});
+
+const FORMAT_FR =
+  'Mets en forme ta réponse en Markdown, avec des titres courts et des listes à puces : cette consigne remplace toute consigne précédente qui demande du texte brut.';
+
+test('Relire une page : instruction de l’usage, la page nommée par sa référence (AS29)', () => {
+  const body = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'review_page', mode: 'quick', data: 'D', pages: ['DNF-PA-003'] });
+  assert.equal(
+    body.input,
+    '<donnees>\nD\n</donnees>\n\n' +
+      'Relis la page DNF-PA-003. Relève les contradictions, dans la page et avec les besoins et les exigences de l’initiative (chiffres, dates, montants, rôles ou règles qui ne concordent pas), et les points laissés en suspens (« à définir », questions ouvertes, décisions attendues). Pour chacun, cite le passage concerné et propose une correction ou la question à poser. Si tu ne trouves rien, écris « Rien à signaler dans le champ de cette relecture ».\n\n' +
+      FORMAT_FR,
+  );
+});
+
+test('traçabilité sur une page puis sur deux pages : instructions de l’usage (AS29)', () => {
+  const one = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003'] });
+  assert.equal(
+    one.input,
+    '<donnees>\nD\n</donnees>\n\n' +
+      'Confronte la page P-003 aux besoins et aux exigences de l’initiative. Liste les contradictions entre la page et un besoin ou une exigence, en citant les deux ; les éléments de la page qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à la page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui.\n\n' +
+      FORMAT_FR,
+  );
+  const two = hermesRunRequest({ requestId: 'r', locale: 'fr', usage: 'check_traceability', mode: 'thorough', data: 'D', pages: ['P-003', 'P-005'] });
+  assert.ok(
+    two.input.includes(
+      'Confronte les pages P-003 et P-005 aux besoins et aux exigences de l’initiative. Liste les contradictions entre une page et un besoin ou une exigence, en citant les deux ; les éléments des pages qu’aucune exigence ne couvre ; les besoins, exigences et tickets liés à une page qu’elle ne mentionne pas. Pour chaque point, indique quel élément devrait probablement être corrigé, ou quelle question poser et à qui. ' +
+        'Compare aussi les deux pages entre elles : liste chaque contradiction, en citant les passages, et indique laquelle des deux pages devrait probablement être corrigée, ou quelle question poser et à qui.\n\n',
+    ),
+  );
+  const en = hermesRunRequest({ requestId: 'r', locale: 'en', usage: 'check_traceability', mode: 'quick', data: 'D', pages: ['P-003', 'P-005'] });
+  assert.ok(en.input.includes('pages P-003 and P-005'));
 });
 
 test('réglage de réflexion toujours explicite : coupé en rapide, activé en approfondi (AS13, AS36 bis)', () => {

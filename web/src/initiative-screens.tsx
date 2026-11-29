@@ -10,6 +10,7 @@ import {
   canCreateActionIn,
   DASHBOARD_TABS,
   INITIATIVE_TABS,
+  requestsOnInitiative,
   type InitiativeDto,
   type InitiativeScreen,
   type InitiativeTreeNode,
@@ -129,7 +130,9 @@ export function InitiativeDataScreen({
   const [error, setError] = useState<UiError | null>(null);
   const { initiative, members, tree } = data;
   const initiativeId = initiative.id;
-  const assistantRequests = useAssistantRequests(initiativeId);
+  // Onglet de l'initiative : les demandes sans élément (AS22).
+  const allAssistantRequests = useAssistantRequests(initiativeId);
+  const assistantRequests = allAssistantRequests && requestsOnInitiative(allAssistantRequests);
   const state = { archived: initiative.archivedAt != null };
   // Un scénario s'affiche dans son exigence : le fil d'Ariane va jusqu'à elle.
   const shownKey = screen.kind === 'scenario' ? treeNodeKey({ kind: 'requirement', id: screen.requirementId }) : screenNodeKey(screen);

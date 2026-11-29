@@ -2786,6 +2786,13 @@ details.ticket-type h5 {
 .assistant-usages {
   flex-direction: column;
 }
+/* Pages choisies : la page d'origine, puis la seconde page facultative (ticket 15). */
+.assistant-pages {
+  flex-direction: column;
+}
+.assistant-pages p {
+  margin: 0;
+}
 .assistant-choices legend {
   margin-bottom: var(--space-1);
   font-weight: 600;

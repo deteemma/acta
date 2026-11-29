@@ -10,6 +10,7 @@ import {
   hermesSessionId,
   isTimedOut,
   isOfferedAssistantUsage,
+  isPageUsage,
   type OfferedAssistantUsage,
   readsInitiative,
   runOutcome,
@@ -141,8 +142,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
         await this.cancel(request.id, null, prepared.reason);
         continue;
       }
-      if (prepared.kind === 'tooLarge') {
-        await this.queue.fail(request.id, 'dataTooLarge');
+      if (prepared.kind === 'failed') {
+        await this.queue.fail(request.id, prepared.reason);
         await releaseHermesWork(this.hermes, request.id, null);
         continue;
       }
@@ -178,7 +179,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
 
   /**
    * Ce que porte le message, droits de l'auteur revérifiés (AS8) : les données lues,
-   * sous le plafond (AS20), ou la question libre, sans rien lire de l'initiative (AS11).
+   * sous le plafond (AS20), élément choisi encore présent (AS17) ; ou la question
+   * libre, sans rien lire de l'initiative (AS11).
    */
   private async prepareRunContent(
     request: PendingRequest,
@@ -188,13 +190,17 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   ): Promise<
     | { kind: 'ok'; content: HermesRunContent }
     | { kind: 'cancelled'; reason: AssistantCancellationReason }
-    | { kind: 'tooLarge' }
+    | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone'> }
   > {
     if (readsInitiative(usage)) {
-      const read = await this.data.read(request.authorId, request.initiativeId, usage, request.locale);
-      if (read.access !== 'ok') return { kind: 'cancelled', reason: read.access };
-      if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'tooLarge' };
-      return { kind: 'ok', content: { usage, data: read.text } };
+      const read = await this.data.read(request.authorId, request.initiativeId, { usage, elementIds: request.elementIds }, request.locale);
+      if (read.outcome === 'elementGone') return { kind: 'failed', reason: 'elementGone' };
+      if (read.outcome !== 'read') return { kind: 'cancelled', reason: read.outcome };
+      if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'failed', reason: 'dataTooLarge' };
+      const content: HermesRunContent = isPageUsage(usage)
+        ? { usage, data: read.text, pages: read.pages }
+        : { usage, data: read.text };
+      return { kind: 'ok', content };
     }
     const access = await this.queue.authorAccess(request.authorId, request.initiativeId);
     if (access !== 'ok') return { kind: 'cancelled', reason: access };

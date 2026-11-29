@@ -267,6 +267,8 @@ export interface AssistantRequestTable {
   author_id: ColumnType<string, string | undefined, never>;
   usage: ColumnType<AssistantUsage, AssistantUsage, never>;
   element_ids: ColumnType<string[], string[] | undefined, never>;
+  /** Références de l'élément choisi, écrites par la base à la création (migration 0041). */
+  element_references: ColumnType<string[], never, never>;
   question: ColumnType<string | null, string | null | undefined, never>;
   mode: ColumnType<AssistantMode, AssistantMode, never>;
   locale: ColumnType<Locale, Locale, never>;

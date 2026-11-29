@@ -14,8 +14,11 @@ import {
   FREE_QUESTION_MAX_LENGTH,
   freeSlots,
   isFinalStatus,
+  isThoroughAdvised,
   isTimedOut,
   latestAdvice,
+  requestsOnInitiative,
+  requestsOnPage,
   questionLength,
   queuePositionMessage,
   readsInitiative,
@@ -138,6 +141,82 @@ test('les usages qui lisent l’initiative ne portent pas de question (AS11)', (
   assert.equal(ask('next_steps', 'Une question'), false);
 });
 
+const P1 = '11111111-1111-4111-8111-111111111111';
+const P2 = '22222222-2222-4222-8222-222222222222';
+
+test('Relire une page : une page, et une seule (AS10)', () => {
+  const ask = (elementIds?: string[]) =>
+    createAssistantRequestSchema.safeParse({ usage: 'review_page', locale: 'fr', elementIds }).success;
+  assert.equal(ask([P1]), true);
+  assert.equal(ask(undefined), false);
+  assert.equal(ask([]), false);
+  assert.equal(ask([P1, P2]), false);
+  assert.equal(ask(['pas-un-identifiant']), false);
+});
+
+test('Contrôler la traçabilité : une ou deux pages, distinctes (AS10)', () => {
+  const ask = (elementIds?: string[]) =>
+    createAssistantRequestSchema.safeParse({ usage: 'check_traceability', locale: 'fr', elementIds }).success;
+  assert.equal(ask([P1]), true);
+  assert.equal(ask([P1, P2]), true);
+  assert.equal(ask([]), false);
+  assert.equal(ask([P1, P1]), false);
+  assert.equal(ask([P1, P2, '33333333-3333-4333-8333-333333333333']), false);
+});
+
+test('les usages sans élément n’en portent aucun (AS10)', () => {
+  const ask = (usage: string, elementIds?: string[]) =>
+    createAssistantRequestSchema.safeParse({ usage, locale: 'fr', elementIds, ...(usage === 'free_question' && { question: 'Q ?' }) })
+      .success;
+  for (const usage of ['next_steps', 'status_review', 'free_question']) {
+    assert.equal(ask(usage), true);
+    assert.equal(ask(usage, []), true);
+    assert.equal(ask(usage, [P1]), false);
+  }
+});
+
+test('réponse approfondie conseillée pour la traçabilité et le Gherkin (AS10, ticket 08)', () => {
+  assert.deepEqual(
+    (['review_page', 'next_steps', 'prepare_workshop', 'check_traceability', 'draft_gherkin', 'status_review', 'free_question'] as const).filter(
+      isThoroughAdvised,
+    ),
+    ['check_traceability', 'draft_gherkin'],
+  );
+});
+
+const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): AssistantRequestDto => ({
+  id,
+  initiativeId: 'i',
+  usage,
+  elementIds,
+  elementReferences: elementIds.map((e) => `REF-${e.slice(0, 1)}`),
+  mode: 'quick',
+  question: null,
+  status: 'answered',
+  createdAt: '2026-11-27T10:00:00.000Z',
+  readAt: null,
+  finishedAt: null,
+  timeoutMinutes: null,
+  advice: 'Avis',
+  failureReason: null,
+  cancellationReason: null,
+  queueAhead: null,
+  assistantUnavailable: false,
+});
+
+test('rangement : sans élément sur l’initiative ; sur une page, seulement celle d’où la demande est partie (AS22, décision du 26.11.2026)', () => {
+  const requests = [
+    dto('point', 'status_review'),
+    dto('libre', 'free_question'),
+    dto('relire', 'review_page', [P1]),
+    // Traçabilité partie de P2, avec P1 en seconde page : rangée sur P2 seulement.
+    dto('trace', 'check_traceability', [P2, P1]),
+  ];
+  assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point', 'libre']);
+  assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
+  assert.deepEqual(requestsOnPage(requests, P2).map((r) => r.id), ['trace']);
+});
+
 test('compteur de la question libre : un caractère hors du plan de base compte pour un (ticket 08)', () => {
   assert.equal(questionLength('abc'), 3);
   assert.equal(questionLength('😀é'), 2);
@@ -171,6 +250,8 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     id,
     initiativeId: 'i',
     usage,
+    elementIds: usage === 'review_page' ? [P1] : [],
+    elementReferences: usage === 'review_page' ? ['DNF-PA-001'] : [],
     mode: 'quick',
     question: null,
     status,

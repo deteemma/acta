@@ -106,16 +106,19 @@ export class AssistantRequestsService {
   async create(
     userId: string,
     initiativeId: string,
-    { usage, mode, locale, question }: CreateAssistantRequest,
+    { usage, mode, locale, question, elementIds }: CreateAssistantRequest,
   ): Promise<AssistantRequestDto> {
     await this.database.asUser(userId, (tx) => refuseIfUnfinished(tx));
 
-    // Estimation à la création, sur les données lues avec les droits de l'auteur (AS20, AS21) ;
-    // la question libre ne lit rien de l'initiative (AS11).
+    // Estimation à la création, sur les données lues avec les droits de l'auteur,
+    // contenu des pages choisies compris (AS20, AS21) ; la question libre ne lit
+    // rien de l'initiative (AS11).
     let data: string | null = null;
     if (readsInitiative(usage)) {
-      const read = await this.data.read(userId, initiativeId, usage, locale);
-      if (read.access !== 'ok') throw new ForbiddenException();
+      const read = await this.data.read(userId, initiativeId, { usage, elementIds }, locale);
+      // Page choisie introuvable dans l'initiative : la demande est mal formée.
+      if (read.outcome === 'elementGone') throw new BadRequestException();
+      if (read.outcome !== 'read') throw new ForbiddenException();
       data = read.text;
     }
 
@@ -132,6 +135,8 @@ export class AssistantRequestsService {
             initiative_id: initiativeId,
             author_id: userId,
             usage,
+            // La page d'origine en premier : l'avis s'y range (décision du 26.11.2026).
+            element_ids: elementIds,
             question: question ?? null,
             mode,
             locale,
@@ -180,6 +185,8 @@ async function toDto(
     id: row.id,
     initiativeId: row.initiative_id,
     usage: row.usage,
+    elementIds: row.element_ids,
+    elementReferences: row.element_references,
     mode: row.mode,
     question: row.question,
     status: row.status,

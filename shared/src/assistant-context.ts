@@ -2,9 +2,10 @@
 // Hermes (AS26 à AS29, AS36 bis). L'API lit l'initiative avec les droits de
 // l'auteur (ADR-0006, ADR-0022) et remplit AssistantContext ; le texte est
 // assemblé ici, une seule fois, pour l'estimation de la taille (AS21) comme pour l'envoi.
-import type { AssistantMode, OfferedAssistantUsage, ReadingAssistantUsage } from './assistant-requests.js';
+import type { AssistantMode, OfferedAssistantUsage, PageAssistantUsage, ReadingAssistantUsage } from './assistant-requests.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
 import type { NeedNature } from './needs.js';
+import type { PageNode } from './pages.js';
 import type { RequirementSubtype, RequirementType } from './requirements.js';
 import type { InitiativeRole } from './roles.js';
 import type { AnalysisApproach } from './schemas.js';
@@ -86,6 +87,18 @@ export interface AssistantContext {
     /** Horizons de l'Extension Agile, si le module est activé ; null sinon. */
     agileHorizons: string[] | null;
   } | null;
+  /**
+   * Pages choisies (AS14, ticket 07, point 3), dans l'ordre de la demande : leur
+   * dernier enregistrement (titre et contenu) ; leurs liens pour la traçabilité
+   * seulement (null sinon). Vide pour les usages sans page.
+   */
+  chosenPages: {
+    reference: string;
+    title: string;
+    content: PageNode | null;
+    /** Références des besoins, exigences et tickets liés. */
+    links: { needs: string[]; requirements: string[]; tickets: string[] } | null;
+  }[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -284,7 +297,108 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     }
   }
 
+  // Pages choisies : contenu en texte lisible, jamais le JSON (ADR-0019, AS21).
+  for (const chosen of data.chosenPages) {
+    const links = chosen.links
+      ? [
+          `- ${t('assistantContext.linkedNeeds')}${colon(locale)}${list(chosen.links.needs)}`,
+          `- ${t('assistantContext.linkedRequirements')}${colon(locale)}${list(chosen.links.requirements)}`,
+          `- ${t('assistantContext.linkedTickets')}${colon(locale)}${list(chosen.links.tickets)}`,
+          '',
+        ]
+      : [];
+    const content = pageReadableText(chosen.content);
+    lines.push(
+      `## ${t('assistantContext.chosenPage', { reference: chosen.reference, title: chosen.title })}`,
+      '',
+      ...links,
+      content || t('assistantContext.emptyPage'),
+      '',
+    );
+  }
+
   return lines.join('\n');
+}
+
+/**
+ * Les titres d'une page descendent de deux niveaux : dans les données lues, « # »
+ * est l'initiative et « ## » une rubrique.
+ */
+const PAGE_HEADING_SHIFT = 2;
+
+/** Texte d'une ligne : texte et retours à la ligne, sans mise en forme ni lien. */
+function inlineText(node: PageNode): string {
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  return (node.content ?? []).map(inlineText).join('');
+}
+
+/** Cellule de tableau sur une seule ligne, « | » échappé. */
+const cellText = (node: PageNode) =>
+  pageBlocks(node.content ?? [], 0)
+    .join(' ')
+    .replace(/\s*\n\s*/g, ' ')
+    .replace(/\|/g, '\\|');
+
+/** Blocs du contenu, chacun sur une ou plusieurs lignes ; `indent` : profondeur d'une liste imbriquée. */
+function pageBlocks(nodes: readonly PageNode[], indent: number): string[] {
+  const pad = '  '.repeat(indent);
+  const blocks: string[] = [];
+  for (const node of nodes) {
+    switch (node.type) {
+      case 'paragraph': {
+        const line = inlineText(node);
+        if (line.trim()) blocks.push(line.split('\n').map((l) => pad + l).join('\n'));
+        break;
+      }
+      case 'heading': {
+        const level = typeof node.attrs?.level === 'number' ? node.attrs.level : 1;
+        const line = inlineText(node).replace(/\n/g, ' ');
+        if (line.trim()) blocks.push(`${'#'.repeat(level + PAGE_HEADING_SHIFT)} ${line}`);
+        break;
+      }
+      case 'bulletList':
+      case 'orderedList': {
+        const start = node.type === 'orderedList' && typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
+        const lines = (node.content ?? []).map((listItem, index) => {
+          const marker = node.type === 'bulletList' ? '- ' : `${start + index}. `;
+          // Premier bloc après la puce ; les suivants (sous-liste, autre paragraphe) en retrait.
+          const [first = '', ...rest] = pageBlocks(listItem.content ?? [], 0);
+          const nested = rest.map((block) =>
+            block
+              .split('\n')
+              .map((l) => `${pad}  ${l}`)
+              .join('\n'),
+          );
+          return [pad + marker + first.split('\n').join(`\n${pad}  `), ...nested].join('\n');
+        });
+        if (lines.length) blocks.push(lines.join('\n'));
+        break;
+      }
+      case 'table': {
+        const rows = (node.content ?? []).map((row) => `| ${(row.content ?? []).map(cellText).join(' | ')} |`);
+        const columns = node.content?.[0]?.content?.length ?? 0;
+        // En-tête de tableau Markdown : la première ligne, suivie de la ligne de séparation.
+        if (rows.length) blocks.push([rows[0], `|${' --- |'.repeat(columns)}`, ...rows.slice(1)].join('\n'));
+        break;
+      }
+      // Les images ne sont jamais transmises (AS15).
+      case 'image':
+        break;
+      default:
+        blocks.push(...pageBlocks(node.content ?? [], indent));
+    }
+  }
+  return blocks;
+}
+
+/**
+ * Contenu d'une page (JSON de Tiptap, ADR-0019) en texte lisible pour
+ * l'assistant : titres, listes et tableaux en Markdown, jamais le JSON brut.
+ * C'est ce texte qui entre dans les données lues, donc dans l'estimation (AS21).
+ */
+export function pageReadableText(doc: PageNode | null): string {
+  return doc ? pageBlocks(doc.content ?? [], 0).join('\n\n') : '';
 }
 
 /** Deux-points selon la typographie de la langue : « : » en français, « : » collé en anglais. */
@@ -308,15 +422,33 @@ export const hermesSessionId = (requestId: string) => `acta-${requestId}`;
 /** Ce que porte le message : les données lues, ou la question libre, qui n'en transmet aucune (AS11). */
 export type HermesRunContent =
   | {
-      usage: ReadingAssistantUsage & OfferedAssistantUsage;
+      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage>;
       /** Texte des données lues (assistantContextText). */
       data: string;
+    }
+  | {
+      usage: PageAssistantUsage;
+      data: string;
+      /** Références des pages choisies, dans l'ordre de la demande, nommées dans l'instruction (AS29). */
+      pages: string[];
     }
   | {
       usage: 'free_question';
       /** Texte de l'auteur, transmis tel quel (AS18). */
       question: string;
     };
+
+/** Instruction de l'usage (AS29), les références des pages choisies remplacées par ACTA. */
+function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { usage: 'free_question' }>): string {
+  if (content.usage === 'review_page') return translate(locale, 'assistantInstructions.review_page', { page: content.pages[0] ?? '' });
+  if (content.usage === 'check_traceability') {
+    const [page1 = '', page2] = content.pages;
+    return page2
+      ? translate(locale, 'assistantInstructions.check_traceability_two', { page1, page2 })
+      : translate(locale, 'assistantInstructions.check_traceability', { page: page1 });
+  }
+  return translate(locale, `assistantInstructions.${content.usage}`);
+}
 
 export function hermesRunRequest({
   requestId,
@@ -335,7 +467,7 @@ export function hermesRunRequest({
   } else {
     const tag = translate(locale, 'assistantInstructions.dataTag');
     instructions = translate(locale, 'assistantInstructions.general');
-    input = [`<${tag}>\n${content.data}\n</${tag}>`, translate(locale, `assistantInstructions.${content.usage}`), format];
+    input = [`<${tag}>\n${content.data}\n</${tag}>`, usageInstruction(locale, content), format];
   }
   return {
     instructions,

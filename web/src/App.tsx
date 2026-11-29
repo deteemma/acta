@@ -598,9 +598,11 @@ function Shell({ user }: { user: User }) {
                 return (
                   <AskAssistantDialog
                     initiativeId={content.initiativeId}
+                    onPage={content.onPage}
                     initialUsage={content.usage}
                     initialMode={content.mode}
                     initialQuestion={content.question}
+                    initialSecondPageId={content.secondPageId}
                     onClose={close}
                   />
                 );

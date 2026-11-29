@@ -37,8 +37,11 @@ export type RequirementTab = (typeof REQUIREMENT_TABS)[number];
  */
 export const TICKET_TABS = ['sheet', 'epic', 'links', 'comments', 'attachments', 'history'] as const;
 export type TicketTab = (typeof TICKET_TABS)[number];
-/** Onglets d'une page : Contenu, Liens, Commentaires, Pièces jointes, Historique. */
-export const PAGE_TABS = ['content', 'links', 'comments', 'attachments', 'history'] as const;
+/**
+ * Onglets d'une page : Contenu, Liens, Commentaires, Pièces jointes, Historique,
+ * Assistant (demandes de l'auteur parties de la page, AS22 ; absent sans assistant installé, AS25).
+ */
+export const PAGE_TABS = ['content', 'links', 'comments', 'attachments', 'history', 'assistant'] as const;
 export type PageTab = (typeof PAGE_TABS)[number];
 /**
  * Onglets du référentiel : Domaines et tâches, Techniques, puis ceux de

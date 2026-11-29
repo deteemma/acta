@@ -17,6 +17,23 @@ await check('alice crée l’initiative et invite bruno (contributeur) et chloé
   assert.equal((await call(alice, 'POST', `/initiatives/${asInitiativeId}/members`, { email: 'chloe@exemple.test', role: 'reader' })).status, 204);
 });
 
+// Pages choisies (ticket 15) : deux pages de l'initiative, une page d'une autre initiative.
+let pageA;
+let pageB;
+let otherPage;
+export let asOtherInitiativeId;
+await check('alice crée deux pages, et une page dans une autre initiative', async () => {
+  const create = async (initiativeId, title) => {
+    const r = await call(alice, 'POST', `/initiatives/${initiativeId}/pages`, { title });
+    assert.equal(r.status, 201);
+    return r.body;
+  };
+  pageA = await create(asInitiativeId, 'Vision');
+  pageB = await create(asInitiativeId, 'Règles');
+  asOtherInitiativeId = (await call(alice, 'POST', '/initiatives', { code: `${code.slice(0, 8)}AY`, name: 'Autre' })).body.id;
+  otherPage = await create(asOtherInitiativeId, 'Ailleurs');
+});
+
 if (installed) {
   await check('chloé (lectrice) lit ses demandes : 200, liste vide', async () => {
     const r = await call(chloe, 'GET', requests());
@@ -31,8 +48,17 @@ if (installed) {
     assert.equal((await call(chloe, 'POST', unknown)).status, 404);
     assert.equal((await call(admin, 'POST', unknown)).status, 404);
   });
+  await check('pages choisies absentes, en double, inconnues ou d’une autre initiative : 400 (AS10)', async () => {
+    const post = (usage, elementIds) => call(chloe, 'POST', requests(), { usage, mode: 'quick', locale: 'fr', elementIds });
+    assert.equal((await post('review_page', [])).status, 400);
+    assert.equal((await post('review_page', [pageA.id, pageB.id])).status, 400);
+    assert.equal((await post('check_traceability', [pageA.id, pageA.id])).status, 400);
+    assert.equal((await post('review_page', ['00000000-0000-4000-8000-000000000000'])).status, 400);
+    assert.equal((await post('check_traceability', [pageA.id, otherPage.id])).status, 400);
+    assert.equal((await post('status_review', [pageA.id])).status, 400);
+  });
   await check('usage pas encore proposé, mode ou langue inconnus : 400', async () => {
-    assert.equal((await call(chloe, 'POST', requests(), { usage: 'review_page', mode: 'quick', locale: 'fr' })).status, 400);
+    assert.equal((await call(chloe, 'POST', requests(), { usage: 'prepare_workshop', mode: 'quick', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'lent', locale: 'fr' })).status, 400);
     assert.equal((await call(chloe, 'POST', requests(), { usage: 'status_review', mode: 'quick', locale: 'de' })).status, 400);
   });
@@ -163,6 +189,29 @@ await check('seule la question libre porte un texte, et toujours (AS10, AS11)', 
     await rejects(ask('next_steps', 'Une question'), /assistant_request_question_usage/);
     await rejects(ask('free_question', 'x'.repeat(2001)), /assistant_request_question/);
     await ask('free_question', 'Qu’est-ce qu’une matrice RACI ?');
+  }),
+);
+await check('pages choisies : nombre selon l’usage, pages distinctes de l’initiative, références écrites par la base et figées (AS10, ticket 15)', () =>
+  inTransaction(async (as) => {
+    const ask = (usage, elementIds, user = chloe) =>
+      as(user, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, element_references, mode, locale)
+        VALUES (gen_random_uuid(), $1, $2, $3::uuid[], '{FAUSSE-REF}', 'quick', 'fr') RETURNING id, element_references`,
+        [asInitiativeId, usage, elementIds]);
+    await rejects(ask('review_page', []), /assistant_request_element_count/);
+    await rejects(ask('review_page', [pageA.id, pageB.id]), /assistant_request_element_count/);
+    await rejects(ask('status_review', [pageA.id]), /assistant_request_element_count/);
+    await rejects(ask('check_traceability', [pageA.id, pageA.id]), /pages choisies en double/);
+    await rejects(ask('check_traceability', [pageA.id, otherPage.id]), /page choisie inconnue/);
+    // Deux pages, la page d'origine en premier : références posées par la base, dans cet ordre.
+    const { rows } = await ask('check_traceability', [pageB.id, pageA.id]);
+    assert.deepEqual(rows[0].element_references, [pageB.reference, pageA.reference]);
+    await rejects(
+      as(null, `UPDATE assistant_request SET element_references = '{X}' WHERE id = $1`, [rows[0].id], { worker: true }),
+      /ne se modifie pas/,
+    );
+    // Sans élément : aucune référence, quoi qu'envoie l'auteur.
+    await as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]);
+    assert.deepEqual((await ask('status_review', [])).rows[0].element_references, []);
   }),
 );
 await check('l’auteur ne fait pas avancer sa demande ; le traitement de fond, par les seuls passages permis (AS2)', () =>

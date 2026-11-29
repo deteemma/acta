@@ -16,18 +16,36 @@ export const ASSISTANT_USAGES = [
 ] as const;
 export type AssistantUsage = (typeof ASSISTANT_USAGES)[number];
 
+/** Usages sans élément choisi, posés depuis l'initiative : leurs demandes s'y rangent (AS10, AS22). */
+export const USAGES_WITHOUT_ELEMENT = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
+export const isUsageWithoutElement = (usage: AssistantUsage): boolean => USAGES_WITHOUT_ELEMENT.some((u) => u === usage);
+
 /**
- * Usages déjà proposés, dans l'ordre de la fenêtre (ticket 08) : les trois usages
- * sans élément, posés depuis l'initiative (tickets 12 et 14) ; les tickets 15 à 17
- * ajoutent les autres.
+ * Usages posés depuis une page, dans l'ordre de la fenêtre (ticket 08) : la page
+ * est déjà choisie ; une seconde page peut s'ajouter pour la traçabilité (AS10).
  */
-export const OFFERED_ASSISTANT_USAGES = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
+export const PAGE_USAGES = ['review_page', 'check_traceability'] as const satisfies readonly AssistantUsage[];
+export type PageAssistantUsage = (typeof PAGE_USAGES)[number];
+export const isPageUsage = (usage: AssistantUsage): usage is PageAssistantUsage => PAGE_USAGES.some((u) => u === usage);
+
+/**
+ * Usages déjà proposés : sans élément (tickets 12 et 14) et sur une page
+ * (ticket 15) ; les tickets 16 et 17 ajoutent les autres.
+ */
+export const OFFERED_ASSISTANT_USAGES = [...USAGES_WITHOUT_ELEMENT, ...PAGE_USAGES] as const satisfies readonly AssistantUsage[];
 export type OfferedAssistantUsage = (typeof OFFERED_ASSISTANT_USAGES)[number];
 export const isOfferedAssistantUsage = (usage: AssistantUsage): usage is OfferedAssistantUsage =>
   OFFERED_ASSISTANT_USAGES.some((offered) => offered === usage);
 
-/** Usages sans élément choisi : leurs demandes se rangent sur l'initiative (AS10, AS22). */
-export const USAGES_WITHOUT_ELEMENT = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
+/** Nombre de pages choisies par usage (AS10) : une à relire ; une ou deux pour la traçabilité. */
+export const PAGE_COUNT: Record<PageAssistantUsage, { min: number; max: number }> = {
+  review_page: { min: 1, max: 1 },
+  check_traceability: { min: 1, max: 2 },
+};
+
+/** « Réponse approfondie · conseillée pour cet usage » (AS10, ticket 08). */
+export const isThoroughAdvised = (usage: AssistantUsage): boolean =>
+  usage === 'check_traceability' || usage === 'draft_gherkin';
 
 /** Usages qui lisent l'initiative : tous sauf la question libre (AS11, AS14). */
 export type ReadingAssistantUsage = Exclude<AssistantUsage, 'free_question'>;
@@ -111,8 +129,23 @@ export const createAssistantRequestSchema = z
     /** Langue d'ACTA de l'auteur, celle de l'interface au moment de la demande (AS18, AS28). */
     locale: z.enum(LOCALES),
     question: z.string().optional(),
+    /**
+     * Élément choisi (AS10) : pour une page, la page d'où part la demande en
+     * premier, où l'avis se range (décision du 26.11.2026), puis la seconde page.
+     */
+    elementIds: z.array(z.uuid()).default([]),
   })
-  .superRefine(({ usage, question }, ctx) => {
+  .superRefine(({ usage, question, elementIds }, ctx) => {
+    if (isPageUsage(usage)) {
+      const { min, max } = PAGE_COUNT[usage];
+      if (elementIds.length < min || elementIds.length > max) {
+        ctx.addIssue({ code: 'custom', path: ['elementIds'], message: `de ${min} à ${max} pages` });
+      } else if (new Set(elementIds).size !== elementIds.length) {
+        ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'pages distinctes' });
+      }
+    } else if (elementIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['elementIds'], message: 'aucun élément pour cet usage' });
+    }
     if (usage !== 'free_question') {
       if (question !== undefined) ctx.addIssue({ code: 'custom', path: ['question'], message: 'question réservée à la question libre' });
       return;
@@ -131,6 +164,10 @@ export interface AssistantRequestDto {
   id: string;
   initiativeId: string;
   usage: AssistantUsage;
+  /** Élément choisi, dans l'ordre de la demande ; vide sans élément. */
+  elementIds: string[];
+  /** Références de l'élément choisi, écrites par la base à la création (P-003…). */
+  elementReferences: string[];
   mode: AssistantMode;
   /** Texte de la question libre ; null pour les autres usages. */
   question: string | null;
@@ -172,11 +209,24 @@ export const isAssistantRefusal = (value: unknown): value is AssistantRefusal =>
  * rapide peut arriver après elle.
  */
 export function latestAdvice(requests: readonly AssistantRequestDto[]): AssistantRequestDto | null {
-  const withoutElement: readonly AssistantUsage[] = USAGES_WITHOUT_ELEMENT;
   const arrivedAt = (r: AssistantRequestDto) => r.finishedAt ?? r.createdAt;
   return requests
-    .filter((r) => r.status === 'answered' && withoutElement.includes(r.usage) && readsInitiative(r.usage))
+    .filter((r) => r.status === 'answered' && isUsageWithoutElement(r.usage) && readsInitiative(r.usage))
     .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
+}
+
+/** Demandes rangées sur l'initiative : celles sans élément (AS22). */
+export function requestsOnInitiative(requests: readonly AssistantRequestDto[]): AssistantRequestDto[] {
+  return requests.filter((r) => isUsageWithoutElement(r.usage));
+}
+
+/**
+ * Demandes rangées sur une page : celles parties d'elle. Une traçabilité sur deux
+ * pages se range seulement sur la page d'où elle est partie, la première choisie
+ * (décision de la responsable du 26.11.2026).
+ */
+export function requestsOnPage(requests: readonly AssistantRequestDto[], pageId: string): AssistantRequestDto[] {
+  return requests.filter((r) => isPageUsage(r.usage) && r.elementIds[0] === pageId);
 }
 
 /** La demande, telle qu'elle partirait, respecte-t-elle les règles de création (AS10, AS11) ? */

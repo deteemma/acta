@@ -18,7 +18,7 @@ import {
   type ReadingAssistantUsage,
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
-import type { AuthorAccess, ReadResult } from './assistant-context.service.js';
+import type { AuthorAccess, ReadRequest, ReadResult } from './assistant-context.service.js';
 import type { AssistantQueue, PendingRequest, RunningRequest } from './assistant-queue.service.js';
 import { AssistantWorker, type AssistantReader } from './assistant-worker.service.js';
 import {
@@ -33,6 +33,7 @@ interface StoredRequest {
   initiativeId: string;
   authorId: string;
   usage: OfferedAssistantUsage;
+  elementIds: string[];
   question: string | null;
   mode: AssistantMode;
   status: AssistantRequestStatus;
@@ -54,6 +55,7 @@ class MemoryQueue implements AssistantQueue {
       initiativeId: 'initiative',
       authorId: 'alice',
       usage: 'status_review',
+      elementIds: [],
       question: null,
       mode: 'quick',
       status: 'pending',
@@ -96,6 +98,7 @@ class MemoryQueue implements AssistantQueue {
         initiativeId: r.initiativeId,
         authorId: r.authorId,
         usage: r.usage,
+        elementIds: r.elementIds,
         question: r.question,
         mode: r.mode,
         locale: 'fr',
@@ -164,14 +167,17 @@ class FakeHermes implements HermesPort {
 }
 
 class FakeReader implements AssistantReader {
-  result: ReadResult = { access: 'ok', text: 'Données de l’initiative' };
-  /** Usages lus, dans l'ordre. */
-  readonly usages: ReadingAssistantUsage[] = [];
-  get reads() {
-    return this.usages.length;
+  result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', pages: [] };
+  /** Lectures demandées, dans l'ordre. */
+  readonly requests: ReadRequest[] = [];
+  get usages(): ReadingAssistantUsage[] {
+    return this.requests.map((r) => r.usage);
   }
-  async read(_authorId: string, _initiativeId: string, usage: ReadingAssistantUsage): Promise<ReadResult> {
-    this.usages.push(usage);
+  get reads() {
+    return this.requests.length;
+  }
+  async read(_authorId: string, _initiativeId: string, request: ReadRequest): Promise<ReadResult> {
+    this.requests.push(request);
     return this.result;
   }
 }
@@ -265,6 +271,33 @@ describe('question libre (AS11)', () => {
     assert.equal(queue.get('r1').status, 'cancelled');
     assert.equal(queue.get('r1').cancellationReason, 'accessLost');
     assert.equal(hermes.started.length, 0);
+  });
+});
+
+describe('usages sur une page (AS14, AS17, AS29)', () => {
+  test('traçabilité sur deux pages : les pages choisies sont lues et nommées dans l’instruction', async () => {
+    queue.add({ id: 'r1', usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'], mode: 'thorough' });
+    reader.result = { outcome: 'read', text: 'Données et pages', pages: ['DNF-PA-003', 'DNF-PA-005'] };
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'] }]);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<donnees>\nDonnées et pages\n</donnees>'));
+    assert.ok(body.input.includes('Confronte les pages DNF-PA-003 et DNF-PA-005'));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('page choisie supprimée avant le passage En cours : Échouée « l’élément choisi n’existe plus », rien n’est envoyé', async () => {
+    queue.add({ id: 'r1', usage: 'review_page', elementIds: ['p-supprimee'] });
+    reader.result = { outcome: 'elementGone' };
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'failed');
+    assert.equal(queue.get('r1').failureReason, 'elementGone');
+    assert.equal(hermes.started.length, 0);
+    assert.deepEqual(hermes.deletedSessions, [session('r1')]);
   });
 });
 
@@ -383,7 +416,7 @@ describe('droits revérifiés (AS8)', () => {
   for (const access of ['accessLost', 'accountDeactivated'] as const) {
     test(`au passage En cours (${access}) : Annulée, rien n’est envoyé`, async () => {
       queue.add({ id: 'r1' });
-      reader.result = { access };
+      reader.result = { outcome: access };
 
       await tick();
 
