@@ -66,3 +66,7 @@ Trois autres réponses, après la revue :
 2. **Traduction anglaise** à relire (`shared/src/i18n.ts`, bloc `en`) :
    - « The initiative has changed since this advice: DNF-EX-001 modified, DNF-EX-012 added, DNF-TA-020 deleted. » ;
    - « initiative sheet ».
+
+**Réponses de la responsable (29.11.2026).** Les deux points sont acceptés tels que réalisés :
+1. Les quatre limites lui conviennent.
+2. La traduction anglaise est relue et acceptée.
