@@ -2,6 +2,7 @@ export * from './actions.js';
 export * from './admin.js';
 export * from './alerts.js';
 export * from './assistant.js';
+export * from './assistant-admin.js';
 export * from './assistant-changes.js';
 export * from './assistant-context.js';
 export * from './assistant-requests.js';

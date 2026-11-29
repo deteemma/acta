@@ -4,6 +4,8 @@ import { ActionsController } from './actions/actions.controller.js';
 import { ActionsService } from './actions/actions.service.js';
 import { AdminAttachmentQuotaController } from './attachments/admin-attachment-quota.controller.js';
 import { AdminAttachmentQuotaService } from './attachments/admin-attachment-quota.service.js';
+import { AdminAssistantController } from './assistant/admin-assistant.controller.js';
+import { AdminAssistantService } from './assistant/admin-assistant.service.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AttachmentsService } from './attachments/attachments.service.js';
 import { CommentsController } from './comments/comments.controller.js';
@@ -68,6 +70,7 @@ import { UsersService } from './users/users.service.js';
     CommentsController,
     AttachmentsController,
     AdminAttachmentQuotaController,
+    AdminAssistantController,
     TicketsController,
     AdminController,
     AdminRequirementStatusesController,
@@ -104,6 +107,7 @@ import { UsersService } from './users/users.service.js';
     CommentsService,
     AttachmentsService,
     AdminAttachmentQuotaService,
+    AdminAssistantService,
     TicketsService,
     StakeholdersService,
     NeedsService,

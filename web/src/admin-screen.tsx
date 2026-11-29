@@ -3,7 +3,8 @@
 // propriétaire actif, acronymes des références (ticket 09), statuts d'exigence
 // (ticket 11), types de ticket et leurs statuts (ticket 29, admin-ticket-types.tsx),
 // modèles de page (ticket 30, admin-page-templates.tsx), limite de pièces jointes
-// (ticket 31, admin-attachment-quota.tsx).
+// (ticket 31, admin-attachment-quota.tsx), assistant (carte « assistant », ticket 21,
+// admin-assistant.tsx).
 // Les contrôles proposés et les refus suivent les règles de
 // @app/shared (admin.ts, references.ts, requirement-statuses.ts, ticket-type-catalog.ts,
 // page-template-admin.ts, attachments.ts).
@@ -36,7 +37,9 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { adminRefusalError, ErrorMessage, toUiError, type UiError } from './errors';
+import { AssistantAdminSection } from './admin-assistant';
 import { AttachmentQuotaSection } from './admin-attachment-quota';
+import { isAssistantInstalled } from './auth';
 import { PageTemplatesSection } from './admin-page-templates';
 import { TicketTypesSection } from './admin-ticket-types';
 import { useTicketLabels, useTicketTypes } from './ticket-types';
@@ -69,6 +72,7 @@ const TAB_LABELS = {
   'ticket-types': 'admin.ticketTypes',
   'page-templates': 'admin.pageTemplates',
   attachments: 'admin.attachments',
+  assistant: 'admin.assistant',
 } as const satisfies Record<AdminTab, string>;
 
 /**
@@ -85,10 +89,14 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
   // Enregistrement depuis l'alerte en échec : l'onglet du formulaire s'affiche,
   // pour son erreur, sans changer l'adresse (une sortie est en cours).
   const [revealed, setRevealed] = useState<{ tab: AdminTab; from: AdminTab } | null>(null);
-  const shown = revealed?.from === tab ? revealed.tab : tab;
-  const reveal = useCallback((id: AdminTab) => setRevealed({ tab: id, from: tab }), [tab]);
+  // Adresse de l'onglet « Assistant » sans assistant installé : Comptes (AS25).
+  const asked = tab === 'assistant' && !isAssistantInstalled() ? 'accounts' : tab;
+  const shown = revealed?.from === asked ? revealed.tab : asked;
+  const reveal = useCallback((id: AdminTab) => setRevealed({ tab: id, from: asked }), [asked]);
   const counts: Partial<Record<AdminTab, number | null>> = { accounts: accountCount, orphans: orphanCount };
-  const tabs: Tab<AdminTab>[] = ADMIN_TABS.map((id) => {
+  // Onglet « Assistant » seulement si l'assistant est installé (AS25, AS32).
+  const assistantInstalled = isAssistantInstalled();
+  const tabs: Tab<AdminTab>[] = ADMIN_TABS.filter((id) => id !== 'assistant' || assistantInstalled).map((id) => {
     const count = counts[id] ?? null;
     // Initiatives sans propriétaire : le nombre n'apparaît que s'il y en a.
     const showCount = count !== null && (count > 0 || id !== 'orphans');
@@ -134,6 +142,13 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
           <AttachmentQuotaSection />
         </RevealFormContext.Provider>
       </div>
+      {assistantInstalled && (
+        <div {...section('assistant')}>
+          <RevealFormContext.Provider value={() => reveal('assistant')}>
+            <AssistantAdminSection />
+          </RevealFormContext.Provider>
+        </div>
+      )}
     </ScreenLayout>
   );
 }

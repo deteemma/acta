@@ -59,9 +59,19 @@ export type BabokTab = (typeof BABOK_TABS)[number];
 export const isAgileBabokTab = (tab: BabokTab): boolean => (AGILE_BABOK_TABS as readonly string[]).includes(tab);
 /**
  * Onglets de l'administration : Comptes, Initiatives sans propriétaire,
- * Acronymes, Statuts d'exigence, Types de ticket, Modèles de page, Pièces jointes.
+ * Acronymes, Statuts d'exigence, Types de ticket, Modèles de page, Pièces jointes,
+ * Assistant (seulement si l'assistant est installé, AS25 et AS32).
  */
-export const ADMIN_TABS = ['accounts', 'orphans', 'references', 'statuses', 'ticket-types', 'page-templates', 'attachments'] as const;
+export const ADMIN_TABS = [
+  'accounts',
+  'orphans',
+  'references',
+  'statuses',
+  'ticket-types',
+  'page-templates',
+  'attachments',
+  'assistant',
+] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 export type Screen =

@@ -1462,6 +1462,21 @@ form.invite h4 {
   color: var(--muted);
   font-weight: 400;
 }
+/* Chiffres globaux de l'assistant (administration, ticket 21). */
+.assistant-statistics {
+  max-width: 40rem;
+}
+.assistant-statistics tbody th {
+  width: auto;
+}
+.assistant-statistics tbody th[scope='rowgroup'] {
+  color: var(--text);
+  padding-top: var(--space-2);
+}
+.assistant-statistics td {
+  width: 9rem;
+  font-variant-numeric: tabular-nums;
+}
 .change-before {
   color: var(--muted);
   text-decoration: line-through;

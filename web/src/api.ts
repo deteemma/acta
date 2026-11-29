@@ -1,6 +1,8 @@
 import type {
   AccountDto,
   AssistantRequestDto,
+  AssistantSettings,
+  AssistantStatisticsDto,
   CreateAssistantRequestInput,
   UnreadAdviceListDto,
   AttachmentDto,
@@ -273,6 +275,11 @@ export const api = {
   getAttachmentQuota: () => request<AttachmentQuotaDto>('/admin/attachment-quota'),
   setAttachmentQuota: (input: AttachmentQuotaInput) =>
     request<AttachmentQuotaDto>('/admin/attachment-quota', { method: 'PUT', body: JSON.stringify(input) }),
+  /** Administration de l'assistant : paramètres et chiffres globaux, jamais une demande (ticket 21). */
+  getAssistantSettings: () => request<AssistantSettings>('/admin/assistant/settings'),
+  setAssistantSettings: (input: AssistantSettings) =>
+    request<AssistantSettings>('/admin/assistant/settings', { method: 'PUT', body: JSON.stringify(input) }),
+  getAssistantStatistics: () => request<AssistantStatisticsDto>('/admin/assistant/statistics'),
   // Enregistrements et versions de page (ticket 23).
   listPageRevisions: (id: string, pageId: string) =>
     request<PageRevisionRow[]>(`/initiatives/${id}/pages/${pageId}/revisions`),

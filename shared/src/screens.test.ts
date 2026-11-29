@@ -260,6 +260,7 @@ test('l’administration a son adresse, et chacun de ses onglets ; Comptes est l
     [{ kind: 'admin', tab: 'ticket-types' }, '/admin/ticket-types'],
     [{ kind: 'admin', tab: 'page-templates' }, '/admin/page-templates'],
     [{ kind: 'admin', tab: 'attachments' }, '/admin/attachments'],
+    [{ kind: 'admin', tab: 'assistant' }, '/admin/assistant'],
   ] as const;
   for (const [screen, path] of cases) {
     assert.equal(screenPath(screen), path);
