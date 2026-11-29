@@ -49,6 +49,22 @@ test('contenu d’une page en texte lisible : titres, listes, tableaux, jamais l
   assert.equal(pageReadableText(null), '');
 });
 
+test('tableau sans ligne d’en-tête : aucune ligne n’est présentée comme en-tête (décision du 29.11.2026)', () => {
+  const doc: PageDoc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'table',
+        content: [
+          { type: 'tableRow', content: [cell('tableCell', 'Repas'), cell('tableCell', '30 CHF')] },
+          { type: 'tableRow', content: [cell('tableCell', 'Train'), cell('tableCell', '80 CHF')] },
+        ],
+      },
+    ],
+  };
+  assert.equal(pageReadableText(doc), '| Repas | 30 CHF |\n| Train | 80 CHF |');
+});
+
 // Initiative fictive du ticket 02 (« Dématérialisation des notes de frais »), réduite.
 const data: AssistantContext = {
   now: '2026-11-26T10:00:00.000Z',

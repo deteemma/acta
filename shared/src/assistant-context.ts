@@ -377,9 +377,11 @@ function pageBlocks(nodes: readonly PageNode[], indent: number): string[] {
       }
       case 'table': {
         const rows = (node.content ?? []).map((row) => `| ${(row.content ?? []).map(cellText).join(' | ')} |`);
-        const columns = node.content?.[0]?.content?.length ?? 0;
-        // En-tête de tableau Markdown : la première ligne, suivie de la ligne de séparation.
-        if (rows.length) blocks.push([rows[0], `|${' --- |'.repeat(columns)}`, ...rows.slice(1)].join('\n'));
+        const first = node.content?.[0]?.content ?? [];
+        // Ligne d'en-tête seulement si la page en a une : la ligne de séparation la suit
+        // (décision de la responsable du 29.11.2026).
+        const header = first.length > 0 && first.every((c) => c.type === 'tableHeader');
+        if (rows.length) blocks.push((header ? [rows[0], `|${' --- |'.repeat(first.length)}`, ...rows.slice(1)] : rows).join('\n'));
         break;
       }
       // Les images ne sont jamais transmises (AS15).

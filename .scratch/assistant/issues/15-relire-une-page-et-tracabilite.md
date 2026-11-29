@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Faire le point, de bout en bout
 
-**Status:** ready-for-human (réalisé le 29.11.2026, à valider par la responsable fonctionnelle)
+**Status:** ready-for-human (réponses de la responsable du 29.11.2026 appliquées ; validation sur acta.localhost attendue)
 
 Règles : [spécification](../spec.md) AS10, AS14, AS17, AS21, AS22, AS29, AS30, « Points de vigilance » (contenu des pages). Détail aux tickets [06](06-choix-premier-lot.md) et [07](07-donnees-par-usage.md) ; textes au [ticket 08](08-maquette-du-panneau.md).
 
@@ -64,3 +64,11 @@ Règles : [spécification](../spec.md) AS10, AS14, AS17, AS21, AS22, AS29, AS30,
    - « Page to review », « One or two pages », « Add (optional)… », « · recommended for this use » ;
    - les lignes de l'encadré ;
    - les intitulés des données lues.
+
+**Réponses de la responsable (29.11.2026).**
+1. Instruction « Traçabilité, deux pages » au pluriel : acceptée.
+2. Demandes d'une page d'origine supprimée invisibles jusqu'au fil (ticket 19) : acceptable.
+3. Pas de message propre pour une page supprimée pendant que la fenêtre est ouverte : le message général suffit.
+4. Intitulés des données lues : acceptés.
+5. Non : la première ligne n'est transmise comme en-tête que si le tableau de la page a une ligne d'en-tête. Fait (`pageReadableText`, `shared/src/assistant-context.ts`, avec son test).
+6. Traduction anglaise relue et acceptée.
