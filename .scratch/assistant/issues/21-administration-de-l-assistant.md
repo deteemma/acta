@@ -4,7 +4,7 @@
 
 **Blocked by:** 13 — Annulation, échecs et reprise
 
-**Status:** ready-for-human
+**Status:** done (validé par la responsable fonctionnelle le 29.11.2026)
 
 Règles : [spécification](../spec.md) AS5, AS20, AS25, AS32 à AS34, AS40.
 
@@ -71,3 +71,11 @@ Règles : [spécification](../spec.md) AS5, AS20, AS25, AS32 à AS34, AS40.
    - les indications « Vaut pour… » ;
    - la mention sous « Chiffres globaux » : « Jamais par personne ni par initiative. Calculés sur les demandes conservées… ».
 6. **ADR-0025** (proposé) : à valider.
+
+**Réponses de la responsable (29.11.2026).**
+1. Une demande compte dans les 30 derniers jours si elle a été créée dans cette période.
+2. L'attente moyenne porte sur les demandes passées En cours ; une demande Échouée dès sa prise en charge n'y compte pas.
+3. **La durée moyenne de traitement ne porte que sur les demandes Répondues.** Les Échouées (délai dépassé compris) et les Annulées en cours en sortent. Modifié après validation : calcul dans `shared/src/assistant-admin.ts`, test ajouté. L'indication de la ligne dit désormais « demandes Répondues, du passage En cours à la fin ».
+4. Les demandes par usage et par mode forment deux listes séparées.
+5. Les textes de l'onglet, en français et en anglais, sont acceptés.
+6. L'ADR-0025 est accepté.

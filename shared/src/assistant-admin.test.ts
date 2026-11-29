@@ -109,7 +109,8 @@ test('chiffres globaux : 30 derniers jours et depuis le début, par statut, usag
   assert.equal(recent.byUsage.draft_gherkin, 1);
   assert.equal(recent.byUsage.free_question, 1);
   assert.deepEqual(recent.byMode, { quick: 3, thorough: 1 });
-  assert.deepEqual(recent.averageProcessingSeconds, { quick: 90, thorough: 600 });
+  // Durée de traitement : demandes Répondues seulement (décision du 29.11.2026, ticket 21).
+  assert.deepEqual(recent.averageProcessingSeconds, { quick: 90, thorough: null });
   assert.equal(recent.averageWaitSeconds, 20);
   assert.equal(recent.failuresByReason.timeout, 1);
   assert.equal(recent.failuresByReason.dataTooLarge, 0);
@@ -117,8 +118,19 @@ test('chiffres globaux : 30 derniers jours et depuis le début, par statut, usag
   assert.equal(all.total, 5);
   assert.deepEqual(all.byStatus, { pending: 1, running: 0, answered: 2, failed: 2, cancelled: 0 });
   assert.deepEqual(all.byMode, { quick: 3, thorough: 2 });
-  assert.deepEqual(all.averageProcessingSeconds, { quick: 90, thorough: 600 });
+  assert.deepEqual(all.averageProcessingSeconds, { quick: 90, thorough: null });
   assert.equal(all.failuresByReason.dataTooLarge, 1);
+});
+
+test('chiffres globaux : durée de traitement des seules demandes Répondues, ni Échouées ni Annulées en cours (décision du 29.11.2026)', () => {
+  const stats = assistantStatistics([
+    group({ mode: 'thorough', processingSeconds: 300 }),
+    group({ status: 'failed', mode: 'thorough', failureReason: 'timeout', processingSeconds: 3600 }),
+    group({ status: 'cancelled', mode: 'thorough', processingSeconds: 60 }),
+  ]);
+  assert.equal(stats.sinceStart.averageProcessingSeconds.thorough, 300);
+  // Les trois comptent toujours dans les nombres de demandes.
+  assert.equal(stats.sinceStart.byMode.thorough, 3);
 });
 
 test('chiffres globaux : moyenne arrondie à la seconde (AS33)', () => {

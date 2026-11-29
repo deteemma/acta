@@ -172,6 +172,12 @@ Maquette de référence : branche jetable `prototype/assistant` (commits `c41ed2
   - attente moyenne dans la file (de la création au passage En cours) ;
   - nombre d'échecs par raison ;
   - en ce moment : demandes En attente et En cours.
+  - Décisions du 29.11.2026 (ticket 21) :
+    - une demande compte dans les 30 derniers jours si elle a été créée dans cette période ;
+    - l'attente moyenne porte sur les demandes passées En cours ; une demande Échouée dès sa prise en charge n'y compte pas ;
+    - la durée moyenne de traitement porte sur les demandes Répondues seulement ;
+    - les demandes par usage et par mode forment deux listes séparées, sans tableau croisé ;
+    - les chiffres passent par une fonction de la base qui ne livre que des agrégats (ADR 0025).
 - **AS34** — Les chiffres ne sont **jamais** donnés par personne ni par initiative, et l'administrateur n'a accès à aucune demande, ni contenu ni liste (AS9). Les chiffres sont calculés sur les demandes encore conservées : une demande effacée ou supprimée avec son initiative n'y compte plus, puisque l'effacement est sans trace (décision du 27.11.2026). Les chiffres peuvent donc baisser.
 
 ### Hermes et le traitement de fond (ADR 0022)

@@ -1,6 +1,6 @@
 # ADR-0025 — Chiffres globaux de l'assistant pour l'administrateur
 
-- **Statut** : proposé
+- **Statut** : accepté (validé par la responsable fonctionnelle le 29.11.2026)
 - **Date** : 2026-11-29
 
 ## Contexte
@@ -49,7 +49,9 @@ Options envisagées :
    personne ni par initiative.
 4. La durée de 30 jours est une règle de `@app/shared`
    (`ASSISTANT_STATISTICS_RECENT_DAYS`), transmise à la fonction par l'API. La
-   synthèse (totaux, moyennes) se fait dans `@app/shared` (`assistantStatistics`).
+   synthèse (totaux, moyennes) se fait dans `@app/shared` (`assistantStatistics`) :
+   la durée moyenne de traitement n'y retient que les demandes Répondues
+   (décision du 29.11.2026).
 5. `scripts/roles/35-administration-de-l-assistant.mjs` vérifie, par l'API et
    en base, que :
    - seul l'administrateur obtient les chiffres ;

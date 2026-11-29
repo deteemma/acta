@@ -107,7 +107,7 @@ export interface AssistantPeriodStatistics {
   byStatus: Record<AssistantRequestStatus, number>;
   byUsage: Record<AssistantUsage, number>;
   byMode: Record<AssistantMode, number>;
-  /** Du passage En cours à la fin, par mode. */
+  /** Du passage En cours à la fin, par mode, sur les demandes Répondues seulement. */
   averageProcessingSeconds: Record<AssistantMode, number | null>;
   /** De la création au passage En cours. */
   averageWaitSeconds: number | null;
@@ -140,8 +140,11 @@ function periodStatistics(groups: readonly AssistantStatisticsGroup[]): Assistan
     byUsage[g.usage] += g.requestCount;
     byMode[g.mode] += g.requestCount;
     if (g.status === 'failed' && g.failureReason) failuresByReason[g.failureReason] += g.requestCount;
-    processing[g.mode].sum += g.processingSeconds;
-    processing[g.mode].count += g.processedCount;
+    // Durée de traitement : demandes Répondues seulement (décision du 29.11.2026, ticket 21).
+    if (g.status === 'answered') {
+      processing[g.mode].sum += g.processingSeconds;
+      processing[g.mode].count += g.processedCount;
+    }
     waiting.sum += g.waitingSeconds;
     waiting.count += g.waitedCount;
   }
