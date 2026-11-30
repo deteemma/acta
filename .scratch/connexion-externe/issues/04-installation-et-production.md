@@ -10,7 +10,7 @@ Règles : [spécification](../spec.md) CE20, CE24 ; ADR-0026, ADR-0027.
 
 - [x] `INSTALL.md` : section Google et Microsoft complétée (Demande d'accès, onglet « Connexions », état initial selon `.env`).
 - [x] Production, en lecture seule (autorisée par la responsable fonctionnelle le 30.11.2026) : identifiants Google et Microsoft renseignés ou non ; comptes déjà liés à un fournisseur. Résultat consigné ici avant le déploiement.
-- [ ] Déploiement de la nouvelle version, après validation des tickets 01 à 03.
+- [x] Déploiement de la nouvelle version, après validation des tickets 01 à 03.
 
 ## Commentaires
 
@@ -44,3 +44,12 @@ Une seule connexion SSH, sans aucune écriture : lecture de `/opt/applications/a
 
 - Déploiement en version 1.3.0 : accordé.
 - Un fournisseur est « configuré » dès que son identifiant client (`GOOGLE_CLIENT_ID`, `MICROSOFT_CLIENT_ID`) est renseigné, même sans secret : fonctionnement du ticket 03 conservé (lecture de « ses identifiants » dans CE22 et CE24).
+
+### 30.11.2026 — Déploiement de la version 1.3.0
+
+- `connexion-externe` fusionnée dans `main` ; étiquette `v1.3.0` poussée, image publiée par `publier-image.yml`.
+- `deployer.sh acta 1.3.0` : sauvegarde `sauvegardes/acta-avant-1.3.0-20261130-135342.dump`, migrations 0050, 0051 et 0052 appliquées, « version 1.3.0 en service », assistant en service.
+- Realm réappliqué (ancienne copie du socle gardée dans `/tmp/acta-realm-avant-1.3.0.json`), puis API recréée : journal « Fournisseurs de connexion réappliqués à Keycloak », API en bonne santé, site joignable.
+- Contrôle dans Keycloak : `api-admin` a maintenant `manage-identity-providers` ; Google et Microsoft restent désactivés (non configurés).
+
+**À vérifier par la responsable sur https://acta.socle-eagtasq.fr** : connexion de l'administrateur inchangée ; onglets « Demandes d'accès » (aucune demande) et « Connexions » (Google et Microsoft « non configuré », interrupteurs grisés). La vraie connexion Google ou Microsoft demandera des identifiants OAuth dans `.env` (`INSTALL.md`, section 6).
