@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Première connexion Google ou Microsoft et page d'attente
 
-**Status:** ready-for-human (réalisé le 30.11.2026, validation de la responsable fonctionnelle attendue)
+**Status:** done (validé par la responsable fonctionnelle le 30.11.2026)
 
 Règles : [spécification](../spec.md) CE10 à CE18, CE29 ; ADR-0026.
 
