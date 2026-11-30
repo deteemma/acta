@@ -2,7 +2,7 @@
 
 **What to build:** La première connexion Google ou Microsoft d'une personne inconnue crée une Demande d'accès en attente, sans rattachement ni page de profil. La personne voit une page d'attente, sur le web et sur le mobile, et rien d'autre.
 
-**Status:** ready-for-human (réalisé le 30.11.2026, validation de la responsable fonctionnelle attendue)
+**Status:** done (validé par la responsable fonctionnelle le 30.11.2026)
 
 Règles : [spécification](../spec.md) CE1 à CE9, CE19, CE20, CE29 ; ADR-0026.
 
