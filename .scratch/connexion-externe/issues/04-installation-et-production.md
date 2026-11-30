@@ -39,3 +39,8 @@ Une seule connexion SSH, sans aucune écriture : lecture de `/opt/applications/a
 2. sur le serveur : `git fetch --tags && git checkout v1.3.0` (pour exécuter le `deployer.sh` de la nouvelle version), puis `APPLICATIONS_DIR=/opt/applications bash ./deployer.sh acta 1.3.0` détaché (sauvegarde, migrations 0050 à 0052, démarrage) ;
 3. copie de `keycloak/realm.json` dans le socle, `bash /opt/socle/scripts/appliquer-realm.sh acta /opt/applications/acta/.env`, puis `docker compose up -d --force-recreate api` ;
 4. contrôle : « version 1.3.0 en service », « Fournisseurs de connexion réappliqués à Keycloak » dans le journal de l'API, onglets « Demandes d'accès » et « Connexions » visibles.
+
+### 30.11.2026 — Décisions de la responsable fonctionnelle
+
+- Déploiement en version 1.3.0 : accordé.
+- Un fournisseur est « configuré » dès que son identifiant client (`GOOGLE_CLIENT_ID`, `MICROSOFT_CLIENT_ID`) est renseigné, même sans secret : fonctionnement du ticket 03 conservé (lecture de « ses identifiants » dans CE22 et CE24).
