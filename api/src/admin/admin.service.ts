@@ -158,7 +158,8 @@ async function orphanMembers(tx: Tx): Promise<OrphanMemberRow[]> {
   return rows;
 }
 
-function adminRefusal(refusal: AdminRefusal) {
+/** Réponse HTTP d'un refus de l'administration (comptes, Demandes d'accès, Fournisseurs de connexion). */
+export function adminRefusal(refusal: AdminRefusal) {
   switch (refusal) {
     case 'forbidden':
     case 'self':

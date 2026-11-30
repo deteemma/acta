@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { APP_ADMIN_ROLE, type AccountDto, type CreateAccountInput, IDENTITY_PROVIDERS } from '@app/shared';
+import { APP_ADMIN_ROLE, type AccountDto, type CreateAccountInput, IDENTITY_PROVIDERS, type IdentityProvider } from '@app/shared';
 import { AppConfig, type KeycloakAdminConfig } from '../config/app-config.js';
 
 /** Compte tel que Keycloak le connaît ; la trace d'acceptation vient de la base. */
@@ -105,6 +105,25 @@ export class KeycloakAdmin {
     await ensureOk(response);
     const links = (await response.json()) as { identityProvider: string }[];
     return links.map((link) => link.identityProvider);
+  }
+
+  /** Vrai si le compte a un mot de passe, même temporaire (CE26). */
+  async hasPassword(id: string): Promise<boolean> {
+    const credentials = await this.request<{ type: string }[]>(`/users/${encodeURIComponent(id)}/credentials`);
+    return credentials.some((credential) => credential.type === 'password');
+  }
+
+  /**
+   * Active ou désactive un Fournisseur de connexion du realm (ADR-0027), avec
+   * le rôle `manage-identity-providers` du compte technique. Les comptes, leurs
+   * liens au fournisseur et les sessions en cours ne changent pas (CE27).
+   */
+  async setIdentityProviderEnabled(alias: IdentityProvider, enabled: boolean): Promise<void> {
+    const path = `/identity-provider/instances/${encodeURIComponent(alias)}`;
+    // Représentation complète : le secret, renvoyé masqué, est conservé tel quel par Keycloak.
+    const provider = await this.request<{ enabled?: boolean }>(path);
+    if (provider.enabled === enabled) return;
+    await this.request(path, { method: 'PUT', body: JSON.stringify({ ...provider, enabled }) });
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<void> {

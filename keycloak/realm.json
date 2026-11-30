@@ -91,7 +91,7 @@
       "enabled": true,
       "serviceAccountClientId": "api-admin",
       "clientRoles": {
-        "realm-management": ["view-users", "manage-users", "view-realm"]
+        "realm-management": ["view-users", "manage-users", "view-realm", "manage-identity-providers"]
       }
     }
   ],

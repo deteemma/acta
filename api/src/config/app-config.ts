@@ -1,5 +1,5 @@
 // Le module ne connaît le socle que par ses variables d'environnement (ADR-0007).
-import { type AssistantConnection, assistantConnection } from '@app/shared';
+import { type AssistantConnection, assistantConnection, IDENTITY_PROVIDERS, type IdentityProvider } from '@app/shared';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -12,6 +12,10 @@ const envSchema = z.object({
   OIDC_AUDIENCE: z.string().min(1).default('api'),
   // Secret du compte technique « api-admin » (administration des comptes, ticket 05).
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
+  // Identifiants des Fournisseurs de connexion (ADR-0027) : vides = « non configuré »,
+  // comme le décide scripts/appliquer-realm.sh du socle. Le secret reste à Keycloak.
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  MICROSOFT_CLIENT_ID: z.string().default(''),
   WEB_DIST_DIR: z.string().optional(),
   COMPOSE_PROFILES: z.string().default(''),
   // Instance Hermes d'ACTA (AS35, ADR-0022) ; vides = assistant absent (AS25).
@@ -41,6 +45,8 @@ export class AppConfig {
   readonly keycloakAdmin: KeycloakAdminConfig | null;
   /** Null : assistant non installé (AS25). */
   readonly assistant: AssistantConnection | null;
+  /** Fournisseurs de connexion dont les identifiants sont dans .env (CE22). */
+  readonly configuredProviders: ReadonlySet<IdentityProvider>;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     const parsed = envSchema.parse(env);
@@ -57,6 +63,8 @@ export class AppConfig {
       ? keycloakAdminConfig(this.oidcJwksUrl, parsed.KEYCLOAK_ADMIN_CLIENT_SECRET)
       : null;
     this.assistant = assistantConnection(parsed.HERMES_URL, parsed.HERMES_API_KEY);
+    const clientIds = { google: parsed.GOOGLE_CLIENT_ID, microsoft: parsed.MICROSOFT_CLIENT_ID } satisfies Record<IdentityProvider, string>;
+    this.configuredProviders = new Set(IDENTITY_PROVIDERS.filter((alias) => clientIds[alias].trim() !== ''));
   }
 }
 

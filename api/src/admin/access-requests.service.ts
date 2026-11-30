@@ -1,16 +1,16 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   type AccessRequestDecision,
   type AccessRequestDto,
   type AccessRequestListDto,
   type AccessRequestStatus,
-  type AdminRefusal,
   checkAccessRequestDecision,
   sortAccessRequests,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { DatabaseService } from '../db/database.service.js';
 import { isConstraintViolation } from '../db/pg-errors.js';
+import { adminRefusal } from './admin.service.js';
 import { KeycloakAdmin } from './keycloak-admin.service.js';
 
 /**
@@ -55,7 +55,7 @@ export class AccessRequestsService {
     // État actuel dans Keycloak : le jeton de l'auteur peut dater d'avant le retrait de son rôle (CE13).
     const [accounts, status] = await Promise.all([this.keycloak.listAccounts(), this.statusOf(adminId, accountId)]);
     const refusal = checkAccessRequestDecision(accounts, adminId, status, decision);
-    if (refusal) throw decisionRefusal(refusal);
+    if (refusal) throw adminRefusal(refusal);
     try {
       await this.database.asAdmin(adminId, async (tx) => {
         await sql`SELECT ${sql.raw(FUNCTIONS[decision])}(${accountId})`.execute(tx);
@@ -65,9 +65,9 @@ export class AccessRequestsService {
     } catch (error) {
       // Décision concurrente d'un autre administrateur entre la lecture et l'écriture.
       if (isConstraintViolation(error, 'access_request_unknown')) throw new NotFoundException();
-      if (isConstraintViolation(error, 'access_request_not_pending')) throw decisionRefusal('requestNotPending');
-      if (isConstraintViolation(error, 'access_request_not_refused')) throw decisionRefusal('requestNotRefused');
-      if (isConstraintViolation(error, 'app_user_email_key')) throw decisionRefusal('accountExists');
+      if (isConstraintViolation(error, 'access_request_not_pending')) throw adminRefusal('requestNotPending');
+      if (isConstraintViolation(error, 'access_request_not_refused')) throw adminRefusal('requestNotRefused');
+      if (isConstraintViolation(error, 'app_user_email_key')) throw adminRefusal('accountExists');
       throw error;
     }
   }
@@ -87,8 +87,3 @@ const FUNCTIONS = {
   delete: 'admin_delete_access_request',
 } as const satisfies Record<AccessRequestDecision, string>;
 
-function decisionRefusal(refusal: AdminRefusal) {
-  return refusal === 'forbidden'
-    ? new ForbiddenException({ statusCode: 403, refusal })
-    : new ConflictException({ statusCode: 409, refusal });
-}

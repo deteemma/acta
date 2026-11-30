@@ -1,4 +1,4 @@
-import { assert, check, call, asUserInDb, login, alice, admin, code, env, pg } from './commun.mjs';
+import { assert, check, call, asUserInDb, login, alice, admin, code, env, pg, keycloak } from './commun.mjs';
 import { initiativeId } from './01-initiatives.mjs';
 
 // Demande d'accès à la première connexion Google ou Microsoft (ADR-0026,
@@ -9,28 +9,6 @@ import { initiativeId } from './01-initiatives.mjs';
 console.log('\nDemandes d’accès — première connexion Google ou Microsoft');
 
 const RUN = Date.now().toString(36);
-const KEYCLOAK = env.OIDC_JWKS_URL.replace(/\/realms\/([^/]+)\/protocol\/openid-connect\/certs$/, '');
-const REALM = /\/realms\/([^/]+)\//.exec(env.OIDC_JWKS_URL)[1];
-let adminToken;
-async function keycloak(method, path, body) {
-  if (!adminToken) {
-    const response = await fetch(`${KEYCLOAK}/realms/${REALM}/protocol/openid-connect/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'client_credentials', client_id: 'api-admin', client_secret: env.KEYCLOAK_ADMIN_CLIENT_SECRET }),
-    });
-    assert.equal(response.status, 200, 'jeton du compte technique api-admin');
-    adminToken = (await response.json()).access_token;
-  }
-  const response = await fetch(`${KEYCLOAK}/admin/realms/${REALM}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${adminToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : undefined };
-}
-
 const created = [];
 async function providerAccount(provider, prefix) {
   const email = `${prefix}-${RUN}@${provider}.test`;

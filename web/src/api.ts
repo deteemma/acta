@@ -1,6 +1,9 @@
 import type {
   AccessRequestDecision,
   AccessRequestListDto,
+  DeactivationImpactDto,
+  IdentityProvider,
+  IdentityProviderDto,
   AdmissionDto,
   AccountDto,
   AssistantRequestDto,
@@ -465,6 +468,11 @@ export const api = {
     }),
   listAccounts: () => request<AccountDto[]>('/admin/accounts'),
   listAccessRequests: () => request<AccessRequestListDto>('/admin/access-requests'),
+  listIdentityProviders: () => request<IdentityProviderDto[]>('/admin/identity-providers'),
+  identityProviderImpact: (alias: IdentityProvider) =>
+    request<DeactivationImpactDto>(`/admin/identity-providers/${alias}/impact`),
+  setIdentityProviderEnabled: (alias: IdentityProvider, enabled: boolean) =>
+    request<void>(`/admin/identity-providers/${alias}/enabled`, { method: enabled ? 'PUT' : 'DELETE' }),
   decideAccessRequest: (accountId: string, decision: AccessRequestDecision) =>
     decision === 'delete'
       ? request<void>(`/admin/access-requests/${encodeURIComponent(accountId)}`, { method: 'DELETE' })

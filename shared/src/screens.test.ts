@@ -255,6 +255,7 @@ test('l’administration a son adresse, et chacun de ses onglets ; Comptes est l
   const cases = [
     [{ kind: 'admin', tab: 'accounts' }, '/admin'],
     [{ kind: 'admin', tab: 'access-requests' }, '/admin/access-requests'],
+    [{ kind: 'admin', tab: 'connections' }, '/admin/connections'],
     [{ kind: 'admin', tab: 'orphans' }, '/admin/orphans'],
     [{ kind: 'admin', tab: 'references' }, '/admin/references'],
     [{ kind: 'admin', tab: 'statuses' }, '/admin/statuses'],

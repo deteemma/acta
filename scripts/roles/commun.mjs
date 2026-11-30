@@ -99,3 +99,26 @@ export async function savePage(user, path, body) {
   const { revisionId } = (await call(user, 'GET', path)).body;
   return call(user, 'PATCH', path, { baseRevisionId: revisionId, ...body });
 }
+
+/** API d'administration de Keycloak, avec le compte technique api-admin (jeton gardé). */
+const KEYCLOAK = env.OIDC_JWKS_URL.replace(/\/realms\/([^/]+)\/protocol\/openid-connect\/certs$/, '');
+const REALM = /\/realms\/([^/]+)\//.exec(env.OIDC_JWKS_URL)[1];
+let keycloakToken;
+export async function keycloak(method, path, body) {
+  if (!keycloakToken) {
+    const response = await fetch(`${KEYCLOAK}/realms/${REALM}/protocol/openid-connect/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'client_credentials', client_id: 'api-admin', client_secret: env.KEYCLOAK_ADMIN_CLIENT_SECRET }),
+    });
+    assert.equal(response.status, 200, 'jeton du compte technique api-admin');
+    keycloakToken = (await response.json()).access_token;
+  }
+  const response = await fetch(`${KEYCLOAK}/admin/realms/${REALM}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${keycloakToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : undefined };
+}

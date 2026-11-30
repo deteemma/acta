@@ -1,5 +1,6 @@
 // Administration (ticket 05, ADR-0005), dans la zone de droite, un onglet par
-// adresse (navigation par arborescence, N3 et N12) : comptes de Keycloak, initiatives sans
+// adresse (navigation par arborescence, N3 et N12) : comptes de Keycloak, demandes d'accès
+// (admin-access-requests.tsx), connexions (admin-connections.tsx), initiatives sans
 // propriétaire actif, acronymes des références (ticket 09), statuts d'exigence
 // (ticket 11), types de ticket et leurs statuts (ticket 29, admin-ticket-types.tsx),
 // modèles de page (ticket 30, admin-page-templates.tsx), limite de pièces jointes
@@ -39,6 +40,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { adminRefusalError, ErrorMessage, toUiError, type UiError } from './errors';
 import { AccessRequestsSection, useAccessRequestDecided } from './admin-access-requests';
+import { ConnectionsSection } from './admin-connections';
 import { AssistantAdminSection } from './admin-assistant';
 import { AttachmentQuotaSection } from './admin-attachment-quota';
 import { isAssistantInstalled } from './auth';
@@ -70,6 +72,7 @@ const accountName = (account: AccountDto) =>
 const TAB_LABELS = {
   accounts: 'admin.accounts',
   'access-requests': 'admin.accessRequests',
+  connections: 'admin.connections',
   orphans: 'admin.orphansTab',
   references: 'admin.references',
   statuses: 'admin.requirementStatuses',
@@ -127,6 +130,9 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
       </div>
       <div {...section('access-requests')}>
         <AccessRequestsSection onCount={setRequestCount} />
+      </div>
+      <div {...section('connections')}>
+        <ConnectionsSection />
       </div>
       <div {...section('orphans')}>
         <OrphanInitiativesSection onCount={setOrphanCount} />

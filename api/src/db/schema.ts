@@ -52,6 +52,19 @@ export interface AccessRequestTable {
   decided_at: ColumnType<Date | null, undefined, never>;
 }
 
+/**
+ * Choix d'un administrateur pour un Fournisseur de connexion (migration 0052,
+ * ADR-0027). Lu par l'administrateur seulement ; écrit par
+ * admin_set_identity_provider.
+ */
+export interface IdentityProviderSettingTable {
+  alias: ColumnType<string, never, never>;
+  enabled: ColumnType<boolean, never, never>;
+  updated_by: ColumnType<string, never, never>;
+  updated_by_name: ColumnType<string, never, never>;
+  updated_at: ColumnType<Date, never, never>;
+}
+
 export interface AppUserTable {
   id: string;
   email: string | null;
@@ -570,6 +583,7 @@ export interface Database {
   agile_technique: AgileTechniqueTable;
   agile_technique_horizon: AgileTechniqueHorizonTable;
   access_request: AccessRequestTable;
+  identity_provider_setting: IdentityProviderSettingTable;
   app_settings: AppSettingsTable;
   app_user: AppUserTable;
   assistant_request: AssistantRequestTable;
