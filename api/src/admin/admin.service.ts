@@ -12,7 +12,7 @@ import {
 import { sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation } from '../db/pg-errors.js';
-import { KeycloakAdmin } from './keycloak-admin.service.js';
+import { KeycloakAdmin, type KeycloakAccount } from './keycloak-admin.service.js';
 
 interface OrphanMemberRow {
   initiative_id: string;
@@ -40,12 +40,33 @@ export class AdminService {
 
   /** Comptes des Utilisateurs : une personne qui a une Demande d'accès n'en est pas un (CE9). */
   async listAccounts(adminId: string): Promise<AccountDto[]> {
-    const [accounts, requests] = await Promise.all([
+    const [accounts, applicants] = await Promise.all([
       this.keycloak.listAccounts(),
-      this.database.asAdmin(adminId, (tx) => tx.selectFrom('access_request').select('account_id').execute()),
+      this.database.asAdmin(adminId, async (tx) =>
+        new Set((await tx.selectFrom('access_request').select('account_id').execute()).map((r) => r.account_id)),
+      ),
     ]);
-    const applicants = new Set(requests.map((r) => r.account_id));
-    return accounts.filter((a) => !applicants.has(a.id));
+    return this.withAcceptance(adminId, accounts.filter((a) => !applicants.has(a.id)));
+  }
+
+  /** Un compte, avec sa trace d'acceptation. */
+  private async account(adminId: string, accountId: string): Promise<AccountDto> {
+    const [account] = await this.withAcceptance(adminId, [await this.keycloak.getAccount(accountId)]);
+    if (!account) throw new NotFoundException();
+    return account;
+  }
+
+  /** Ajoute aux comptes de Keycloak la trace de l'acceptation de leur Demande d'accès (CE14). */
+  private async withAcceptance(adminId: string, accounts: KeycloakAccount[]): Promise<AccountDto[]> {
+    const accepted = await this.database.asAdmin(adminId, async (tx) => {
+      const { rows } = await sql<{ id: string; accepted_by_name: string | null; accepted_at: Date }>`
+        SELECT * FROM admin_accepted_users()`.execute(tx);
+      return new Map(rows.map((r) => [r.id, r]));
+    });
+    return accounts.map((a) => {
+      const row = accepted.get(a.id);
+      return { ...a, acceptedByName: row?.accepted_by_name ?? null, acceptedAt: row?.accepted_at.toISOString() ?? null };
+    });
   }
 
   /** Le courriel d'une Demande d'accès est réservé (CE8) : refus dédié, avant Keycloak. */
@@ -58,7 +79,7 @@ export class AdminService {
         .executeTakeFirst(),
     );
     if (reserved) throw new ConflictException({ statusCode: 409, refusal: 'emailReserved' satisfies AdminRefusal });
-    return this.keycloak.getAccount(await this.keycloak.createAccount(input));
+    return this.account(adminId, await this.keycloak.createAccount(input));
   }
 
   /**
@@ -89,7 +110,7 @@ export class AdminService {
     } else {
       await this.keycloak.setAdmin(accountId, input.isAdmin);
     }
-    return this.keycloak.getAccount(accountId);
+    return this.account(adminId, accountId);
   }
 
   listOrphanInitiatives(adminId: string): Promise<OrphanInitiativeDto[]> {

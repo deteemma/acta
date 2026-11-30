@@ -1,4 +1,6 @@
 import type {
+  AccessRequestDecision,
+  AccessRequestListDto,
   AdmissionDto,
   AccountDto,
   AssistantRequestDto,
@@ -462,6 +464,11 @@ export const api = {
       body: JSON.stringify(input),
     }),
   listAccounts: () => request<AccountDto[]>('/admin/accounts'),
+  listAccessRequests: () => request<AccessRequestListDto>('/admin/access-requests'),
+  decideAccessRequest: (accountId: string, decision: AccessRequestDecision) =>
+    decision === 'delete'
+      ? request<void>(`/admin/access-requests/${encodeURIComponent(accountId)}`, { method: 'DELETE' })
+      : request<void>(`/admin/access-requests/${encodeURIComponent(accountId)}/${decision}`, { method: 'POST' }),
   createAccount: (input: CreateAccountInput) =>
     request<AccountDto>('/admin/accounts', { method: 'POST', body: JSON.stringify(input) }),
   updateAccount: (id: string, input: UpdateAccountInput) =>

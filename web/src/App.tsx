@@ -1,4 +1,5 @@
 import {
+  type AccessRequestStatus,
   type AdmissionDto,
   type AnalysisObjectRef,
   type BabokDto,
@@ -13,6 +14,7 @@ import type { User } from 'oidc-client-ts';
 import { BookOpen, ListChecks, LogOut, MessagesSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CreateActionDialog } from './actions';
+import { PendingCount, usePendingAccessRequests } from './admin-access-requests';
 import { PageTemplateScreen } from './admin-page-templates';
 import { AdminScreen } from './admin-screen';
 import { AlertsButton, AlertsScreen, useMyAlerts } from './alerts';
@@ -42,12 +44,12 @@ import { CreateTicketDialog } from './ticket-screen';
 
 /** `admission` : celle de la personne connectée, null sans connexion. */
 export function App({ user, admission }: { user: User | null; admission: AdmissionDto | null }) {
-  // Demande d'accès non acceptée (ADR-0026, CE6) : la page d'attente seule. La
-  // langue reste celle du navigateur : l'API refuse le reste à la personne.
+  // Demande d'accès en attente ou refusée (ADR-0026, CE6, CE15) : sa page seule.
+  // La langue reste celle du navigateur : l'API refuse le reste à la personne.
   if (user && admission && admission.status !== 'admitted') {
     return (
       <I18nProvider signedIn={false}>
-        <AdmissionPending email={admission.email} />
+        <AdmissionPage status={admission.status} email={admission.email} />
       </I18nProvider>
     );
   }
@@ -58,15 +60,18 @@ export function App({ user, admission }: { user: User | null; admission: Admissi
   );
 }
 
-/** Page d'attente (CE6) : même présentation que l'accueil, avec « Se déconnecter ». */
-function AdmissionPending({ email }: { email: string | null }) {
+/**
+ * Page d'attente (CE6) ou de refus (CE15) : même présentation que l'accueil,
+ * avec « Se déconnecter ».
+ */
+function AdmissionPage({ status, email }: { status: AccessRequestStatus; email: string | null }) {
   const { t } = useI18n();
   return (
     <main className="signed-out">
       <div className="signed-out-text">
         <Logotype />
-        <h1>{t('admission.pending.title')}</h1>
-        <p>{t('admission.pending.message')}</p>
+        <h1>{t(`admission.${status}.title`)}</h1>
+        <p>{t(`admission.${status}.message`)}</p>
         {email && <p className="tagline">{t('admission.email', { email })}</p>}
         <div className="signed-out-buttons">
           <button type="button" className="primary" onClick={() => void logout()}>
@@ -187,6 +192,8 @@ function Shell({ user }: { user: User }) {
   const alerts = useMyAlerts(me, actionsVersion);
   // Avis non lus, toutes initiatives confondues (AS23) ; null sans assistant installé (AS25).
   const unreadAdvice = useUnreadAdvice();
+  // Demandes d'accès en attente, sur l'entrée « Administration » (CE12).
+  const pendingRequests = usePendingAccessRequests(me?.isAdmin === true);
   const narrow = useMediaQuery(NARROW_SHELL);
   const [navHidden, setNavHidden] = useState(() => readNavHidden());
   const [treeOpen, setTreeOpen] = useState(false);
@@ -481,6 +488,7 @@ function Shell({ user }: { user: User }) {
                   >
                     <Settings2 />
                     {t('admin.open')}
+                    <PendingCount count={pendingRequests} />
                   </button>
                 )}
               </div>

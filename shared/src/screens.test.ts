@@ -254,6 +254,7 @@ test('un principe, un horizon ou une technique agile a sa propre adresse, par so
 test('l’administration a son adresse, et chacun de ses onglets ; Comptes est l’onglet de l’adresse nue', () => {
   const cases = [
     [{ kind: 'admin', tab: 'accounts' }, '/admin'],
+    [{ kind: 'admin', tab: 'access-requests' }, '/admin/access-requests'],
     [{ kind: 'admin', tab: 'orphans' }, '/admin/orphans'],
     [{ kind: 'admin', tab: 'references' }, '/admin/references'],
     [{ kind: 'admin', tab: 'statuses' }, '/admin/statuses'],

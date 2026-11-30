@@ -18,6 +18,8 @@ import { TicketsController } from './tickets/tickets.controller.js';
 import { TicketsService } from './tickets/tickets.service.js';
 import { AdminController } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
+import { AccessRequestsController } from './admin/access-requests.controller.js';
+import { AccessRequestsService } from './admin/access-requests.service.js';
 import { ReferenceCategoriesController } from './admin/reference-categories.controller.js';
 import { ReferenceCategoriesService } from './admin/reference-categories.service.js';
 import { KeycloakAdmin } from './admin/keycloak-admin.service.js';
@@ -74,6 +76,7 @@ import { UsersService } from './users/users.service.js';
     AdminAssistantController,
     TicketsController,
     AdminController,
+    AccessRequestsController,
     AdminRequirementStatusesController,
     AdminTicketTypesController,
     BabokController,
@@ -103,6 +106,7 @@ import { UsersService } from './users/users.service.js';
     InitiativeRoleGuard,
     KeycloakAdmin,
     AdminService,
+    AccessRequestsService,
     BabokService,
     ActionsService,
     LinksService,

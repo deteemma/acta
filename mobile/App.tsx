@@ -160,14 +160,14 @@ function Main({ config }: { config: PublicConfigDto }) {
   }
 
   if (admission.status !== 'admitted') {
-    // Page d'attente (CE6) : même présentation que l'accueil, avec « Se déconnecter ».
+    // Page d'attente (CE6) ou de refus (CE15) : même présentation que l'accueil, avec « Se déconnecter ».
     return (
       <View style={styles.signedOut}>
         <Logotype large />
         <Text style={styles.waitingTitle} accessibilityRole="header">
-          {t('admission.pending.title')}
+          {t(`admission.${admission.status}.title`)}
         </Text>
-        <Text>{t('admission.pending.message')}</Text>
+        <Text>{t(`admission.${admission.status}.message`)}</Text>
         {admission.email && <Text style={styles.tagline}>{t('admission.email', { email: admission.email })}</Text>}
         <Pressable style={ui.primary} onPress={() => void auth.logout()} accessibilityRole="button">
           <Text style={ui.primaryText}>{t('auth.logout')}</Text>

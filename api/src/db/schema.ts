@@ -1,6 +1,7 @@
 // Types Kysely des tables (voir api/migrations). À tenir à jour avec les migrations.
 import type { ColumnType, Generated } from 'kysely';
 import type {
+  AccessRequestStatus,
   AnalysisApproach,
   AssistantCancellationReason,
   AssistantFailureReason,
@@ -35,14 +36,20 @@ type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 /** Colonne facultative : absente à l'insertion. */
 type Optional<T> = ColumnType<T | null, T | null | undefined, T | null>;
 
-/** Demande d'accès d'une personne arrivée par Google ou Microsoft (migration 0050, ADR-0026). */
+/**
+ * Demande d'accès d'une personne arrivée par Google ou Microsoft (migrations 0050
+ * et 0051, ADR-0026). Décision écrite par les fonctions admin_* seulement.
+ */
 export interface AccessRequestTable {
   account_id: string;
   email: string | null;
   display_name: string | null;
   provider: string;
-  status: Generated<'pending'>;
+  status: ColumnType<AccessRequestStatus, 'pending' | undefined, never>;
   created_at: Generated<Date>;
+  decided_by: ColumnType<string | null, undefined, never>;
+  decided_by_name: ColumnType<string | null, undefined, never>;
+  decided_at: ColumnType<Date | null, undefined, never>;
 }
 
 export interface AppUserTable {
@@ -56,6 +63,9 @@ export interface AppUserTable {
   alerts_seen_keys: Generated<string[] | null>;
   /** Compte désactivé dans Keycloak ; écrit par admin_set_user_deactivated (migration 0007). */
   deactivated_at: ColumnType<Date | null, undefined, never>;
+  /** Acceptation de sa Demande d'accès ; écrits par admin_accept_access_request (migration 0051). */
+  accepted_by_name: ColumnType<string | null, undefined, never>;
+  accepted_at: ColumnType<Date | null, undefined, never>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }

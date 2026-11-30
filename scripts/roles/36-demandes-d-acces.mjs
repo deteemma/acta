@@ -62,10 +62,11 @@ await check('premier passage d’un compte Google : Demande d’accès en attent
   assert.ok(Math.abs(request.created_at.getTime() - before) < 60_000);
   assert.equal(await isUser(applicant.id), false);
 });
+const msApplicant = {};
 await check('premier passage d’un compte Microsoft : Demande d’accès du fournisseur « microsoft »', async () => {
-  const m = await providerAccount('microsoft', 'candidat-ms');
-  assert.equal((await call(m, 'GET', '/admission')).body.status, 'pending');
-  assert.equal((await requestOf(m.id))?.provider, 'microsoft');
+  Object.assign(msApplicant, await providerAccount('microsoft', 'candidat-ms'));
+  assert.equal((await call(msApplicant, 'GET', '/admission')).body.status, 'pending');
+  assert.equal((await requestOf(msApplicant.id))?.provider, 'microsoft');
 });
 await check('la personne en attente : toute autre route lui répond 403, et elle ne devient pas Utilisateur', async () => {
   const attempts = [
@@ -163,6 +164,126 @@ await check('compte supprimé de Keycloak, jeton encore valide : 401, aucune dem
   assert.equal((await keycloak('DELETE', `/users/${ghost.id}`)).status, 204);
   assert.equal((await call(ghost, 'GET', '/admission')).status, 401);
   assert.equal(await requestOf(ghost.id), undefined);
+});
+
+// Décision de l'administrateur (connexion-externe ticket 02).
+console.log('\nDemandes d’accès — décision de l’administrateur');
+const requests = '/admin/access-requests';
+const decide = (user, person, decision) =>
+  decision === 'delete'
+    ? call(user, 'DELETE', `${requests}/${person.id}`)
+    : call(user, 'POST', `${requests}/${person.id}/${decision}`);
+const listed = async () => (await call(admin, 'GET', requests)).body;
+
+await check('alice (non administratrice) ne voit ni ne décide les demandes : 403', async () => {
+  assert.equal((await call(alice, 'GET', requests)).status, 403);
+  for (const decision of ['accept', 'refuse', 'delete']) {
+    assert.equal((await decide(alice, applicant, decision)).status, 403, decision);
+  }
+  assert.equal((await requestOf(applicant.id))?.status, 'pending');
+});
+await check('la personne en attente ne décide pas de sa propre demande : 403', async () => {
+  assert.equal((await decide(applicant, applicant, 'accept')).status, 403);
+});
+await check('admin liste les demandes en attente : courriel, nom, fournisseur, date ; plus anciennes d’abord', async () => {
+  const { pending, refused } = await listed();
+  const mine = pending.filter((r) => [applicant.id, msApplicant.id].includes(r.accountId));
+  assert.deepEqual(mine.map((r) => r.accountId), [applicant.id, msApplicant.id]);
+  assert.equal(mine[0].email, applicant.email);
+  assert.equal(mine[0].displayName, 'Nom google');
+  assert.equal(mine[0].provider, 'google');
+  assert.equal(mine[1].provider, 'microsoft');
+  assert.equal(mine[0].decidedAt, null);
+  assert.ok(!refused.some((r) => r.accountId === applicant.id));
+});
+await check('demande inconnue : 404', async () => {
+  assert.equal((await decide(admin, { id: `inconnue-${RUN}` }, 'accept')).status, 404);
+});
+await check('une demande en attente ne se supprime pas : 409 requestNotRefused', async () => {
+  const r = await decide(admin, msApplicant, 'delete');
+  assert.equal(r.status, 409);
+  assert.equal(r.body.refusal, 'requestNotRefused');
+  assert.equal((await keycloak('GET', `/users/${msApplicant.id}`)).status, 200);
+});
+await check('admin refuse : la demande reste, refusée, avec son auteur et sa date ; la personne voit « refused »', async () => {
+  assert.equal((await decide(admin, applicant, 'refuse')).status, 204);
+  const { refused } = await listed();
+  const request = refused.find((r) => r.accountId === applicant.id);
+  assert.equal(request?.status, 'refused');
+  assert.ok(request.decidedByName);
+  assert.ok(Math.abs(Date.parse(request.decidedAt) - Date.now()) < 60_000);
+  assert.deepEqual((await call(applicant, 'GET', '/admission')).body, { status: 'refused', email: applicant.email });
+  assert.equal((await call(applicant, 'GET', '/initiatives')).status, 403);
+});
+await check('une demande refusée ne se refuse plus : 409 requestNotPending', async () => {
+  const r = await decide(admin, applicant, 'refuse');
+  assert.equal(r.status, 409);
+  assert.equal(r.body.refusal, 'requestNotPending');
+});
+await check('administrateur au rôle retiré, avec son ancien jeton : 403, la demande reste', async () => {
+  const bruno = await login('bruno');
+  const brunoId = bruno.sub;
+  assert.equal((await call(admin, 'PATCH', `/admin/accounts/${brunoId}`, { isAdmin: true })).status, 200);
+  const staleBruno = await login('bruno');
+  assert.equal((await call(admin, 'PATCH', `/admin/accounts/${brunoId}`, { isAdmin: false })).status, 200);
+  const r = await decide(staleBruno, msApplicant, 'accept');
+  assert.equal(r.status, 403);
+  assert.equal((await requestOf(msApplicant.id))?.status, 'pending');
+});
+await check('RLS : hors des routes d’administration, les fonctions de décision sont refusées, même à admin', async () => {
+  for (const fn of ['admin_accept_access_request', 'admin_refuse_access_request', 'admin_delete_access_request']) {
+    await assert.rejects(asUserInDb(admin.sub, `SELECT ${fn}($1)`, [msApplicant.id]), /administrateur/, fn);
+  }
+  await assert.rejects(asUserInDb(admin.sub, `SELECT * FROM admin_accepted_users()`), /administrateur/);
+  assert.equal(
+    (await asUserInDb(admin.sub, `UPDATE access_request SET status = 'refused' WHERE account_id = $1`, [msApplicant.id], { admin: true })).rowCount,
+    0,
+  );
+});
+await check('admin accepte une demande refusée : la personne devient Utilisateur, entre aussitôt, sans initiative ni rôle', async () => {
+  assert.equal((await decide(admin, applicant, 'accept')).status, 204);
+  assert.equal(await requestOf(applicant.id), undefined);
+  assert.equal(await isUser(applicant.id), true);
+  assert.deepEqual((await call(applicant, 'GET', '/admission')).body, { status: 'admitted' });
+  const initiatives = await call(applicant, 'GET', '/initiatives');
+  assert.equal(initiatives.status, 200);
+  assert.deepEqual(initiatives.body, []);
+  assert.equal((await call(applicant, 'GET', '/me')).body.isAdmin, false);
+});
+await check('le compte accepté apparaît dans « Comptes » : mention « google », « admis le … par … »', async () => {
+  const account = (await call(admin, 'GET', '/admin/accounts')).body.find((a) => a.id === applicant.id);
+  assert.equal(account?.provider, 'google');
+  assert.ok(account.acceptedByName);
+  assert.ok(Math.abs(Date.parse(account.acceptedAt) - Date.now()) < 60_000);
+  const plain = (await call(admin, 'GET', '/admin/accounts')).body.find((a) => a.id === alice.sub);
+  assert.equal(plain.provider, null);
+  assert.equal(plain.acceptedAt, null);
+});
+await check('l’Utilisateur accepté peut aussitôt être invité dans une initiative', async () => {
+  const own = await call(alice, 'POST', '/initiatives', { code: `${code.slice(0, 8)}DB`, name: 'Accepté invité' });
+  assert.equal(own.status, 201);
+  try {
+    const r = await call(alice, 'POST', `/initiatives/${own.body.id}/members`, { email: applicant.email, role: 'reader' });
+    assert.equal(r.status, 204, JSON.stringify(r.body));
+    const members = (await call(alice, 'GET', `/initiatives/${own.body.id}/members`)).body;
+    assert.ok(members.some((m) => m.userId === applicant.id));
+  } finally {
+    assert.equal((await call(alice, 'DELETE', `/initiatives/${own.body.id}`)).status, 204);
+  }
+});
+await check('admin accepte une demande Microsoft en attente : 204', async () => {
+  assert.equal((await decide(admin, msApplicant, 'accept')).status, 204);
+  assert.deepEqual((await call(msApplicant, 'GET', '/admission')).body, { status: 'admitted' });
+});
+await check('admin supprime une demande refusée : la demande et le compte Keycloak disparaissent, le courriel est libéré', async () => {
+  const gone = await providerAccount('google', 'supprime');
+  assert.equal((await call(gone, 'GET', '/admission')).body.status, 'pending');
+  assert.equal((await decide(admin, gone, 'refuse')).status, 204);
+  assert.equal((await decide(admin, gone, 'delete')).status, 204);
+  assert.equal(await requestOf(gone.id), undefined);
+  assert.equal((await keycloak('GET', `/users/${gone.id}`)).status, 404);
+  assert.equal((await keycloak('GET', `/users?email=${encodeURIComponent(gone.email)}&exact=true`)).body.length, 0);
+  assert.equal((await call(gone, 'GET', '/admission')).status, 401);
 });
 
 /** Insertion validée (hors du ROLLBACK de asUserInDb), soumise à la RLS. */

@@ -58,12 +58,13 @@ export type BabokTab = (typeof BABOK_TABS)[number];
 /** Onglet de l'Extension Agile. */
 export const isAgileBabokTab = (tab: BabokTab): boolean => (AGILE_BABOK_TABS as readonly string[]).includes(tab);
 /**
- * Onglets de l'administration : Comptes, Initiatives sans propriétaire,
+ * Onglets de l'administration : Comptes, Demandes d'accès, Initiatives sans propriétaire,
  * Acronymes, Statuts d'exigence, Types de ticket, Modèles de page, Pièces jointes,
  * Assistant (seulement si l'assistant est installé, AS25 et AS32).
  */
 export const ADMIN_TABS = [
   'accounts',
+  'access-requests',
   'orphans',
   'references',
   'statuses',
