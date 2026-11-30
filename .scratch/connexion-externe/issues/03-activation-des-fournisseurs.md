@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Décision de l'administrateur sur les Demandes d'accès
 
-**Status:** ready-for-human (à valider par la responsable fonctionnelle)
+**Status:** done (validé par la responsable fonctionnelle le 30.11.2026)
 
 Règles : [spécification](../spec.md) CE21 à CE30 ; ADR-0027.
 
