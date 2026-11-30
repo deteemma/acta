@@ -7,7 +7,6 @@ import type {
   AssistantMode,
   OfferedAssistantUsage,
   PageAssistantUsage,
-  ReadingAssistantUsage,
   RequirementAssistantUsage,
 } from './assistant-requests.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
@@ -544,10 +543,13 @@ export interface HermesRunRequest {
 /** Session Hermes d'une demande. */
 export const hermesSessionId = (requestId: string) => `acta-${requestId}`;
 
-/** Ce que porte le message : les données lues, ou la question libre, qui n'en transmet aucune (AS11). */
+/**
+ * Ce que porte le message : les données lues, ou la question libre, avec les
+ * données que l'auteur y a jointes (AS42), ou sans aucune (AS11).
+ */
 export type HermesRunContent =
   | {
-      usage: Exclude<ReadingAssistantUsage & OfferedAssistantUsage, PageAssistantUsage | ActionAssistantUsage | RequirementAssistantUsage>;
+      usage: Exclude<OfferedAssistantUsage, PageAssistantUsage | ActionAssistantUsage | RequirementAssistantUsage | 'free_question'>;
       /** Texte des données lues (assistantContextText). */
       data: string;
     }
@@ -577,6 +579,12 @@ export type HermesRunContent =
       usage: 'free_question';
       /** Texte de l'auteur, transmis tel quel (AS18). */
       question: string;
+      /** Texte des données jointes (AS42) ; null si rien n'est joint (AS11). */
+      data: string | null;
+      /** Références des pages jointes, dans l'ordre de la demande. */
+      pages: string[];
+      /** L'initiative est jointe (AS42). */
+      initiativeSent: boolean;
     };
 
 /** Mots-clés Gherkin cités par l'instruction du brouillon, selon la langue de la fonctionnalité (AS29). */
@@ -623,9 +631,15 @@ function usageInstruction(locale: Locale, content: Exclude<HermesRunContent, { u
 
 /**
  * Instructions générales (AS28) : sans l'initiative, la ligne des faits calculés
- * cède la place à ce qui est transmis (AS41).
+ * cède la place à ce qui est transmis (AS41) ; pour une question libre avec des
+ * pages seules, la page ou les deux pages jointes (AS42).
  */
-function generalInstructions(content: Exclude<HermesRunContent, { usage: 'free_question' }>): MessageKey {
+function generalInstructions(content: HermesRunContent): MessageKey {
+  if (content.usage === 'free_question') {
+    if (content.data == null) return 'assistantInstructions.generalFreeQuestion';
+    if (content.initiativeSent) return 'assistantInstructions.general';
+    return content.pages.length > 1 ? 'assistantInstructions.generalPagesOnly' : 'assistantInstructions.generalPageOnly';
+  }
   if (content.usage === 'review_page' && !content.initiativeSent) return 'assistantInstructions.generalPageOnly';
   if (content.usage === 'check_traceability' && !content.initiativeSent) return 'assistantInstructions.generalLinkedOnly';
   return 'assistantInstructions.general';
@@ -639,17 +653,15 @@ export function hermesRunRequest({
 }: { requestId: string; locale: Locale; mode: AssistantMode } & HermesRunContent): HermesRunRequest {
   // Placée en fin de message, elle l'emporte sur la consigne de texte brut de Hermes (AS27).
   const format = translate(locale, 'assistantInstructions.format');
-  let instructions: string;
-  let input: string[];
-  if (content.usage === 'free_question') {
-    // Instructions générales propres ; la consigne de mise en forme suit la question (AS27, AS28).
-    instructions = translate(locale, 'assistantInstructions.generalFreeQuestion');
-    input = [`<question>${content.question}</question>`, format];
-  } else {
-    const tag = translate(locale, 'assistantInstructions.dataTag');
-    instructions = translate(locale, generalInstructions(content));
-    input = [`<${tag}>\n${content.data}\n</${tag}>`, usageInstruction(locale, content), format];
-  }
+  const tag = translate(locale, 'assistantInstructions.dataTag');
+  const instructions = translate(locale, generalInstructions(content));
+  const data = (text: string) => `<${tag}>\n${text}\n</${tag}>`;
+  // Question libre : les données jointes d'abord, s'il y en a, puis la question ;
+  // la consigne de mise en forme suit la question (AS27, AS42).
+  const input =
+    content.usage === 'free_question'
+      ? [...(content.data != null ? [data(content.data)] : []), `<question>${content.question}</question>`, format]
+      : [data(content.data), usageInstruction(locale, content), format];
   return {
     instructions,
     input: input.join('\n\n'),

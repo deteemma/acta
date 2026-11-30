@@ -26,7 +26,7 @@ import {
   isRequirementUsage,
   placedOn,
   type Locale,
-  readsInitiative,
+  readsData,
   sameGherkinLanguage,
   type UnfinishedRequestBody,
   hasUnreadStatus,
@@ -88,7 +88,7 @@ export class AssistantRequestsService {
         initiativeId,
         rows.flatMap(({ id, usage, status, read_elements, element_ids, locale, initiative_sent }) =>
           // Demandes passées En cours avant la migration 0044 : sans empreinte, sans signal.
-          hasChangeSignal(status, usage) && read_elements
+          hasChangeSignal(status, { usage, elementIds: element_ids, initiativeSent: initiative_sent }) && read_elements
             ? [{ id, usage, elementIds: element_ids, locale, initiativeSent: initiative_sent }]
             : [],
         ),
@@ -216,6 +216,7 @@ export class AssistantRequestsService {
           'r.usage',
           'r.element_ids',
           'r.element_references',
+          'r.placed_on_page',
           'r.status',
           'r.failure_reason',
           'r.created_at',
@@ -229,11 +230,12 @@ export class AssistantRequestsService {
       // L'élément d'origine, lu avec les droits de l'auteur : supprimé, la demande ne se voit plus que dans le fil.
       const existing = new Map<string, Set<string>>();
       for (const table of ['page', 'ticket', 'requirement'] as const) {
-        const ids = rows.flatMap((row) => (placedOn(row.usage) === table && row.element_ids[0] ? [row.element_ids[0]] : []));
+        const ids = rows.flatMap((row) => (placedOn(placement(row)) === table && row.element_ids[0] ? [row.element_ids[0]] : []));
         existing.set(table, await existingIds(tx, table, ids));
       }
-      const elementExists = (usage: AssistantUsage, first: string | undefined): boolean => {
-        const table = placedOn(usage);
+      const elementExists = (row: { usage: AssistantUsage; placed_on_page: boolean; element_ids: string[] }): boolean => {
+        const table = placedOn(placement(row));
+        const first = row.element_ids[0];
         return !first || !table || (existing.get(table)?.has(first) ?? false);
       };
       return {
@@ -246,10 +248,11 @@ export class AssistantRequestsService {
                   usage: row.usage,
                   elementIds: row.element_ids,
                   elementReferences: row.element_references,
+                  placedOnPage: row.placed_on_page,
                   status: row.status,
                   failureReason: row.failure_reason,
                   createdAt: row.created_at.toISOString(),
-                  elementExists: elementExists(row.usage, row.element_ids[0]),
+                  elementExists: elementExists(row),
                 },
               ]
             : [],
@@ -262,7 +265,7 @@ export class AssistantRequestsService {
   async create(
     userId: string,
     initiativeId: string,
-    { usage, mode, locale, question, elementIds, initiativeSent }: CreateAssistantRequest,
+    { usage, mode, locale, question, elementIds, initiativeSent, placedOnPage }: CreateAssistantRequest,
   ): Promise<AssistantRequestDto> {
     await this.database.asUser(userId, async (tx) => {
       await refuseIfUnfinished(tx);
@@ -276,9 +279,9 @@ export class AssistantRequestsService {
 
     // Estimation à la création, sur les données lues avec les droits de l'auteur,
     // contenu des pages choisies compris (AS20, AS21) ; la question libre ne lit
-    // rien de l'initiative (AS11).
+    // que ce que l'auteur y a joint (AS42), et rien sans données jointes (AS11).
     let data: string | null = null;
-    if (readsInitiative(usage)) {
+    if (readsData({ usage, elementIds, initiativeSent })) {
       const read = await this.data.read(userId, initiativeId, { usage, elementIds, initiativeSent }, locale);
       // Élément choisi introuvable dans l'initiative : la demande est mal formée.
       if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') throw new BadRequestException();
@@ -305,6 +308,8 @@ export class AssistantRequestsService {
             mode,
             // Choix de l'auteur, figé avec la demande (AS41, migration 0048).
             initiative_sent: initiativeSent,
+            // Question libre posée depuis une page, restée jointe : elle s'y range (AS42, migration 0049).
+            placed_on_page: placedOnPage,
             locale,
           })
           .returningAll()
@@ -320,6 +325,9 @@ export class AssistantRequestsService {
     });
   }
 }
+
+/** Ce qui décide du rangement d'une demande (placedOn, AS22, AS42). */
+const placement = (row: { usage: AssistantUsage; placed_on_page: boolean }) => ({ usage: row.usage, placedOnPage: row.placed_on_page });
 
 /** Éléments encore présents parmi `ids`, lus avec les droits de l'auteur. */
 async function existingIds(tx: Tx, table: 'page' | 'ticket' | 'requirement', ids: readonly string[]): Promise<Set<string>> {
@@ -397,6 +405,7 @@ async function toDto(
     elementReferences: row.element_references,
     mode: row.mode,
     initiativeSent: row.initiative_sent,
+    placedOnPage: row.placed_on_page,
     question: row.question,
     status: row.status,
     createdAt: row.created_at.toISOString(),

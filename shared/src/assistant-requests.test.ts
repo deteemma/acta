@@ -33,7 +33,8 @@ import {
   questionLength,
   sameGherkinLanguage,
   queuePositionMessage,
-  readsInitiative,
+  readsData,
+  defaultInitiativeSent,
   receivesBabok,
   runOutcome,
   showsAssistantUnavailable,
@@ -200,7 +201,45 @@ test('« Transmettre l’initiative » : par défaut ; décochable pour Relire u
   assert.equal(parse('check_traceability', [P1, P2], false).success, true);
   assert.equal(parse('status_review', [], false).success, false);
   assert.equal(parse('status_review', [], true).success, true);
-  assert.deepEqual(ASSISTANT_USAGES.filter(initiativeIsOptional), ['review_page', 'check_traceability']);
+  assert.deepEqual(ASSISTANT_USAGES.filter(initiativeIsOptional), ['review_page', 'check_traceability', 'free_question']);
+});
+
+test('question libre : de zéro à deux pages jointes, et l’initiative décochée par défaut (AS42)', () => {
+  const parse = (elementIds: string[], extra: { initiativeSent?: boolean; placedOnPage?: boolean } = {}) =>
+    createAssistantRequestSchema.safeParse({ usage: 'free_question', locale: 'fr', question: 'Q ?', elementIds, ...extra });
+  const nothing = parse([]);
+  assert.equal(nothing.success && nothing.data.initiativeSent, false);
+  assert.equal(nothing.success && nothing.data.placedOnPage, false);
+  assert.equal(parse([P1]).success, true);
+  assert.equal(parse([P1, P2], { initiativeSent: true }).success, true);
+  assert.equal(parse([], { initiativeSent: true }).success, true);
+  assert.equal(parse([P1, P1]).success, false);
+  assert.equal(parse([P1, P2, '33333333-3333-4333-8333-333333333333']).success, false);
+  assert.equal(defaultInitiativeSent('free_question'), false);
+  assert.equal(defaultInitiativeSent('review_page'), true);
+});
+
+test('question libre rangée sur une page seulement si elle en part, avec cette page jointe (AS42)', () => {
+  const parse = (usage: AssistantUsage, elementIds: string[], placedOnPage: boolean) =>
+    createAssistantRequestSchema.safeParse({
+      usage,
+      locale: 'fr',
+      elementIds,
+      placedOnPage,
+      ...(usage === 'free_question' && { question: 'Q ?' }),
+    }).success;
+  assert.equal(parse('free_question', [P1], true), true);
+  assert.equal(parse('free_question', [], true), false);
+  assert.equal(parse('review_page', [P1], true), false);
+});
+
+test('seule la question libre sans rien de joint ne lit rien de l’initiative (AS11, AS14, AS42)', () => {
+  assert.equal(readsData({ usage: 'free_question', elementIds: [], initiativeSent: false }), false);
+  assert.equal(readsData({ usage: 'free_question', elementIds: [P1], initiativeSent: false }), true);
+  assert.equal(readsData({ usage: 'free_question', elementIds: [], initiativeSent: true }), true);
+  for (const usage of ['next_steps', 'status_review', 'review_page', 'prepare_workshop'] as const) {
+    assert.equal(readsData({ usage, elementIds: [], initiativeSent: true }), true);
+  }
 });
 
 test('Préparer un atelier : une action, et une seule (AS10)', () => {
@@ -238,11 +277,11 @@ test('Brouillon Gherkin : seules s’ajoutent les exigences de même langue que 
   assert.equal(sameGherkinLanguage([{ featureLanguage: 'en' }], 'fr'), true);
 });
 
-test('les usages sans élément n’en portent aucun (AS10)', () => {
+test('Prochaines étapes et Faire le point ne portent aucun élément (AS10) ; la question libre, des pages jointes (AS42)', () => {
   const ask = (usage: string, elementIds?: string[]) =>
     createAssistantRequestSchema.safeParse({ usage, locale: 'fr', elementIds, ...(usage === 'free_question' && { question: 'Q ?' }) })
       .success;
-  for (const usage of ['next_steps', 'status_review', 'free_question']) {
+  for (const usage of ['next_steps', 'status_review']) {
     assert.equal(ask(usage), true);
     assert.equal(ask(usage, []), true);
     assert.equal(ask(usage, [P1]), false);
@@ -258,7 +297,7 @@ test('réponse approfondie conseillée pour la traçabilité et le Gherkin (AS10
   );
 });
 
-const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): AssistantRequestDto => ({
+const dto = (id: string, usage: AssistantUsage, elementIds: string[] = [], placedOnPage = false): AssistantRequestDto => ({
   id,
   initiativeId: 'i',
   usage,
@@ -266,6 +305,7 @@ const dto = (id: string, usage: AssistantUsage, elementIds: string[] = []): Assi
   elementReferences: elementIds.map((e) => `REF-${e.slice(0, 1)}`),
   mode: 'quick',
   initiativeSent: true,
+  placedOnPage,
   question: null,
   status: 'answered',
   createdAt: '2026-11-27T10:00:00.000Z',
@@ -292,6 +332,13 @@ test('rangement : sans élément sur l’initiative ; sur une page, seulement ce
   assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['point', 'libre']);
   assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['relire']);
   assert.deepEqual(requestsOnPage(requests, P2).map((r) => r.id), ['trace']);
+});
+
+test('question libre avec des pages jointes : sur la page d’où elle part, sinon sur l’initiative (AS42)', () => {
+  const requests = [dto('depuis-p1', 'free_question', [P1, P2], true), dto('ailleurs', 'free_question', [P1])];
+  assert.deepEqual(requestsOnInitiative(requests).map((r) => r.id), ['ailleurs']);
+  assert.deepEqual(requestsOnPage(requests, P1).map((r) => r.id), ['depuis-p1']);
+  assert.deepEqual(requestsOnPage(requests, P2), []);
 });
 
 test('fil de l’assistant : toutes les demandes de l’initiative, de la plus ancienne à la plus récente (AS22)', () => {
@@ -335,13 +382,6 @@ test('compteur de la question libre : un caractère hors du plan de base compte 
   assert.equal(FREE_QUESTION_MAX_LENGTH, 2_000);
 });
 
-test('seule la question libre ne lit pas l’initiative (AS11, AS14)', () => {
-  assert.equal(readsInitiative('free_question'), false);
-  for (const usage of ['next_steps', 'status_review', 'review_page', 'prepare_workshop'] as const) {
-    assert.equal(readsInitiative(usage), true);
-  }
-});
-
 test('référentiel BABOK pour Prochaines étapes, Faire le point et Préparer un atelier seulement (AS14)', () => {
   assert.deepEqual(
     (['review_page', 'next_steps', 'prepare_workshop', 'check_traceability', 'draft_gherkin', 'status_review', 'free_question'] as const).filter(
@@ -365,7 +405,9 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     elementIds: usage === 'review_page' ? [P1] : [],
     elementReferences: usage === 'review_page' ? ['DNF-PA-001'] : [],
     mode: 'quick',
-    initiativeSent: true,
+    // Question libre : rien de joint par défaut (AS42).
+    initiativeSent: usage !== 'free_question',
+    placedOnPage: false,
     question: null,
     status,
     createdAt,
@@ -394,6 +436,9 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
     'récent',
   );
   assert.equal(latestAdvice([request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z')]), null);
+  // Question libre avec l'initiative jointe : elle l'a lue, elle est montrée (décision du 30.11.2026, AS42).
+  const withInitiative = { ...request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z'), initiativeSent: true };
+  assert.equal(latestAdvice([withInitiative])?.id, 'libre');
   // Une réponse approfondie posée avant, arrivée après : c'est elle, le dernier avis.
   assert.equal(
     latestAdvice([
@@ -405,11 +450,14 @@ test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans �
 });
 
 test('une demande se range sur une page, une action, une exigence, ou sur l’initiative sans élément (AS22)', () => {
-  assert.equal(placedOn('review_page'), 'page');
-  assert.equal(placedOn('check_traceability'), 'page');
-  assert.equal(placedOn('prepare_workshop'), 'ticket');
-  assert.equal(placedOn('draft_gherkin'), 'requirement');
-  for (const usage of ['next_steps', 'status_review', 'free_question'] as const) assert.equal(placedOn(usage), null);
+  const on = (usage: AssistantUsage, placedOnPage = false) => placedOn({ usage, placedOnPage });
+  assert.equal(on('review_page'), 'page');
+  assert.equal(on('check_traceability'), 'page');
+  assert.equal(on('prepare_workshop'), 'ticket');
+  assert.equal(on('draft_gherkin'), 'requirement');
+  for (const usage of ['next_steps', 'status_review', 'free_question'] as const) assert.equal(on(usage), null);
+  // Question libre posée depuis une page restée jointe (AS42).
+  assert.equal(on('free_question', true), 'page');
 });
 
 test('avis non lu : demande Répondue ou Échouée que l’auteur n’a pas encore ouverte (AS23)', () => {
@@ -426,12 +474,14 @@ const unread = (
   createdAt: string,
   usage: AssistantUsage = 'status_review',
   elementExists = true,
+  placedOnPage = false,
 ): UnreadAdviceDto => ({
   id,
   initiative: { id: initiativeId, code: initiativeId.toUpperCase(), name: `Initiative ${initiativeId}` },
   usage,
   elementIds: usage === 'status_review' ? [] : [P1],
   elementReferences: usage === 'status_review' ? [] : ['P-003'],
+  placedOnPage,
   status: 'answered',
   failureReason: null,
   createdAt,
@@ -459,6 +509,13 @@ test('un avis non lu s’ouvre là où la demande se range : l’onglet « Assis
   const at = '2026-11-29T10:00:00.000Z';
   assert.deepEqual(unreadDestination(unread('r', 'a', at, 'status_review')), { kind: 'assistantThread', initiativeId: 'a' });
   assert.deepEqual(unreadDestination(unread('r', 'a', at, 'free_question')), { kind: 'assistantThread', initiativeId: 'a' });
+  // Question libre partie d'une page restée jointe : l'onglet de cette page (AS42).
+  assert.deepEqual(unreadDestination(unread('r', 'a', at, 'free_question', true, true)), {
+    kind: 'page',
+    initiativeId: 'a',
+    pageId: P1,
+    tab: 'assistant',
+  });
   assert.deepEqual(unreadDestination(unread('r', 'a', at, 'check_traceability')), {
     kind: 'page',
     initiativeId: 'a',

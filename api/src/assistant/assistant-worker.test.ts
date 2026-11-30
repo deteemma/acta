@@ -15,8 +15,8 @@ import {
   type HermesRunRequest,
   hermesSessionId,
   type OfferedAssistantUsage,
+  type AssistantUsage,
   type ReadElement,
-  type ReadingAssistantUsage,
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
 import type { AuthorAccess, ReadRequest, ReadResult } from './assistant-context.service.js';
@@ -179,7 +179,7 @@ class FakeReader implements AssistantReader {
   result: ReadResult = { outcome: 'read', text: 'Données de l’initiative', references: [], elements: ELEMENTS };
   /** Lectures demandées, dans l'ordre. */
   readonly requests: ReadRequest[] = [];
-  get usages(): ReadingAssistantUsage[] {
+  get usages(): AssistantUsage[] {
     return this.requests.map((r) => r.usage);
   }
   get reads() {
@@ -251,14 +251,14 @@ describe('passage En cours et envoi (AS37)', () => {
     assert.deepEqual(queue.get('r1').readElements, ELEMENTS);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées de l’initiative\n</donnees>'));
-    assert.ok(body.input.includes('Propose les trois prochaines étapes'));
+    assert.ok(body.input.includes('Proposez les trois prochaines étapes'));
     assert.equal(queue.get('r1').status, 'running');
   });
 });
 
 describe('question libre (AS11)', () => {
   test('aucune donnée lue ni transmise : la question part seule, droits vérifiés', async () => {
-    queue.add({ id: 'r1', usage: 'free_question', question: 'Qu’est-ce qu’une matrice RACI ?' });
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Qu’est-ce qu’une matrice RACI ?', initiativeSent: false });
     // Données trop volumineuses pour un autre usage : sans effet, rien n'est lu.
     queue.settings.maxDataTokens = 0;
 
@@ -269,14 +269,14 @@ describe('question libre (AS11)', () => {
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<question>Qu’est-ce qu’une matrice RACI ?</question>'));
     assert.ok(!body.input.includes('<donnees>'));
-    assert.ok(body.instructions.includes('Aucune donnée de l’initiative du BA ne t’est transmise'));
+    assert.ok(body.instructions.includes('Aucune donnée de l’initiative du BA ne vous est transmise'));
     assert.equal(queue.get('r1').status, 'running');
     // Jamais de signal de changement sur son avis (AS11).
     assert.equal(queue.get('r1').readElements, null);
   });
 
   test('perte d’accès au passage En cours : Annulée, rien n’est envoyé (AS8)', async () => {
-    queue.add({ id: 'r1', usage: 'free_question', question: 'Une question' });
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Une question', initiativeSent: false });
     queue.access = 'accessLost';
 
     await tick();
@@ -284,6 +284,51 @@ describe('question libre (AS11)', () => {
     assert.equal(queue.get('r1').status, 'cancelled');
     assert.equal(queue.get('r1').cancellationReason, 'accessLost');
     assert.equal(hermes.started.length, 0);
+  });
+});
+
+describe('question libre avec données jointes (AS42)', () => {
+  test('pages jointes seules : elles sont lues, puis la question suit les données', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Cette page est-elle claire ?', elementIds: ['p1'], initiativeSent: false });
+    reader.result = { outcome: 'read', text: 'Contenu de la page', references: ['DNF-PA-001'], elements: ELEMENTS };
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'free_question', elementIds: ['p1'], initiativeSent: false }]);
+    const { body } = hermes.started[0]!;
+    assert.ok(body.input.startsWith('<donnees>\nContenu de la page\n</donnees>\n\n<question>Cette page est-elle claire ?</question>'));
+    assert.ok(body.instructions.includes('Seule la page choisie vous est transmise'));
+    // Signal de changement sur ce qui a été transmis (AS19).
+    assert.deepEqual(queue.get('r1').readElements, ELEMENTS);
+  });
+
+  test('initiative jointe : instructions générales avec les faits calculés', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Quels risques ?', initiativeSent: true });
+
+    await tick();
+
+    assert.deepEqual(reader.requests, [{ usage: 'free_question', elementIds: [], initiativeSent: true }]);
+    assert.ok(hermes.started[0]!.body.instructions.includes('Les faits calculés placés en tête des données'));
+  });
+
+  test('page jointe supprimée avant la lecture : Échouée, « l’élément choisi n’existe plus » (AS17)', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Q ?', elementIds: ['p1'], initiativeSent: false });
+    reader.result = { outcome: 'elementGone' };
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'failed');
+    assert.equal(queue.get('r1').failureReason, 'elementGone');
+    assert.equal(hermes.started.length, 0);
+  });
+
+  test('au-delà du plafond : Échouée, « données trop volumineuses » (AS20)', async () => {
+    queue.add({ id: 'r1', usage: 'free_question', question: 'Q ?', initiativeSent: true });
+    queue.settings.maxDataTokens = 1;
+
+    await tick();
+
+    assert.equal(queue.get('r1').failureReason, 'dataTooLarge');
   });
 });
 
@@ -297,7 +342,7 @@ describe('usages sur une page (AS14, AS17, AS29)', () => {
     assert.deepEqual(reader.requests, [{ usage: 'check_traceability', elementIds: ['p-origine', 'p-seconde'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et pages\n</donnees>'));
-    assert.ok(body.input.includes('Confronte les pages DNF-PA-003 et DNF-PA-005'));
+    assert.ok(body.input.includes('Confrontez les pages DNF-PA-003 et DNF-PA-005'));
     assert.equal(queue.get('r1').status, 'running');
   });
 
@@ -309,8 +354,8 @@ describe('usages sur une page (AS14, AS17, AS29)', () => {
 
     assert.deepEqual(reader.requests, [{ usage: 'review_page', elementIds: ['p-origine'], initiativeSent: false }]);
     const { body } = hermes.started[0]!;
-    assert.ok(body.instructions.includes('Seule la page choisie t’est transmise'));
-    assert.ok(body.input.includes('Relis la page DNF-PA-003. Relève les contradictions dans la page'));
+    assert.ok(body.instructions.includes('Seule la page choisie vous est transmise'));
+    assert.ok(body.input.includes('Relisez la page DNF-PA-003. Relevez les contradictions dans la page'));
   });
 
   test('page choisie supprimée avant le passage En cours : Échouée « l’élément choisi n’existe plus », rien n’est envoyé', async () => {
@@ -336,7 +381,7 @@ describe('Préparer un atelier (AS14, AS17, AS29)', () => {
     assert.deepEqual(reader.requests, [{ usage: 'prepare_workshop', elementIds: ['a-atelier'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et action\n</donnees>'));
-    assert.ok(body.input.includes('Aide le BA à préparer l’action DNF-AC-007, d’après sa description'));
+    assert.ok(body.input.includes('Aidez le BA à préparer l’action DNF-AC-007, d’après sa description'));
     assert.equal(queue.get('r1').status, 'running');
   });
 
@@ -362,7 +407,7 @@ describe('Brouillon Gherkin (AS14, AS17, AS29)', () => {
     assert.deepEqual(reader.requests, [{ usage: 'draft_gherkin', elementIds: ['e-origine', 'e-autre'], initiativeSent: true }]);
     const { body } = hermes.started[0]!;
     assert.ok(body.input.startsWith('<donnees>\nDonnées et exigences\n</donnees>'));
-    assert.ok(body.input.includes('Rédige un brouillon de scénarios Gherkin pour DNF-EX-004 et DNF-EX-005, en anglais'));
+    assert.ok(body.input.includes('Rédigez un brouillon de scénarios Gherkin pour DNF-EX-004 et DNF-EX-005, en anglais'));
     assert.equal(queue.get('r1').status, 'running');
   });
 

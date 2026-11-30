@@ -4,17 +4,18 @@
 // les droits de l'auteur et compare (assistantChanges). Seul compte ce qui a été
 // transmis : un retour à l'identique éteint le signal (décision du 29.11.2026).
 import type { AssistantContext } from './assistant-context.js';
-import {
-  type AssistantRequestStatus,
-  type AssistantUsage,
-  type ReadingAssistantUsage,
-  readsInitiative,
-} from './assistant-requests.js';
+import { type AssistantRequestStatus, type AssistantUsage, readsData } from './assistant-requests.js';
 import { type Locale, translate } from './i18n.js';
 
-/** Le signal porte sur un avis (Répondue), jamais sur celui d'une question libre (AS11, AS19). */
-export const hasChangeSignal = (status: AssistantRequestStatus, usage: AssistantUsage): usage is ReadingAssistantUsage =>
-  status === 'answered' && readsInitiative(usage);
+/**
+ * Le signal porte sur un avis (Répondue), jamais sur celui d'une question libre
+ * qui ne transmet rien (AS11, AS19) ; avec des données jointes, il ne compte que
+ * ce qui a été transmis (AS42).
+ */
+export const hasChangeSignal = (
+  status: AssistantRequestStatus,
+  request: { usage: AssistantUsage; elementIds: readonly string[]; initiativeSent: boolean },
+): boolean => status === 'answered' && readsData(request);
 
 /**
  * Éléments qui déclenchent le signal. Les actions suggérées, la couverture BABOK

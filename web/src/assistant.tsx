@@ -15,7 +15,9 @@ import {
   DEFAULT_ASSISTANT_MODE,
   enumeration,
   eraseAllConfirmMessage,
+  defaultInitiativeSent,
   FREE_QUESTION_MAX_LENGTH,
+  FREE_QUESTION_PAGE_COUNT,
   FREE_QUESTION_WARNING_LENGTH,
   type AssistantUsage,
   GHERKIN_REQUIREMENT_COUNT,
@@ -34,9 +36,10 @@ import {
   type MessageKey,
   type OfferedAssistantUsage,
   PAGE_USAGES,
+  type PageRow,
   questionLength,
   queuePositionMessage,
-  readsInitiative,
+  readsData,
   receivesBabok,
   REQUIREMENT_USAGES,
   type RequirementDto,
@@ -339,18 +342,21 @@ export function useAssistantRequests(initiativeId: string): AssistantRequestDto[
 /**
  * Bouton de l'en-tête de l'écran de données (AS22) : initiative et tableau de
  * bord ; page, avec `onPage` ; ticket Action non fermé, avec `onAction` ;
- * exigence de solution fonctionnelle, avec `onRequirement`.
+ * exigence de solution fonctionnelle, avec `onRequirement`. Depuis l'initiative,
+ * `pages` : celles à joindre à une question libre (AS42).
  */
 export function AskAssistantButton({
   initiativeId,
   onPage,
   onAction,
   onRequirement,
+  pages,
 }: {
   initiativeId: string;
   onPage?: AssistantPageContext;
   onAction?: AssistantActionContext;
   onRequirement?: AssistantRequirementContext;
+  pages?: readonly PageRow[];
 }) {
   const { t } = useI18n();
   const { open } = useDialogs();
@@ -365,6 +371,7 @@ export function AskAssistantButton({
           ...(onPage && { onPage }),
           ...(onAction && { onAction }),
           ...(onRequirement && { onRequirement }),
+          ...(pages && { pages }),
         })
       }
     >
@@ -405,6 +412,15 @@ function transmittedLines(
 ): { sent: string[]; notSent: string[] } {
   const pages = references.join(` ${t('assistant.and')} `);
   const own: string[] = [];
+  // Question libre (AS42) : une ligne par page jointe, puis l'initiative si elle est jointe.
+  if (usage === 'free_question') {
+    const attached = references.map((reference) => t('assistant.sent.review_page', { pages: reference }));
+    const notSentCommon = NOT_SENT_COMMON.map((key) => t(key));
+    const pageContents = t(references.length > 0 ? 'assistant.notSent.otherPageContents' : 'assistant.notSent.pageContents');
+    return initiativeSent
+      ? { sent: [...attached, ...SENT_COMMON.map((key) => t(key))], notSent: [pageContents, ...notSentCommon] }
+      : { sent: attached, notSent: [t('assistant.notSent.initiative'), pageContents, ...notSentCommon] };
+  }
   if (usage === 'review_page') own.push(t('assistant.sent.review_page', { pages }));
   // Texte validé de la maquette, le même pour une ou deux pages (ticket 08).
   else if (usage === 'check_traceability') own.push(t('assistant.sent.check_traceability', { pages }));
@@ -436,8 +452,8 @@ function transmittedLines(
 
 /**
  * Encadré « Ce qui sera transmis » (avant l'envoi) ou rubrique « Données lues »
- * (dans l'avis), propres à l'usage (ticket 07, point 11). La question libre n'en
- * reçoit aucune : son avertissement en tient lieu (ticket 08).
+ * (dans l'avis), propres à l'usage (ticket 07, point 11). La question libre sans
+ * rien de joint n'en reçoit aucune : son avertissement en tient lieu (ticket 08, AS42).
  */
 function Transmitted({
   title,
@@ -512,11 +528,18 @@ export function AskAssistantDialog({ onClose, ...form }: AskAssistantFormProps &
   );
 }
 
+/** Usages proposés depuis une page : ceux sur une page, puis la question libre, la page déjà jointe (AS42). */
+const USAGES_ON_PAGE = [...PAGE_USAGES, 'free_question'] as const satisfies readonly OfferedAssistantUsage[];
+
 interface AskAssistantFormProps {
   initiativeId: string;
   onPage?: AssistantPageContext | undefined;
   onAction?: AssistantActionContext | undefined;
   onRequirement?: AssistantRequirementContext | undefined;
+  /** Pages de l'initiative, à joindre à une question libre posée hors d'une page (AS42). */
+  pages?: readonly PageRow[] | undefined;
+  /** Pages jointes à une question libre, reprises par « Reposer » (AS42). */
+  initialAttachedPageIds?: readonly string[] | undefined;
   /**
    * Usage, mode, question, seconde page et autres exigences repris par « Reposer
    * la question » ou « Reposer en précisant », modifiables avant l'envoi (AS7, AS12).
@@ -526,31 +549,40 @@ interface AskAssistantFormProps {
   initialQuestion?: string | undefined;
   initialSecondPageId?: string | undefined;
   initialOtherRequirementIds?: readonly string[] | undefined;
-  /** « Transmettre l'initiative », repris par « Reposer » (AS41) ; cochée sinon. */
+  /**
+   * « Transmettre l'initiative », repris par « Reposer » (AS41) ; sinon cochée,
+   * sauf pour la question libre (AS42).
+   */
   initialInitiativeSent?: boolean | undefined;
 }
 
 /**
  * Formulaire de la demande, dans la fenêtre ou en bas du fil de l'assistant
- * (AS22) : sans élément, il ne propose que les usages sans élément.
+ * (AS22) : sans élément, il ne propose que les usages sans élément ; dans le fil
+ * (`inThread`), la question libre n'a pas de choix de pages (AS42).
  */
 function AskAssistantForm({
   initiativeId,
   onPage,
   onAction,
   onRequirement,
+  pages = [],
+  initialAttachedPageIds,
   initialUsage = null,
   initialMode = DEFAULT_ASSISTANT_MODE,
   initialQuestion = '',
   initialSecondPageId = '',
   initialOtherRequirementIds = [],
-  initialInitiativeSent = true,
+  initialInitiativeSent,
   onSent,
   autofocus = false,
+  inThread = false,
 }: AskAssistantFormProps & {
   onSent: (request: AssistantRequestDto) => void;
   /** Focus sur la question libre à l'ouverture : dans la fenêtre seulement. */
   autofocus?: boolean;
+  /** Saisie en bas du fil de l'assistant (AS22). */
+  inThread?: boolean;
 }) {
   const { t, locale } = useI18n();
   const usages: readonly OfferedAssistantUsage[] = onRequirement
@@ -558,7 +590,7 @@ function AskAssistantForm({
     : onAction
       ? ACTION_USAGES
       : onPage
-        ? PAGE_USAGES
+        ? USAGES_ON_PAGE
         : USAGES_WITHOUT_ELEMENT;
   // Aucun usage choisi d'avance : le BA choisit parmi ceux de l'élément ; un usage
   // seul est déjà choisi, sans liste (« usage, s'il y en a plusieurs », ticket 08).
@@ -567,8 +599,17 @@ function AskAssistantForm({
   const [mode, setMode] = useState<AssistantMode>(initialMode);
   const [question, setQuestion] = useState(initialQuestion);
   const [secondPageId, setSecondPageId] = useState(initialSecondPageId);
-  // Cochée à chaque nouvelle demande, sans mémoire d'une demande à l'autre (AS41).
-  const [initiativeSent, setInitiativeSent] = useState(initialInitiativeSent);
+  // Sans mémoire d'une demande à l'autre (AS41) : cochée, sauf pour la question
+  // libre, décochée (AS42) ; le choix suit l'usage tant que l'auteur n'y a pas touché.
+  const [initiativeChoice, setInitiativeSent] = useState<boolean | undefined>(initialInitiativeSent);
+  const initiativeSent = initiativeChoice ?? (usage ? defaultInitiativeSent(usage) : true);
+  // Pages jointes à une question libre, deux au plus (AS42) ; « » : aucune. Depuis
+  // une page, celle-ci est déjà jointe, en premier.
+  const [attachedPageIds, setAttachedPageIds] = useState<string[]>(() => {
+    const initial = initialAttachedPageIds ?? (onPage ? [onPage.page.id] : []);
+    return Array.from({ length: FREE_QUESTION_PAGE_COUNT.max }, (_, i) => initial[i] ?? '');
+  });
+  const pagesToAttach = onPage?.pages ?? pages;
   // Deux exigences au plus à ajouter à celle d'origine (AS10) ; « » : aucune.
   const [otherRequirementIds, setOtherRequirementIds] = useState<string[]>(() =>
     Array.from({ length: GHERKIN_REQUIREMENT_COUNT.max - 1 }, (_, i) => initialOtherRequirementIds[i] ?? ''),
@@ -577,7 +618,7 @@ function AskAssistantForm({
   const [error, setError] = useState<UiError | null>(null);
   // Le fil et une fenêtre ouverte par-dessus ont chacun leurs boutons radio.
   const formId = useId();
-  const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds, initiativeSent }, send);
+  const submit = useUnsavedForm({ usage, mode, question, secondPageId, otherRequirementIds, initiativeSent, attachedPageIds }, send);
   // Pages choisies : la page d'origine en premier, où l'avis se rangera (décision du 26.11.2026).
   const chosenPages =
     onPage && usage && isPageUsage(usage)
@@ -592,17 +633,34 @@ function AskAssistantForm({
           ...otherRequirementIds.flatMap((id) => onRequirement.requirements.filter((r) => id && r.id === id)),
         ]
       : [];
-  const chosen = chosenAction ? [chosenAction] : chosenRequirements.length > 0 ? chosenRequirements : chosenPages;
+  // Pages jointes à une question libre, sans doublon, hors du fil (AS42). Depuis
+  // une page restée jointe, celle-ci passe en premier : la demande s'y rangera.
+  const attachedIds = [...new Set(attachedPageIds.filter(Boolean))];
+  const placedOnPage = onPage != null && attachedIds.includes(onPage.page.id);
+  const attachedPages =
+    usage === 'free_question' && !inThread
+      ? (placedOnPage ? [onPage.page.id, ...attachedIds.filter((id) => id !== onPage.page.id)] : attachedIds).flatMap((id) =>
+          pagesToAttach.filter((p) => p.id === id),
+        )
+      : [];
+  const chosen =
+    chosenAction ? [chosenAction]
+    : chosenRequirements.length > 0 ? chosenRequirements
+    : attachedPages.length > 0 ? attachedPages
+    : chosenPages;
   // La question n'accompagne que la question libre ; les règles de création décident de l'envoi (AS10, AS11).
   const input = usage && {
     usage,
     mode,
     locale,
-    ...(!readsInitiative(usage) && { question }),
+    ...(usage === 'free_question' && { question }),
     ...(chosen.length > 0 && { elementIds: chosen.map((e) => e.id) }),
-    // Seuls Relire une page et la traçabilité peuvent ne pas transmettre l'initiative (AS41).
+    // Relire une page, la traçabilité et la question libre : au choix de l'auteur (AS41, AS42).
     ...(initiativeIsOptional(usage) && { initiativeSent }),
+    ...(usage === 'free_question' && placedOnPage && { placedOnPage }),
   };
+  // Ce que la demande lira : la question libre sans rien de joint ne lit rien (AS11).
+  const readsSomething = usage != null && readsData({ usage, elementIds: chosen.map((e) => e.id), initiativeSent });
   // Brouillon Gherkin : une seule langue (AS29b).
   const ready =
     input != null &&
@@ -618,7 +676,7 @@ function AskAssistantForm({
       requested.dispatchEvent(new Event('requested'));
       return true;
     } catch (e) {
-      setError(refusalError(e, t, usage != null && initiativeIsOptional(usage) && initiativeSent));
+      setError(refusalError(e, t, dataTooLargeKey(usage, initiativeSent, attachedPages.length > 0)));
       return false;
     } finally {
       setSending(false);
@@ -646,11 +704,21 @@ function AskAssistantForm({
           ))}
         </fieldset>
       )}
-      {usage && !readsInitiative(usage) && (
-        <FreeQuestion question={question} onChange={setQuestion} autofocus={autofocus} counterId={`assistant-question-counter-${formId}`} />
+      {usage === 'free_question' && (
+        <FreeQuestion
+          question={question}
+          onChange={setQuestion}
+          autofocus={autofocus}
+          counterId={`assistant-question-counter-${formId}`}
+          // L'avertissement « l'assistant ne lit pas votre initiative » ne vaut que sans rien de joint.
+          warning={!readsSomething}
+        />
       )}
       {onPage && usage && isPageUsage(usage) && (
         <PageChoice usage={usage} onPage={onPage} secondPageId={secondPageId} onSecondPage={setSecondPageId} />
+      )}
+      {usage === 'free_question' && !inThread && pagesToAttach.length > 0 && (
+        <AttachedPagesChoice pages={pagesToAttach} ids={attachedPageIds} onIds={setAttachedPageIds} />
       )}
       {usage && initiativeIsOptional(usage) && (
         <div className="assistant-initiative-sent">
@@ -658,7 +726,7 @@ function AskAssistantForm({
             <input type="checkbox" checked={initiativeSent} onChange={(e) => setInitiativeSent(e.target.checked)} />
             {t('assistant.initiativeSent')}
           </label>
-          <small>{t(`assistant.initiativeSentHint.${usage}`)}</small>
+          <small>{t(usage === 'free_question' && inThread ? 'assistant.initiativeSentHint.free_question_thread' : `assistant.initiativeSentHint.${usage}`)}</small>
         </div>
       )}
       {chosenAction && (
@@ -693,7 +761,7 @@ function AskAssistantForm({
           {t('assistant.thoroughWarning')}
         </p>
       )}
-      {usage && readsInitiative(usage) && (
+      {usage && readsSomething && (
         <Transmitted
           title="assistant.transmitted"
           initiallyOpen={false}
@@ -804,27 +872,73 @@ function RequirementChoice({
   );
 }
 
-/** Question libre (AS10, AS11, ticket 08) : avertissement, texte, compteur rouge au-delà de 1 900 caractères. */
+/**
+ * Pages jointes à une question libre (AS42, ticket 23) : deux listes facultatives
+ * parmi les pages de l'initiative, la page d'origine déjà choisie depuis une page.
+ */
+function AttachedPagesChoice({
+  pages,
+  ids,
+  onIds,
+}: {
+  pages: readonly PageRow[];
+  ids: readonly string[];
+  onIds: (ids: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const sorted = sortByReference([...pages]);
+  const label = (p: { reference: string; title: string }) => `${p.reference} · ${p.title}`;
+  return (
+    <fieldset className="assistant-choices assistant-pages">
+      <legend>{t('assistant.pick.free_question')}</legend>
+      {ids.map((id, index) => (
+        <select
+          key={index}
+          aria-label={t('assistant.pick.addOptional')}
+          value={id}
+          onChange={(e) => onIds(ids.map((other, i) => (i === index ? e.target.value : other)))}
+        >
+          <option value="">{t('assistant.pick.addOptional')}</option>
+          {sorted.map((p) => (
+            // Déjà choisie dans l'autre liste.
+            <option key={p.id} value={p.id} disabled={ids.some((o, i) => i !== index && o === p.id)}>
+              {label(p)}
+            </option>
+          ))}
+        </select>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * Question libre (AS10, AS11, ticket 08) : avertissement, sans rien de joint
+ * seulement (AS42), texte, compteur rouge au-delà de 1 900 caractères.
+ */
 function FreeQuestion({
   question,
   onChange,
   autofocus,
   counterId,
+  warning,
 }: {
   question: string;
   onChange: (question: string) => void;
   autofocus: boolean;
   counterId: string;
+  warning: boolean;
 }) {
   const { t, locale } = useI18n();
   const length = questionLength(question);
   const formatCount = (value: number) => new Intl.NumberFormat(intlLocale(locale)).format(value);
   return (
     <div className="assistant-question">
-      <p className="assistant-warning">
-        <Info aria-hidden="true" />
-        {t('assistant.freeWarning')}
-      </p>
+      {warning && (
+        <p className="assistant-warning">
+          <Info aria-hidden="true" />
+          {t('assistant.freeWarning')}
+        </p>
+      )}
       <textarea
         rows={5}
         // Compte en unités UTF-16, jamais moins que le compte en caractères : la limite tient.
@@ -846,17 +960,29 @@ function FreeQuestion({
   );
 }
 
+/**
+ * Message du plafond dépassé propre à la demande (AS20) ; null : le message
+ * habituel. Relire une page et la traçabilité, initiative transmise : ne pas la
+ * transmettre (AS41). Question libre : seulement les conseils utiles, sur les
+ * pages jointes et sur l'initiative jointe (AS42).
+ */
+function dataTooLargeKey(usage: AssistantUsage | null, initiativeSent: boolean, withPages: boolean): MessageKey | null {
+  if (usage === 'free_question') {
+    if (withPages && initiativeSent) return 'assistant.refusal.dataTooLargeFree';
+    if (withPages) return 'assistant.refusal.dataTooLargeFreePages';
+    return initiativeSent ? 'assistant.refusal.dataTooLargeFreeInitiative' : null;
+  }
+  return usage != null && initiativeIsOptional(usage) && initiativeSent ? 'assistant.refusal.dataTooLargeWithInitiative' : null;
+}
+
 /** Refus de l'envoi ; « demande non terminée » nomme la demande qui attend (AS3, ticket 08). */
 function refusalError(
   error: unknown,
   t: (key: MessageKey, params?: Record<string, string | number>) => string,
-  /** L'initiative était transmise alors que l'auteur pouvait ne pas la transmettre (AS41). */
-  initiativeCouldBeLeftOut: boolean,
+  /** Message du plafond propre à la demande (dataTooLargeKey). */
+  dataTooLarge: MessageKey | null,
 ): UiError {
-  // Plafond dépassé : on propose aussi de ne pas transmettre l'initiative (AS20, AS41).
-  if (error instanceof ApiError && error.refusal === 'dataTooLarge' && initiativeCouldBeLeftOut) {
-    return { key: 'assistant.refusal.dataTooLargeWithInitiative' };
-  }
+  if (error instanceof ApiError && error.refusal === 'dataTooLarge' && dataTooLarge) return { key: dataTooLarge };
   if (error instanceof ApiError && error.refusal === 'unfinished') {
     const body = error.body as UnfinishedRequestBody;
     return {
@@ -899,8 +1025,11 @@ export function AssistantRequests({
   onPage,
   onAction,
   onRequirement,
+  pages,
 }: {
   requests: AssistantRequestDto[] | null;
+  /** Onglet de l'initiative : ses pages, pour « Reposer » une question libre avec pages jointes (AS42). */
+  pages?: readonly PageRow[];
   /** Onglet d'une page : « Reposer la question » repart d'elle. */
   onPage?: AssistantPageContext;
   /** Onglet d'une action encore non fermée : « Reposer la question » repart d'elle ; absent sinon. */
@@ -921,7 +1050,7 @@ export function AssistantRequests({
             key={request.id}
             request={request}
             initiallyOpen={index === 0}
-            contexts={{ onPage, onAction, onRequirement }}
+            contexts={{ onPage, onAction, onRequirement, pages }}
           />
         ))
       )}
@@ -938,6 +1067,8 @@ export interface AskAgainContexts {
   onPage?: AssistantPageContext | undefined;
   onAction?: AssistantActionContext | undefined;
   onRequirement?: AssistantRequirementContext | undefined;
+  /** Pages de l'initiative, pour reprendre celles jointes à une question libre (AS42). */
+  pages?: readonly PageRow[] | undefined;
 }
 
 function RequestCard({
@@ -974,6 +1105,15 @@ function RequestCard({
             })}
           </p>
         )}
+        {/* Pages jointes à une question libre (AS42). */}
+        {request.usage === 'free_question' && request.elementReferences.length > 0 && (
+          <p className="muted">
+            {t('assistant.chosenPages', {
+              label: t('assistant.attachedPages'),
+              pages: request.elementReferences.join(` ${t('assistant.and')} `),
+            })}
+          </p>
+        )}
         <RequestOutcome request={request} contexts={contexts} />
       </div>
     </details>
@@ -987,7 +1127,8 @@ function RequestCard({
  */
 function RequestOutcome({ request, contexts }: { request: AssistantRequestDto; contexts: AskAgainContexts }) {
   // Sur une page supprimée, une action fermée ou une exigence qui n'est plus de
-  // solution fonctionnelle depuis, plus de nouvelle demande (AS22).
+  // solution fonctionnelle depuis, plus de nouvelle demande (AS22). Une question
+  // libre reste toujours reposable, même si une page jointe a disparu (AS42).
   const reusable =
     isOfferedAssistantUsage(request.usage) &&
     (!isPageUsage(request.usage) || contexts.onPage) &&
@@ -1127,7 +1268,7 @@ function EraseAllRequests({ initiativeId, count }: { initiativeId: string; count
 function AskAgain({
   request,
   label,
-  contexts: { onPage, onAction, onRequirement },
+  contexts: { onPage, onAction, onRequirement, pages },
 }: {
   request: AssistantRequestDto;
   label: 'assistant.askAgain' | 'assistant.rephrase';
@@ -1135,10 +1276,14 @@ function AskAgain({
 }) {
   const { t } = useI18n();
   const { open } = useDialogs();
-  const secondPageId = request.elementIds[1];
+  const free = request.usage === 'free_question';
+  const secondPageId = free ? undefined : request.elementIds[1];
   const otherRequirementIds = onRequirement
     ? request.elementIds.slice(1).filter((id) => onRequirement.requirements.some((r) => r.id === id))
     : [];
+  // Question libre : les pages jointes encore présentes, la page disparue n'est plus pré-choisie (AS42).
+  const knownPages = onPage?.pages ?? pages ?? [];
+  const attachedPageIds = free ? request.elementIds.filter((id) => knownPages.some((p) => p.id === id)) : [];
   // Toujours en fenêtre, même depuis le fil : la saisie en cours en bas du fil reste intacte.
   const again = () =>
     open({
@@ -1147,6 +1292,8 @@ function AskAgain({
       ...(onPage && { onPage }),
       ...(onAction && { onAction }),
       ...(onRequirement && { onRequirement, otherRequirementIds }),
+      ...(pages && { pages }),
+      ...(free && { attachedPageIds }),
       ...(isOfferedAssistantUsage(request.usage) && { usage: request.usage }),
       mode: request.mode,
       // Choix repris, modifiable (AS41).
@@ -1179,6 +1326,11 @@ function useAskAgainContexts(data: InitiativeData): (request: AssistantRequestDt
   const ticketTypes = useTicketTypes();
   return (request) => {
     const first = request.elementIds[0];
+    // Question libre (AS42) : depuis sa page d'origine si elle s'y range et existe encore, sinon depuis l'initiative.
+    if (request.usage === 'free_question') {
+      const page = request.placedOnPage ? data.pages.find((p) => p.id === first) : undefined;
+      return page ? { onPage: { page, pages: data.pages } } : { pages: data.pages };
+    }
     if (isPageUsage(request.usage)) {
       const page = data.pages.find((p) => p.id === first);
       return page ? { onPage: { page, pages: data.pages } } : {};
@@ -1239,7 +1391,7 @@ export function AssistantThread({ data, requests }: { data: InitiativeData; requ
       )}
       <div ref={endRef} />
       <section className="assistant-composer" aria-label={t('assistant.ask')}>
-        <AskAssistantForm key={composerKey} initiativeId={initiativeId} onSent={() => setComposerKey((k) => k + 1)} />
+        <AskAssistantForm key={composerKey} initiativeId={initiativeId} inThread onSent={() => setComposerKey((k) => k + 1)} />
       </section>
     </div>
   );
@@ -1298,10 +1450,10 @@ function RequestProgress({ request }: { request: AssistantRequestDto }) {
         </>
       );
     case 'running':
-      // La question libre ne lit pas l'initiative (décision du 27.11.2026).
+      // La question libre sans rien de joint ne lit pas l'initiative (décision du 27.11.2026, AS42).
       return (
         <p>
-          {t(readsInitiative(request.usage) ? 'assistant.working' : 'assistant.workingFree', {
+          {t(readsData(request) ? 'assistant.working' : 'assistant.workingFree', {
             minutes: request.timeoutMinutes ?? '',
           })}
         </p>
@@ -1326,8 +1478,8 @@ function RequestProgress({ request }: { request: AssistantRequestDto }) {
  */
 function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice: string }) {
   const { t, locale } = useI18n();
-  // Question libre : sans date de lecture ni « Données lues » (AS11).
-  const read = readsInitiative(request.usage);
+  // Question libre sans rien de joint : sans date de lecture ni « Données lues » (AS11, AS42).
+  const read = readsData(request);
   const changed = assistantChangesText(locale, request.changes);
   return (
     <article className="assistant-advice">

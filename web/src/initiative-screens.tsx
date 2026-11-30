@@ -157,7 +157,8 @@ export function InitiativeDataScreen({
   // Assistant : absent sans assistant installé (AS25).
   const assistantInstalled = isAssistantInstalled();
   const initiativeTabs = INITIATIVE_TABS.filter((tab) => tab !== 'assistant' || assistantInstalled);
-  const askAssistant = assistantInstalled && <AskAssistantButton initiativeId={initiativeId} />;
+  // Pages de l'initiative, à joindre à une question libre (AS42).
+  const askAssistant = assistantInstalled && <AskAssistantButton initiativeId={initiativeId} pages={data.pages} />;
 
   const common = { crumbs, onCrumb: onSelectNode };
   // Tableau de bord, équipe et branches : « Initiative CRM », puis le libellé du nœud.
@@ -223,7 +224,7 @@ export function InitiativeDataScreen({
           {(screen.tab === 'members' || screen.tab === 'designations') && (
             <TeamTab tab={screen.tab} data={data} onTeamChanged={onTeamChanged} onLeft={() => onInitiativeGone(initiativeId)} />
           )}
-          {screen.tab === 'assistant' && assistantInstalled && <AssistantRequests requests={assistantRequests} />}
+          {screen.tab === 'assistant' && assistantInstalled && <AssistantRequests requests={assistantRequests} pages={data.pages} />}
           {screen.tab === 'settings' && (
             <>
               <InitiativeCode key={initiative.code} initiative={initiative} onSaved={onInitiativeChanged} />

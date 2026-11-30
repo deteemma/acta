@@ -272,8 +272,10 @@ export interface AssistantRequestTable {
   element_references: ColumnType<string[], never, never>;
   question: ColumnType<string | null, string | null | undefined, never>;
   mode: ColumnType<AssistantMode, AssistantMode, never>;
-  /** L'initiative est transmise ; faux seulement pour Relire une page et la traçabilité (migration 0048, AS41). */
+  /** L'initiative est transmise ; faux seulement pour Relire une page, la traçabilité et la question libre (migrations 0048 et 0049, AS41, AS42). */
   initiative_sent: ColumnType<boolean, boolean | undefined, never>;
+  /** Question libre rangée sur la page jointe en premier (migration 0049, AS42). */
+  placed_on_page: ColumnType<boolean, boolean | undefined, never>;
   locale: ColumnType<Locale, Locale, never>;
   status: ColumnType<AssistantRequestStatus, AssistantRequestStatus | undefined, AssistantRequestStatus>;
   created_at: ColumnType<Date, never, never>;

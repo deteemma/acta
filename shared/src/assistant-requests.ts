@@ -92,19 +92,30 @@ export const PAGE_COUNT: Record<PageAssistantUsage, { min: number; max: number }
 export const isThoroughAdvised = (usage: AssistantUsage): boolean =>
   usage === 'check_traceability' || usage === 'draft_gherkin';
 
+/** Pages jointes à une question libre : de zéro à deux, leur contenu seul (AS42). */
+export const FREE_QUESTION_PAGE_COUNT = { min: 0, max: 2 } as const;
+
+/** Usages où « Transmettre l'initiative » est au choix de l'auteur (AS41, AS42). */
+export type InitiativeOptionalUsage = PageAssistantUsage | 'free_question';
+
 /**
- * « Transmettre l'initiative » (AS41) : pour Relire une page et la traçabilité,
- * l'auteur peut ne transmettre que les pages choisies (et, pour la traçabilité,
- * les éléments qui leur sont liés), en bloc. Case cochée par défaut, sans mémoire.
+ * « Transmettre l'initiative » (AS41, AS42) : pour Relire une page et la
+ * traçabilité, l'auteur peut ne transmettre que les pages choisies (et, pour la
+ * traçabilité, les éléments qui leur sont liés), en bloc ; pour la question
+ * libre, il peut joindre l'initiative, en bloc. Sans mémoire d'une demande à l'autre.
  */
-export const initiativeIsOptional = (usage: AssistantUsage): usage is PageAssistantUsage => isPageUsage(usage);
+export const initiativeIsOptional = (usage: AssistantUsage): usage is InitiativeOptionalUsage =>
+  isPageUsage(usage) || usage === 'free_question';
 
-/** Usages qui lisent l'initiative : tous sauf la question libre (AS11, AS14). */
-export type ReadingAssistantUsage = Exclude<AssistantUsage, 'free_question'>;
+/** Case cochée par défaut, sauf pour la question libre, qui ne transmet rien sans geste de l'auteur (AS41, AS42). */
+export const defaultInitiativeSent = (usage: AssistantUsage): boolean => usage !== 'free_question';
 
-/** La question libre ne transmet aucune donnée de l'initiative (AS11) ; les six autres usages la lisent (AS14). */
-export const readsInitiative = <U extends AssistantUsage>(usage: U): usage is Exclude<U, 'free_question'> =>
-  usage !== 'free_question';
+/**
+ * La demande lit-elle des données de l'initiative (AS14, AS42) ? Toujours, sauf
+ * une question libre sans page jointe ni initiative : elle n'en transmet aucune (AS11).
+ */
+export const readsData = (request: { usage: AssistantUsage; elementIds: readonly string[]; initiativeSent: boolean }): boolean =>
+  request.usage !== 'free_question' || request.initiativeSent || request.elementIds.length > 0;
 
 /** Le référentiel BABOK s'ajoute à la partie commune pour ces trois usages (AS14). */
 export const receivesBabok = (usage: AssistantUsage): boolean =>
@@ -211,15 +222,27 @@ export const createAssistantRequestSchema = z
      * premier, où l'avis se range (décision du 26.11.2026), puis la seconde page.
      */
     elementIds: z.array(z.uuid()).default([]),
-    /** « Transmettre l'initiative » (AS41) : faux seulement pour Relire une page et la traçabilité. */
-    initiativeSent: z.boolean().default(true),
+    /**
+     * « Transmettre l'initiative » (AS41, AS42) : faux seulement pour Relire une
+     * page, la traçabilité et la question libre ; par défaut, faux pour la seule
+     * question libre (defaultInitiativeSent).
+     */
+    initiativeSent: z.boolean().optional(),
+    /**
+     * Question libre posée depuis une page, cette page jointe en premier : la
+     * demande se range sur elle ; sinon sur l'initiative (AS42).
+     */
+    placedOnPage: z.boolean().default(false),
   })
-  .superRefine(({ usage, question, elementIds, initiativeSent }, ctx) => {
-    if (!initiativeSent && !initiativeIsOptional(usage)) {
+  .superRefine(({ usage, question, elementIds, initiativeSent, placedOnPage }, ctx) => {
+    if (initiativeSent === false && !initiativeIsOptional(usage)) {
       ctx.addIssue({ code: 'custom', path: ['initiativeSent'], message: 'initiative toujours transmise pour cet usage' });
     }
-    if (isPageUsage(usage)) {
-      const { min, max } = PAGE_COUNT[usage];
+    if (placedOnPage && (usage !== 'free_question' || elementIds.length === 0)) {
+      ctx.addIssue({ code: 'custom', path: ['placedOnPage'], message: 'question libre avec la page d’origine jointe' });
+    }
+    if (isPageUsage(usage) || usage === 'free_question') {
+      const { min, max } = usage === 'free_question' ? FREE_QUESTION_PAGE_COUNT : PAGE_COUNT[usage];
       if (elementIds.length < min || elementIds.length > max) {
         ctx.addIssue({ code: 'custom', path: ['elementIds'], message: `de ${min} à ${max} pages` });
       } else if (new Set(elementIds).size !== elementIds.length) {
@@ -245,7 +268,8 @@ export const createAssistantRequestSchema = z
     else if (questionLength(question) > FREE_QUESTION_MAX_LENGTH) {
       ctx.addIssue({ code: 'custom', path: ['question'], message: `${FREE_QUESTION_MAX_LENGTH} caractères au plus` });
     }
-  });
+  })
+  .transform((request) => ({ ...request, initiativeSent: request.initiativeSent ?? defaultInitiativeSent(request.usage) }));
 export type CreateAssistantRequestInput = z.input<typeof createAssistantRequestSchema>;
 /** Demande validée, mode par défaut appliqué. */
 export type CreateAssistantRequest = z.output<typeof createAssistantRequestSchema>;
@@ -260,8 +284,10 @@ export interface AssistantRequestDto {
   /** Références de l'élément choisi, écrites par la base à la création (P-003…). */
   elementReferences: string[];
   mode: AssistantMode;
-  /** L'initiative est transmise (AS41) ; faux seulement pour Relire une page et la traçabilité. */
+  /** L'initiative est transmise (AS41, AS42) ; faux seulement pour Relire une page, la traçabilité et la question libre. */
   initiativeSent: boolean;
+  /** Question libre posée depuis la page jointe en premier, où elle se range (AS42) ; faux sinon. */
+  placedOnPage: boolean;
   /** Texte de la question libre ; null pour les autres usages. */
   question: string | null;
   status: AssistantRequestStatus;
@@ -287,7 +313,7 @@ export interface AssistantRequestDto {
   /**
    * Répondue : éléments transmis modifiés, ajoutés ou supprimés depuis la date de
    * lecture (AS19, assistantChangesText) ; vide sans changement, pour la question
-   * libre (AS11) et pour les autres statuts.
+   * libre qui ne transmet rien (AS11) et pour les autres statuts.
    */
   changes: AssistantChange[];
 }
@@ -305,14 +331,14 @@ export const isAssistantRefusal = (value: unknown): value is AssistantRefusal =>
 /**
  * Dernier avis de l'initiative, montré à côté des actions suggérées (AS22) :
  * l'avis arrivé le plus récemment parmi les demandes qui se rangent sur
- * l'initiative et qui l'ont lue. La question libre, établie sans la lire, n'y
- * figure pas (décision du 29.11.2026). Une réponse approfondie posée avant une
- * rapide peut arriver après elle.
+ * l'initiative et qui l'ont lue. Une question libre n'y figure que si l'initiative
+ * lui a été jointe (décisions du 29.11.2026 et du 30.11.2026, AS42). Une réponse
+ * approfondie posée avant une rapide peut arriver après elle.
  */
 export function latestAdvice(requests: readonly AssistantRequestDto[]): AssistantRequestDto | null {
   const arrivedAt = (r: AssistantRequestDto) => r.finishedAt ?? r.createdAt;
   return requests
-    .filter((r) => r.status === 'answered' && isUsageWithoutElement(r.usage) && readsInitiative(r.usage))
+    .filter((r) => r.status === 'answered' && placedOn(r) === null && (r.usage !== 'free_question' || r.initiativeSent))
     .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
 }
 
@@ -345,6 +371,8 @@ export interface UnreadAdviceDto {
   usage: AssistantUsage;
   elementIds: string[];
   elementReferences: string[];
+  /** Question libre rangée sur la page jointe en premier (AS42). */
+  placedOnPage: boolean;
   status: UnreadStatus;
   failureReason: AssistantFailureReason | null;
   createdAt: string;
@@ -388,7 +416,7 @@ export function unreadDestination(request: UnreadAdviceDto): Screen {
   const initiativeId = request.initiative.id;
   const first = request.elementIds[0];
   if (first && request.elementExists) {
-    switch (placedOn(request.usage)) {
+    switch (placedOn(request)) {
       case 'page':
         return { kind: 'page', initiativeId, pageId: first, tab: 'assistant' };
       case 'ticket':
@@ -403,12 +431,12 @@ export function unreadDestination(request: UnreadAdviceDto): Screen {
 }
 
 /**
- * Élément où se range une demande de cet usage, le premier choisi (AS22) : une
- * page, une action (ticket) ou une exigence ; null pour les usages sans élément,
- * rangés sur l'initiative.
+ * Élément où se range une demande, le premier choisi (AS22) : une page, une
+ * action (ticket) ou une exigence ; la page jointe en premier pour une question
+ * libre posée depuis elle (AS42) ; null pour les demandes rangées sur l'initiative.
  */
-export function placedOn(usage: AssistantUsage): 'page' | 'ticket' | 'requirement' | null {
-  if (isPageUsage(usage)) return 'page';
+export function placedOn({ usage, placedOnPage }: { usage: AssistantUsage; placedOnPage: boolean }): 'page' | 'ticket' | 'requirement' | null {
+  if (isPageUsage(usage) || (usage === 'free_question' && placedOnPage)) return 'page';
   if (isActionUsage(usage)) return 'ticket';
   if (isRequirementUsage(usage)) return 'requirement';
   return null;
@@ -421,18 +449,22 @@ export function unreadCountText(locale: Locale, count: number): string {
   return translate(locale, 'assistant.unreadMany', { n: count });
 }
 
-/** Demandes rangées sur l'initiative : celles sans élément (AS22). */
+/**
+ * Demandes rangées sur l'initiative : celles sans élément (AS22), dont la
+ * question libre posée ailleurs que depuis une page, même avec des pages jointes (AS42).
+ */
 export function requestsOnInitiative(requests: readonly AssistantRequestDto[]): AssistantRequestDto[] {
-  return requests.filter((r) => isUsageWithoutElement(r.usage));
+  return requests.filter((r) => placedOn(r) === null);
 }
 
 /**
  * Demandes rangées sur une page : celles parties d'elle. Une traçabilité sur deux
  * pages se range seulement sur la page d'où elle est partie, la première choisie
- * (décision de la responsable du 26.11.2026).
+ * (décision de la responsable du 26.11.2026) ; une question libre, sur la page
+ * d'où elle est partie, si elle y est restée jointe (AS42).
  */
 export function requestsOnPage(requests: readonly AssistantRequestDto[], pageId: string): AssistantRequestDto[] {
-  return requests.filter((r) => isPageUsage(r.usage) && r.elementIds[0] === pageId);
+  return requests.filter((r) => placedOn(r) === 'page' && r.elementIds[0] === pageId);
 }
 
 /** Demandes rangées sur une action : celles qui préparent son atelier (AS22). */

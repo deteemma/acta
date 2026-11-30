@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assistantChanges, assistantChangesText, hasChangeSignal, readElements } from './assistant-changes.js';
 import { type AssistantContext, onlyChosenPages } from './assistant-context.js';
+import type { AssistantUsage } from './assistant-requests.js';
 import type { PageNode } from './pages.js';
 
 type Requirement = AssistantContext['requirements'][number];
@@ -67,12 +68,15 @@ const context = (patch: Partial<AssistantContext> = {}): AssistantContext => ({
 
 const changes = (before: AssistantContext, after: AssistantContext) => assistantChanges(readElements(before), readElements(after));
 
-test('le signal porte sur un avis, jamais sur celui d’une question libre (AS11, AS19)', () => {
-  assert.equal(hasChangeSignal('answered', 'status_review'), true);
-  assert.equal(hasChangeSignal('answered', 'draft_gherkin'), true);
-  assert.equal(hasChangeSignal('answered', 'free_question'), false);
-  assert.equal(hasChangeSignal('failed', 'status_review'), false);
-  assert.equal(hasChangeSignal('running', 'review_page'), false);
+test('le signal porte sur un avis, jamais sur celui d’une question libre qui ne transmet rien (AS11, AS19, AS42)', () => {
+  const of = (usage: AssistantUsage, elementIds: string[] = [], initiativeSent = true) => ({ usage, elementIds, initiativeSent });
+  assert.equal(hasChangeSignal('answered', of('status_review')), true);
+  assert.equal(hasChangeSignal('answered', of('draft_gherkin')), true);
+  assert.equal(hasChangeSignal('answered', of('free_question', [], false)), false);
+  assert.equal(hasChangeSignal('answered', of('free_question', ['p'], false)), true);
+  assert.equal(hasChangeSignal('answered', of('free_question', [], true)), true);
+  assert.equal(hasChangeSignal('failed', of('status_review')), false);
+  assert.equal(hasChangeSignal('running', of('review_page')), false);
 });
 
 test('rien de transmis n’a changé : aucun signal (AS19)', () => {

@@ -163,6 +163,16 @@ if (installed) {
     assert.equal((await post({ usage: 'free_question', question: 'x'.repeat(2001) })).status, 400);
     assert.equal((await post({ usage: 'next_steps', question: 'Une question' })).status, 400);
   });
+  await check('question libre : pages jointes en trop, en double ou d’une autre initiative, rangement sur une page sans page : 400 (AS42)', async () => {
+    const post = (body) => call(chloe, 'POST', requests(), { usage: 'free_question', question: 'Q ?', mode: 'quick', locale: 'fr', ...body });
+    const third = '00000000-0000-4000-8000-000000000000';
+    assert.equal((await post({ elementIds: [pageA.id, pageB.id, third] })).status, 400);
+    assert.equal((await post({ elementIds: [pageA.id, pageA.id] })).status, 400);
+    assert.equal((await post({ elementIds: [otherPage.id] })).status, 400);
+    assert.equal((await post({ elementIds: [third] })).status, 400);
+    assert.equal((await post({ placedOnPage: true })).status, 400);
+    assert.equal((await post({ usage: 'status_review', question: undefined, placedOnPage: true })).status, 400);
+  });
 } else {
   await check('assistant non installé : aucune route de l’assistant (AS25)', async () => {
     assert.equal((await call(chloe, 'GET', requests())).status, 404);
@@ -365,6 +375,39 @@ await check('« Transmettre l’initiative » : transmise par défaut, décochab
     // Sans choix : l'initiative est transmise.
     const { rows: byDefault } = await as(chloe, insert.replace('RETURNING id', 'RETURNING initiative_sent'), [asInitiativeId]);
     assert.equal(byDefault[0].initiative_sent, true);
+  }),
+);
+await check('question libre : de zéro à deux pages de l’initiative, initiative décochable, rangement sur une page figé (AS42, ticket 23)', () =>
+  inTransaction(async (as) => {
+    const ask = (elementIds, initiativeSent, placedOnPage = false) =>
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, question, element_ids, element_references, mode, locale, initiative_sent, placed_on_page)
+        VALUES (gen_random_uuid(), $1, 'free_question', 'Q ?', $2::uuid[], '{FAUSSE-REF}', 'quick', 'fr', $3, $4)
+        RETURNING id, element_references, placed_on_page`,
+        [asInitiativeId, elementIds, initiativeSent, placedOnPage]);
+    const cancel = (id) =>
+      as(chloe, `UPDATE assistant_request SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [id]);
+    await rejects(ask([pageA.id, pageB.id, otherPage.id], false), /assistant_request_element_count|page choisie inconnue/);
+    await rejects(ask([pageA.id, pageA.id], false), /pages choisies en double/);
+    await rejects(ask([otherPage.id], false), /page choisie inconnue/);
+    await rejects(ask([], false, true), /assistant_request_placed_on_page/);
+    // Rangement sur une page réservé à la question libre.
+    await rejects(
+      as(chloe, `INSERT INTO assistant_request (id, initiative_id, usage, element_ids, mode, locale, placed_on_page)
+        VALUES (gen_random_uuid(), $1, 'review_page', $2::uuid[], 'quick', 'fr', true)`, [asInitiativeId, [pageA.id]]),
+      /assistant_request_placed_on_page/,
+    );
+    // Deux pages jointes, depuis la première : références posées par la base, dans cet ordre.
+    const { rows } = await ask([pageB.id, pageA.id], false, true);
+    assert.deepEqual(rows[0].element_references, [pageB.reference, pageA.reference]);
+    assert.equal(rows[0].placed_on_page, true);
+    await rejects(
+      as(chloe, `UPDATE assistant_request SET placed_on_page = false, status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`, [rows[0].id]),
+      /ne se modifie pas/,
+    );
+    await cancel(rows[0].id);
+    // Initiative seule, puis rien de joint.
+    await cancel((await ask([], true)).rows[0].id);
+    assert.deepEqual((await ask([], false)).rows[0].element_references, []);
   }),
 );
 await check('action à préparer : une action non fermée de l’initiative, référence écrite par la base (AS10, ticket 16)', () =>

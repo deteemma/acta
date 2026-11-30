@@ -638,6 +638,8 @@ function Shell({ user }: { user: User }) {
                     initialSecondPageId={content.secondPageId}
                     initialOtherRequirementIds={content.otherRequirementIds}
                     initialInitiativeSent={content.initiativeSent}
+                    pages={content.pages}
+                    initialAttachedPageIds={content.attachedPageIds}
                     onClose={close}
                   />
                 );

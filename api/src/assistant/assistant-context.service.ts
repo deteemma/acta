@@ -17,9 +17,9 @@ import {
   type Locale,
   memberName,
   onlyChosenPages,
+  type AssistantUsage,
   type ReadElement,
   readElements,
-  type ReadingAssistantUsage,
   receivesBabok,
   type RequirementStatus,
   requirementStatusLabel,
@@ -58,17 +58,27 @@ export type ReadResult =
   | { outcome: 'elementGone' }
   | { outcome: 'elementUnsuitable' };
 
-/** Ce que la demande fait lire : son usage et l'élément choisi (AS14). */
+/**
+ * Ce que la demande fait lire : son usage et l'élément choisi (AS14). Une
+ * question libre ne passe par ici qu'avec des données jointes (readsData, AS42).
+ */
 export interface ReadRequest {
-  usage: ReadingAssistantUsage;
+  usage: AssistantUsage;
   /**
    * Élément choisi : les pages ou les exigences, celle d'origine en premier, ou
-   * l'action ; vide sans élément.
+   * l'action ; les pages jointes à une question libre ; vide sans élément.
    */
   elementIds: readonly string[];
-  /** L'initiative est transmise ; faux seulement pour Relire une page et la traçabilité (AS41). */
+  /** L'initiative est transmise ; faux seulement pour Relire une page, la traçabilité et la question libre (AS41, AS42). */
   initiativeSent: boolean;
 }
+
+/**
+ * Pages à lire : celles choisies pour Relire une page et la traçabilité, celles
+ * jointes à une question libre, leur contenu seul (AS42) ; aucune sinon.
+ */
+const readsPages = ({ usage, elementIds }: Pick<ReadRequest, 'usage' | 'elementIds'>): boolean =>
+  isPageUsage(usage) || (usage === 'free_question' && elementIds.length > 0);
 
 /** Données lues selon le choix de l'auteur (AS41) : toute l'initiative, ou les pages choisies seules. */
 const transmitted = (data: Omit<AssistantContext, 'initiativeSent'>, initiativeSent: boolean): AssistantContext =>
@@ -95,14 +105,16 @@ export class AssistantContextService {
    * Données lues pour un usage qui lit l'initiative (AS14) : la partie commune,
    * le référentiel BABOK pour Prochaines étapes, Faire le point et Préparer un
    * atelier, les pages choisies pour Relire une page et la traçabilité, l'action
-   * choisie pour Préparer un atelier. La question libre n'en lit aucune (AS11) :
-   * elle ne passe pas par ici.
+   * choisie pour Préparer un atelier. La question libre n'en lit que ce que
+   * l'auteur y a joint (AS42) ; sans rien de joint, elle ne passe pas par ici (AS11).
    */
   read(authorId: string, initiativeId: string, { usage, elementIds, initiativeSent }: ReadRequest, locale: Locale): Promise<ReadResult> {
     return this.database.asUser(authorId, async (tx) => {
       const access = await authorAccess(tx, initiativeId);
       if (access !== 'ok') return { outcome: access };
-      const chosenPages = isPageUsage(usage) ? await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability') : [];
+      const chosenPages = readsPages({ usage, elementIds })
+        ? await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability')
+        : [];
       const chosenAction = isActionUsage(usage) ? await readChosenAction(tx, initiativeId, elementIds, locale) : undefined;
       const chosenRequirements = isRequirementUsage(usage) ? await readChosenRequirements(tx, initiativeId, elementIds, locale) : [];
       // Élément choisi supprimé entre-temps (AS17).
@@ -152,7 +164,7 @@ export class AssistantContextService {
       const data = transmitted(
         {
           ...common.get(locale)!,
-          chosenPages: isPageUsage(usage) ? ((await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability', { partial: true })) ?? []) : [],
+          chosenPages: readsPages({ usage, elementIds }) ? ((await readChosenPages(tx, initiativeId, elementIds, usage === 'check_traceability', { partial: true })) ?? []) : [],
           chosenAction,
           chosenRequirements: Array.isArray(chosenRequirements) ? chosenRequirements : [],
         },

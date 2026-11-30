@@ -15,7 +15,7 @@ import {
   isRequirementUsage,
   type OfferedAssistantUsage,
   type ReadElement,
-  readsInitiative,
+  readsData,
   runOutcome,
 } from '@app/shared';
 import { AppConfig } from '../config/app-config.js';
@@ -185,7 +185,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   /**
    * Ce que porte le message, droits de l'auteur revérifiés (AS8) : les données lues,
    * sous le plafond (AS20), élément choisi encore présent (AS17) ; ou la question
-   * libre, sans rien lire de l'initiative (AS11).
+   * libre, avec ce que l'auteur y a joint (AS42), ou sans rien lire de l'initiative (AS11).
    */
   private async prepareRunContent(
     request: PendingRequest,
@@ -197,18 +197,19 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     | { kind: 'cancelled'; reason: AssistantCancellationReason }
     | { kind: 'failed'; reason: Extract<AssistantFailureReason, 'dataTooLarge' | 'elementGone' | 'elementUnsuitable'> }
   > {
-    if (readsInitiative(usage)) {
-      const read = await this.data.read(
-        request.authorId,
-        request.initiativeId,
-        { usage, elementIds: request.elementIds, initiativeSent: request.initiativeSent },
-        request.locale,
-      );
+    // Toujours présente pour une question libre (contrainte de la migration 0040).
+    const question = request.question ?? '';
+    const { elementIds, initiativeSent } = request;
+    if (readsData({ usage, elementIds, initiativeSent })) {
+      const read = await this.data.read(request.authorId, request.initiativeId, { usage, elementIds, initiativeSent }, request.locale);
       if (read.outcome === 'elementGone' || read.outcome === 'elementUnsuitable') return { kind: 'failed', reason: read.outcome };
       if (read.outcome !== 'read') return { kind: 'cancelled', reason: read.outcome };
       if (exceedsDataLimit(read.text, maxDataTokens)) return { kind: 'failed', reason: 'dataTooLarge' };
-      const content: HermesRunContent = isPageUsage(usage)
-        ? { usage, data: read.text, pages: read.references, initiativeSent: request.initiativeSent }
+      const content: HermesRunContent =
+        usage === 'free_question'
+          ? { usage, question, data: read.text, pages: read.references, initiativeSent }
+          : isPageUsage(usage)
+        ? { usage, data: read.text, pages: read.references, initiativeSent }
         : isActionUsage(usage)
           ? { usage, data: read.text, action: read.references[0] ?? '' }
           : isRequirementUsage(usage)
@@ -219,8 +220,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     }
     const access = await this.queue.authorAccess(request.authorId, request.initiativeId);
     if (access !== 'ok') return { kind: 'cancelled', reason: access };
-    // Toujours présente pour une question libre (contrainte de la migration 0040).
-    return { kind: 'ok', content: { usage, question: request.question ?? '' }, elements: null };
+    // Seule une question libre sans rien de joint ne lit rien (readsData, AS11).
+    return { kind: 'ok', content: { usage: 'free_question', question, data: null, pages: [], initiativeSent: false }, elements: null };
   }
 
   /** Échouée, sans nouvelle tentative (AS7) ; le travail s'arrête et la session Hermes est supprimée. */

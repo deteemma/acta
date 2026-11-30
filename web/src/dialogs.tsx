@@ -99,6 +99,10 @@ export type DialogContent =
       otherRequirementIds?: string[];
       /** « Transmettre l'initiative », repris par « Reposer » (AS41). */
       initiativeSent?: boolean;
+      /** Pages de l'initiative, à joindre à une question libre posée hors d'une page (AS42). */
+      pages?: readonly PageRow[];
+      /** Pages jointes à une question libre, reprises par « Reposer » (AS42). */
+      attachedPageIds?: string[];
     };
 
 interface Entry {
