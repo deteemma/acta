@@ -94,7 +94,7 @@ Chaque fournisseur demande de créer une « application OAuth ». Adresses de re
 5. Copiez immédiatement la colonne **Valeur** (pas « ID du secret ») : elle ne sera plus affichée.
 6. Notez la date d'expiration dans votre agenda : il faudra créer un nouveau secret avant cette date.
 
-### 6.3 Activer les boutons
+### 6.3 Renseigner les identifiants
 
 Dans `/opt/applications/monappli/.env`, renseignez :
 
@@ -111,8 +111,67 @@ puis réappliquez le realm :
 bash /opt/socle/scripts/appliquer-realm.sh monappli /opt/applications/monappli/.env
 ```
 
-Les boutons « Google » et « Microsoft » apparaissent sur la page de connexion.
-Un fournisseur dont l'identifiant reste vide est désactivé.
+puis recréez l'API, pour qu'elle voie les nouveaux identifiants :
+
+```bash
+cd /opt/applications/monappli && docker compose up -d --force-recreate api
+```
+
+**État initial** (ADR-0027) : tant qu'aucun administrateur n'a fait de choix
+dans l'onglet « Connexions », un fournisseur est activé si son identifiant
+(`GOOGLE_CLIENT_ID`, `MICROSOFT_CLIENT_ID`) est renseigné dans `.env`, et son
+bouton apparaît sur la page de connexion. Un fournisseur dont l'identifiant
+reste vide est désactivé et affiché « non configuré ».
+
+### 6.4 Admission par Demande d'accès
+
+Une personne inconnue qui se connecte pour la première fois avec Google ou
+Microsoft **n'entre pas** dans l'application (ADR-0026) :
+
+- sa connexion crée une **Demande d'accès** en attente, et elle voit une page
+  d'attente ;
+- un administrateur l'accepte ou la refuse dans *Administration › Demandes
+  d'accès*. Le nombre de demandes en attente s'affiche sur l'entrée
+  « Administration » du menu ;
+- acceptée, elle devient Utilisateur, sans rôle administrateur ni initiative,
+  et entre à sa connexion suivante ou en rechargeant sa page d'attente.
+  Refusée, elle voit une page de refus ; une demande refusée peut ensuite être
+  acceptée ou supprimée (son compte Keycloak est alors supprimé et son e-mail
+  libéré). Une demande en attente ne se supprime pas : refusez-la d'abord.
+
+Aucun e-mail n'est envoyé : consultez régulièrement l'onglet. Pour une demande
+Microsoft, vérifiez l'identité de la personne avant d'accepter : Microsoft ne
+garantit pas l'adresse transmise.
+
+Les comptes créés dans l'onglet « Comptes » (ou dans la console Keycloak, comme
+le premier administrateur) se connectent par mot de passe et ne passent jamais
+par une Demande d'accès. Un compte Google ou Microsoft n'est jamais rattaché à
+un compte existant. La première connexion est refusée, avec le message standard
+de Keycloak, si l'e-mail est déjà celui d'un compte ou réservé par une Demande
+d'accès, si Google ne l'a pas vérifié, ou si Microsoft n'en transmet pas.
+
+### 6.5 Onglet « Connexions »
+
+Dans *Administration › Connexions*, tout administrateur active ou désactive
+Google et Microsoft (ADR-0027). Ce choix est gardé dans la base de
+l'application et l'emporte sur `.env` : l'API le réapplique à Keycloak à chaque
+démarrage. Il survit donc à un déploiement, et à une réapplication du realm
+suivie du redémarrage de l'API. Un changement fait directement dans la console
+Keycloak est écrasé au démarrage suivant.
+
+- La connexion par mot de passe est toujours proposée.
+- La désactivation est refusée si plus aucun administrateur au compte actif ne
+  pourrait se connecter.
+- Entre une réapplication du realm et le démarrage de l'API, Keycloak suit
+  `.env` : un fournisseur désactivé peut réapparaître brièvement.
+
+Ce réglage demande le rôle Keycloak `manage-identity-providers` du compte
+technique `api-admin`, déclaré dans `keycloak/realm.json`. Tant que le realm
+n'est pas réappliqué, le journal de l'API répète toutes les 15 secondes
+« Fournisseurs de connexion non réappliqués, nouvel essai dans 15 s » (voir
+« Mettre à jour »). Si `KEYCLOAK_ADMIN_CLIENT_SECRET` manque dans `.env`, le
+message « KEYCLOAK_ADMIN_CLIENT_SECRET absent » s'affiche une seule fois et le
+choix n'est pas réappliqué.
 
 ## 7. Assistant (facultatif)
 
@@ -225,12 +284,16 @@ sans assistant, vider `HERMES_URL` dans le `.env` local et redémarrer l'API.
 ## Mettre à jour
 
 Pour chaque nouvelle version : `APPLICATIONS_DIR=/opt/applications ./deployer.sh monappli <version>`.
-Si `keycloak/realm.json` a changé dans la version, recopiez-le dans le socle et
-réappliquez-le (à la première application, le script ajoute aussi au `.env` le
-secret du compte technique `api-admin`, qui sert aux écrans d'administration des
-comptes ; redémarrez alors l'application) :
+Si `keycloak/realm.json` a changé dans la version, recopiez-le dans le socle,
+réappliquez-le, puis redémarrez l'API (à la première application, le script
+ajoute aussi au `.env` le secret du compte technique `api-admin`, qui sert aux
+écrans d'administration des comptes) :
 
 ```bash
 cp /opt/applications/monappli/keycloak/realm.json /opt/socle/keycloak/realms/monappli.json
 bash /opt/socle/scripts/appliquer-realm.sh monappli /opt/applications/monappli/.env
+cd /opt/applications/monappli && docker compose up -d --force-recreate api
 ```
+
+La recréation de l'API rétablit le choix fait dans l'onglet « Connexions »
+(voir 6.5). Les comptes et les Demandes d'accès ne changent pas.
