@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — Activation des Fournisseurs de connexion
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 30.11.2026)
 
 Règles : [spécification](../spec.md) CE20, CE24 ; ADR-0026, ADR-0027.
 
