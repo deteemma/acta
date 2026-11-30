@@ -42,3 +42,9 @@ Règles : [spécification](../spec.md) CE21 à CE30 ; ADR-0027.
 **Pour vérifier sur acta.localhost.**
 - En local, Google et Microsoft n'ont pas d'identifiants : les deux s'affichent « non configuré », interrupteur grisé.
 - Pour essayer l'interrupteur et la confirmation, il faut renseigner des identifiants de test dans `.env`, réappliquer le realm, puis reconstruire.
+
+### 30.11.2026 — Décisions de la responsable fonctionnelle
+
+- Un fournisseur « non configuré » ne peut être ni activé ni désactivé, même par un appel direct à l'API : validé.
+- La confirmation de désactivation garde « Les sessions en cours sont conservées. » : validé.
+- La lecture du réglage sans utilisateur, au démarrage de l'API, est couverte par l'ADR-0027 : validé, sans nouvel ADR.
