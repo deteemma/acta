@@ -1,4 +1,5 @@
 import type {
+  AdmissionDto,
   AccountDto,
   AssistantRequestDto,
   AssistantSettings,
@@ -134,6 +135,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 export const api = {
+  admission: () => request<AdmissionDto>('/admission'),
   me: () => request<MeDto>('/me'),
   updateMe: (input: UpdateMeInput) => request<MeDto>('/me', { method: 'PATCH', body: JSON.stringify(input) }),
   markAlertsSeen: (input: MarkAlertsSeenInput) =>

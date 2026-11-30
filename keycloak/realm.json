@@ -95,6 +95,119 @@
       }
     }
   ],
+  "authenticationFlows": [
+    {
+      "alias": "google first broker login",
+      "description": "Première connexion Google : crée le compte, sans page de profil ; refusée si le courriel ou l'identifiant est déjà pris (ADR-0026)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-review-profile",
+          "requirement": "DISABLED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "idp-create-user-if-unique",
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "microsoft first broker login",
+      "description": "Première connexion Microsoft : crée le compte, sans page de profil ; refusée si le courriel ou l'identifiant est déjà pris, ou sans courriel (ADR-0026)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-review-profile",
+          "requirement": "DISABLED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "flowAlias": "microsoft first broker login - creation",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": true,
+          "userSetupAllowed": false
+        },
+        {
+          "flowAlias": "microsoft first broker login - sans courriel",
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "autheticatorFlow": true,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "microsoft first broker login - creation",
+      "description": "Crée le compte si le courriel et l'identifiant sont libres ; sinon la connexion est refusée (ADR-0026)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-create-user-if-unique",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "microsoft first broker login - sans courriel",
+      "description": "Sans courriel : refus, message standard (ADR-0026). Le compte créé juste avant reste sans connexion possible",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-attribute",
+          "authenticatorConfig": "microsoft sans courriel",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "authenticatorConfig": "microsoft refus sans courriel",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "microsoft sans courriel",
+      "config": {
+        "attribute_name": "email",
+        "regex": "false",
+        "not": "false",
+        "include_group_attributes": "false"
+      }
+    },
+    {
+      "alias": "microsoft refus sans courriel",
+      "config": {
+        "denyErrorMessage": "invalidUserMessage"
+      }
+    }
+  ],
   "identityProviders": [
     {
       "alias": "google",
@@ -102,11 +215,14 @@
       "displayName": "Google",
       "enabled": "$(env:GOOGLE_ENABLED)",
       "trustEmail": true,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "google first broker login",
       "config": {
         "clientId": "$(env:GOOGLE_CLIENT_ID)",
         "clientSecret": "$(env:GOOGLE_CLIENT_SECRET)",
-        "syncMode": "IMPORT"
+        "syncMode": "IMPORT",
+        "filteredByClaim": "true",
+        "claimFilterName": "email_verified",
+        "claimFilterValue": "true"
       }
     },
     {
@@ -115,7 +231,7 @@
       "displayName": "Microsoft",
       "enabled": "$(env:MICROSOFT_ENABLED)",
       "trustEmail": true,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "microsoft first broker login",
       "config": {
         "clientId": "$(env:MICROSOFT_CLIENT_ID)",
         "clientSecret": "$(env:MICROSOFT_CLIENT_SECRET)",

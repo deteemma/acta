@@ -74,6 +74,19 @@ export class KeycloakAdmin {
     return id;
   }
 
+  /**
+   * Fournisseurs de connexion liés au compte (alias Keycloak : google,
+   * microsoft) ; vide pour un compte à mot de passe ; null si le compte n'existe
+   * plus dans Keycloak.
+   */
+  async linkedProviders(id: string): Promise<string[] | null> {
+    const response = await this.send(`/users/${encodeURIComponent(id)}/federated-identity`, {});
+    if (response.status === 404) return null;
+    await ensureOk(response);
+    const links = (await response.json()) as { identityProvider: string }[];
+    return links.map((link) => link.identityProvider);
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     const path = `/users/${encodeURIComponent(id)}`;
     // Représentation complète : avec le profil utilisateur de Keycloak, un champ

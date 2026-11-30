@@ -2,7 +2,7 @@
 
 Décidée avec la responsable fonctionnelle le 30.11.2026, par reprise de mesuraTemporis (ADR-0019, 0023, 0024, 0028 et 0029 de cette application, dans leur état final), adaptée aux règles d'ACTA. Décisions d'architecture : [ADR-0026](../../docs/adr/0026-admission-google-microsoft-par-demande-d-acces.md) et [ADR-0027](../../docs/adr/0027-activation-des-fournisseurs-de-connexion.md). Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), section « Partage et accès » (Utilisateur, Demande d'accès, Fournisseur de connexion, Compte désactivé).
 
-**Statut : rédigée le 30.11.2026 à partir des décisions validées, découpée en tickets 01 à 04 ; relecture de la responsable fonctionnelle attendue.**
+**Statut : validée par la responsable fonctionnelle le 30.11.2026, découpée en tickets 01 à 04.**
 
 ## Objectif
 

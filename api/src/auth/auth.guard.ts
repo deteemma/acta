@@ -8,10 +8,14 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { UsersService } from '../users/users.service.js';
-import { APP_ROLES, IS_PUBLIC } from './authenticated-user.js';
+import { APP_ROLES, IS_PUBLIC, PENDING_ALLOWED } from './authenticated-user.js';
 import { OidcVerifier } from './oidc-verifier.service.js';
 
-/** Guard global : toute route exige un jeton valide, sauf celles marquées @Public(). */
+/**
+ * Guard global : toute route exige un jeton valide, sauf celles marquées
+ * @Public(). Une personne dont la Demande d'accès n'est pas acceptée n'atteint
+ * que les routes marquées @AllowPending() (ADR-0026).
+ */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -33,7 +37,14 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException();
     }
-    await this.users.remember(request.user);
+    // Demande d'accès non acceptée (ADR-0026, CE6) : les seules routes @AllowPending().
+    request.admission = await this.users.admit(request.user);
+    if (
+      request.admission.status !== 'admitted' &&
+      !this.reflector.getAllAndOverride<boolean>(PENDING_ALLOWED, targets)
+    ) {
+      throw new ForbiddenException();
+    }
 
     const required = this.reflector.getAllAndOverride<string[] | undefined>(APP_ROLES, targets);
     if (required && !required.some((role) => request.user?.appRoles.includes(role))) {

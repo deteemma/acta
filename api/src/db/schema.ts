@@ -35,6 +35,16 @@ type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 /** Colonne facultative : absente à l'insertion. */
 type Optional<T> = ColumnType<T | null, T | null | undefined, T | null>;
 
+/** Demande d'accès d'une personne arrivée par Google ou Microsoft (migration 0050, ADR-0026). */
+export interface AccessRequestTable {
+  account_id: string;
+  email: string | null;
+  display_name: string | null;
+  provider: string;
+  status: Generated<'pending'>;
+  created_at: Generated<Date>;
+}
+
 export interface AppUserTable {
   id: string;
   email: string | null;
@@ -549,6 +559,7 @@ export interface Database {
   agile_principle: AgilePrincipleTable;
   agile_technique: AgileTechniqueTable;
   agile_technique_horizon: AgileTechniqueHorizonTable;
+  access_request: AccessRequestTable;
   app_settings: AppSettingsTable;
   app_user: AppUserTable;
   assistant_request: AssistantRequestTable;

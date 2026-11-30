@@ -1,3 +1,4 @@
+export * from './access-requests.js';
 export * from './actions.js';
 export * from './admin.js';
 export * from './alerts.js';

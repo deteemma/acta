@@ -6,7 +6,7 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import type { BabokDto, InitiativeDto, PublicConfigDto } from '@app/shared';
+import type { AdmissionDto, BabokDto, InitiativeDto, PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { LogOut, Plus } from 'lucide-react-native';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -81,7 +81,6 @@ function Main({ config }: { config: PublicConfigDto }) {
   const theme = useTheme();
   const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId);
   const api = useMemo(() => createApi(getAccessToken), []);
-  const signedIn = !!auth.session;
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
   const [babok, setBabok] = useState<BabokDto | null>(null);
@@ -108,19 +107,29 @@ function Main({ config }: { config: PublicConfigDto }) {
     return () => subscription.remove();
   }, [screenForms]);
 
+  // Admission lue à la connexion (ADR-0026) : sans elle, rien d'autre n'est demandé à l'API.
+  // Rattachée à sa session : après une reconnexion, l'ancienne ne vaut plus.
+  const [read, setRead] = useState<{ session: unknown; admission: AdmissionDto } | null>(null);
+  const session = auth.session;
   useEffect(() => {
-    if (signedIn) linkAccount(api);
-    else unlinkAccount();
-  }, [signedIn, api, linkAccount, unlinkAccount]);
+    if (session) api.admission().then((admission) => setRead({ session, admission }), setLoadError);
+  }, [session, api]);
+  const admission = session && read?.session === session ? read.admission : null;
+  const admitted = admission?.status === 'admitted';
 
   useEffect(() => {
-    if (signedIn) api.babok().then(setBabok, setLoadError);
-  }, [signedIn, api]);
+    if (admitted) linkAccount(api);
+    else unlinkAccount();
+  }, [admitted, api, linkAccount, unlinkAccount]);
+
+  useEffect(() => {
+    if (admitted) api.babok().then(setBabok, setLoadError);
+  }, [admitted, api]);
 
   // Rechargées au retour sur l'onglet : une initiative a pu y être créée.
   useEffect(() => {
-    if (signedIn) api.listInitiatives().then(setInitiatives, setLoadError);
-  }, [signedIn, api, tab]);
+    if (admitted) api.listInitiatives().then(setInitiatives, setLoadError);
+  }, [admitted, api, tab]);
 
   if (!auth.session) {
     // Accueil : logotype, accroche, connexion, langue (comme sur le web, ticket 05).
@@ -138,6 +147,32 @@ function Main({ config }: { config: PublicConfigDto }) {
         </Pressable>
         <LanguageSelector />
         {auth.error && <Text style={ui.error}>{auth.error}</Text>}
+      </View>
+    );
+  }
+
+  if (!admission) {
+    return loadError != null ? (
+      <Text style={[ui.error, styles.padded]}>{describeError(t, loadError)}</Text>
+    ) : (
+      <ActivityIndicator />
+    );
+  }
+
+  if (admission.status !== 'admitted') {
+    // Page d'attente (CE6) : même présentation que l'accueil, avec « Se déconnecter ».
+    return (
+      <View style={styles.signedOut}>
+        <Logotype large />
+        <Text style={styles.waitingTitle} accessibilityRole="header">
+          {t('admission.pending.title')}
+        </Text>
+        <Text>{t('admission.pending.message')}</Text>
+        {admission.email && <Text style={styles.tagline}>{t('admission.email', { email: admission.email })}</Text>}
+        <Pressable style={ui.primary} onPress={() => void auth.logout()} accessibilityRole="button">
+          <Text style={ui.primaryText}>{t('auth.logout')}</Text>
+        </Pressable>
+        <LanguageSelector />
       </View>
     );
   }
@@ -281,6 +316,7 @@ const makeStyles = ({ colors, space, radius, text, fonts, shadows }: AppTheme) =
   segmentTextSelected: { fontFamily: fonts.semibold, fontSize: text.body },
   signedOut: { flex: 1, justifyContent: 'center', gap: space[4], padding: space[6] },
   tagline: { color: colors.muted, fontSize: text.sectionTitle },
+  waitingTitle: { fontFamily: fonts.semibold, fontSize: text.sectionTitle },
   fab: {
     position: 'absolute',
     right: space[4],

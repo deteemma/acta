@@ -1,4 +1,5 @@
 import {
+  type AdmissionDto,
   type AnalysisObjectRef,
   type BabokDto,
   type InitiativeDto,
@@ -39,11 +40,43 @@ import { ResizeHandle, SIDEBAR } from './resize';
 import { ScreensProvider, useScreens } from './screens';
 import { CreateTicketDialog } from './ticket-screen';
 
-export function App({ user }: { user: User | null }) {
+/** `admission` : celle de la personne connectée, null sans connexion. */
+export function App({ user, admission }: { user: User | null; admission: AdmissionDto | null }) {
+  // Demande d'accès non acceptée (ADR-0026, CE6) : la page d'attente seule. La
+  // langue reste celle du navigateur : l'API refuse le reste à la personne.
+  if (user && admission && admission.status !== 'admitted') {
+    return (
+      <I18nProvider signedIn={false}>
+        <AdmissionPending email={admission.email} />
+      </I18nProvider>
+    );
+  }
   return (
     <I18nProvider signedIn={!!user}>
       {user ? <SignedIn user={user} /> : <SignedOut />}
     </I18nProvider>
+  );
+}
+
+/** Page d'attente (CE6) : même présentation que l'accueil, avec « Se déconnecter ». */
+function AdmissionPending({ email }: { email: string | null }) {
+  const { t } = useI18n();
+  return (
+    <main className="signed-out">
+      <div className="signed-out-text">
+        <Logotype />
+        <h1>{t('admission.pending.title')}</h1>
+        <p>{t('admission.pending.message')}</p>
+        {email && <p className="tagline">{t('admission.email', { email })}</p>}
+        <div className="signed-out-buttons">
+          <button type="button" className="primary" onClick={() => void logout()}>
+            {t('auth.logout')}
+          </button>
+          <LanguageSelector />
+        </div>
+      </div>
+      <LoginIllustration />
+    </main>
   );
 }
 

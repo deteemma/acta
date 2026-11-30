@@ -38,11 +38,26 @@ export class AdminService {
     private readonly keycloak: KeycloakAdmin,
   ) {}
 
-  listAccounts(): Promise<AccountDto[]> {
-    return this.keycloak.listAccounts();
+  /** Comptes des Utilisateurs : une personne qui a une Demande d'accès n'en est pas un (CE9). */
+  async listAccounts(adminId: string): Promise<AccountDto[]> {
+    const [accounts, requests] = await Promise.all([
+      this.keycloak.listAccounts(),
+      this.database.asAdmin(adminId, (tx) => tx.selectFrom('access_request').select('account_id').execute()),
+    ]);
+    const applicants = new Set(requests.map((r) => r.account_id));
+    return accounts.filter((a) => !applicants.has(a.id));
   }
 
-  async createAccount(input: CreateAccountInput): Promise<AccountDto> {
+  /** Le courriel d'une Demande d'accès est réservé (CE8) : refus dédié, avant Keycloak. */
+  async createAccount(adminId: string, input: CreateAccountInput): Promise<AccountDto> {
+    const reserved = await this.database.asAdmin(adminId, (tx) =>
+      tx
+        .selectFrom('access_request')
+        .select('account_id')
+        .where(sql<string>`lower(email)`, '=', input.email.toLowerCase())
+        .executeTakeFirst(),
+    );
+    if (reserved) throw new ConflictException({ statusCode: 409, refusal: 'emailReserved' satisfies AdminRefusal });
     return this.keycloak.getAccount(await this.keycloak.createAccount(input));
   }
 
@@ -58,8 +73,11 @@ export class AdminService {
 
   private async applyAccountChange(adminId: string, accountId: string, input: UpdateAccountInput): Promise<AccountDto> {
     // État actuel dans Keycloak : le jeton de l'auteur peut dater d'avant le retrait de son rôle.
-    const refusal = checkAccountChange(await this.keycloak.listAccounts(), adminId, accountId, input);
+    // Sans les Demandes d'accès : leur personne n'est pas un compte de l'onglet « Comptes » (CE9).
+    const accounts = await this.listAccounts(adminId);
+    const refusal = checkAccountChange(accounts, adminId, accountId, input);
     if (refusal) throw adminRefusal(refusal);
+    if (!accounts.some((a) => a.id === accountId)) throw new NotFoundException();
     if ('enabled' in input) {
       // Miroir en base d'abord : si Keycloak échoue, la transaction est annulée.
       await this.database.asAdmin(adminId, async (tx) => {

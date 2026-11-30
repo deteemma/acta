@@ -1,4 +1,5 @@
 import type {
+  AdmissionDto,
   ActionDto,
   BabokDto,
   CreateActionInput,
@@ -29,6 +30,7 @@ export function createApi(getToken: () => string) {
   }
 
   return {
+    admission: () => request<AdmissionDto>('/admission'),
     me: () => request<MeDto>('/me'),
     updateMe: (input: UpdateMeInput) => request<MeDto>('/me', { method: 'PATCH', body: JSON.stringify(input) }),
     babok: () => request<BabokDto>('/babok'),

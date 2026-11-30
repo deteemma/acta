@@ -58,6 +58,7 @@ import { StakeholdersController } from './stakeholders/stakeholders.controller.j
 import { StakeholdersService } from './stakeholders/stakeholders.service.js';
 import { SuggestedActionsController } from './suggested-actions/suggested-actions.controller.js';
 import { SuggestedActionsService } from './suggested-actions/suggested-actions.service.js';
+import { AdmissionController } from './users/admission.controller.js';
 import { MeController } from './users/me.controller.js';
 import { UsersService } from './users/users.service.js';
 
@@ -79,6 +80,7 @@ import { UsersService } from './users/users.service.js';
     HealthController,
     InitiativesController,
     MeController,
+    AdmissionController,
     NeedsController,
     PagesController,
     PageTemplatesController,
