@@ -1,5 +1,6 @@
 // Administration (ticket 05, ADR-0005), dans la zone de droite, un onglet par
-// adresse (navigation par arborescence, N3 et N12) : comptes de Keycloak, initiatives sans
+// adresse (navigation par arborescence, N3 et N12) : comptes de Keycloak, demandes d'accès
+// (admin-access-requests.tsx), connexions (admin-connections.tsx), initiatives sans
 // propriétaire actif, acronymes des références (ticket 09), statuts d'exigence
 // (ticket 11), types de ticket et leurs statuts (ticket 29, admin-ticket-types.tsx),
 // modèles de page (ticket 30, admin-page-templates.tsx), limite de pièces jointes
@@ -24,6 +25,7 @@ import {
   checkStatusUpdate,
   createAccountSchema,
   isAdminRefusal,
+  isIdentityProvider,
   type OrphanInitiativeDto,
   LOCALES,
   type ReferenceCategoryDto,
@@ -37,6 +39,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { adminRefusalError, ErrorMessage, toUiError, type UiError } from './errors';
+import { AccessRequestsSection, useAccessRequestDecided } from './admin-access-requests';
+import { ConnectionsSection } from './admin-connections';
 import { AssistantAdminSection } from './admin-assistant';
 import { AttachmentQuotaSection } from './admin-attachment-quota';
 import { isAssistantInstalled } from './auth';
@@ -46,6 +50,7 @@ import { useTicketLabels, useTicketTypes } from './ticket-types';
 import { ScreenLayout, type Tab } from './data-screen';
 import { useI18n } from './i18n';
 import { useScreens } from './screens';
+import { formatDateTime } from './team-section';
 import { setRequirementStatuses } from './requirement-statuses';
 import { RevealFormContext, useUnsavedForm } from './unsaved-changes';
 
@@ -66,6 +71,8 @@ const accountName = (account: AccountDto) =>
 
 const TAB_LABELS = {
   accounts: 'admin.accounts',
+  'access-requests': 'admin.accessRequests',
+  connections: 'admin.connections',
   orphans: 'admin.orphansTab',
   references: 'admin.references',
   statuses: 'admin.requirementStatuses',
@@ -86,6 +93,7 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
   const { goTo } = useScreens();
   const [accountCount, setAccountCount] = useState<number | null>(null);
   const [orphanCount, setOrphanCount] = useState<number | null>(null);
+  const [requestCount, setRequestCount] = useState<number | null>(null);
   // Enregistrement depuis l'alerte en échec : l'onglet du formulaire s'affiche,
   // pour son erreur, sans changer l'adresse (une sortie est en cours).
   const [revealed, setRevealed] = useState<{ tab: AdminTab; from: AdminTab } | null>(null);
@@ -93,13 +101,17 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
   const asked = tab === 'assistant' && !isAssistantInstalled() ? 'accounts' : tab;
   const shown = revealed?.from === asked ? revealed.tab : asked;
   const reveal = useCallback((id: AdminTab) => setRevealed({ tab: id, from: asked }), [asked]);
-  const counts: Partial<Record<AdminTab, number | null>> = { accounts: accountCount, orphans: orphanCount };
+  const counts: Partial<Record<AdminTab, number | null>> = {
+    accounts: accountCount,
+    'access-requests': requestCount,
+    orphans: orphanCount,
+  };
   // Onglet « Assistant » seulement si l'assistant est installé (AS25, AS32).
   const assistantInstalled = isAssistantInstalled();
   const tabs: Tab<AdminTab>[] = ADMIN_TABS.filter((id) => id !== 'assistant' || assistantInstalled).map((id) => {
     const count = counts[id] ?? null;
-    // Initiatives sans propriétaire : le nombre n'apparaît que s'il y en a.
-    const showCount = count !== null && (count > 0 || id !== 'orphans');
+    // Initiatives sans propriétaire, demandes en attente (CE12) : le nombre n'apparaît que s'il y en a.
+    const showCount = count !== null && (count > 0 || (id !== 'orphans' && id !== 'access-requests'));
     return { id, label: t(TAB_LABELS[id]), ...(showCount && { count }) };
   });
   const section = (id: AdminTab) => ({ hidden: shown !== id });
@@ -115,6 +127,12 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
         <RevealFormContext.Provider value={() => reveal('accounts')}>
           <AccountsSection myId={myId} onCount={setAccountCount} />
         </RevealFormContext.Provider>
+      </div>
+      <div {...section('access-requests')}>
+        <AccessRequestsSection onCount={setRequestCount} />
+      </div>
+      <div {...section('connections')}>
+        <ConnectionsSection />
       </div>
       <div {...section('orphans')}>
         <OrphanInitiativesSection onCount={setOrphanCount} />
@@ -154,7 +172,7 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
 }
 
 function AccountsSection({ myId, onCount }: { myId: string; onCount: (count: number) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [accounts, setAccounts] = useState<AccountDto[] | null>(null);
   const [error, setError] = useState<UiError | null>(null);
 
@@ -162,9 +180,12 @@ function AccountsSection({ myId, onCount }: { myId: string; onCount: (count: num
     if (accounts) onCount(accounts.length);
   }, [accounts, onCount]);
 
+  const load = useCallback(() => api.listAccounts().then(setAccounts, (e: unknown) => setError(adminError(e))), []);
   useEffect(() => {
-    api.listAccounts().then(setAccounts, (e: unknown) => setError(adminError(e)));
-  }, []);
+    void load();
+  }, [load]);
+  // Une Demande d'accès acceptée donne un nouveau compte (CE14).
+  useAccessRequestDecided(load);
 
   const replaced = (next: AccountDto) => setAccounts((list) => list?.map((a) => (a.id === next.id ? next : a)) ?? null);
 
@@ -202,6 +223,19 @@ function AccountsSection({ myId, onCount }: { myId: string; onCount: (count: num
                 <span>
                   {name} <small>({account.username}{account.email && ` · ${account.email}`})</small>
                   {account.id === myId && <small> ({t('member.you')})</small>}
+                  {/* Compte né d'un fournisseur (CE17) ; trace de l'acceptation (CE14). */}
+                  {account.provider && isIdentityProvider(account.provider) && (
+                    <small className="badge">{t(`provider.${account.provider}`)}</small>
+                  )}
+                  {account.acceptedAt && (
+                    <small>
+                      {' '}
+                      {t('admin.account.accepted', {
+                        date: formatDateTime(locale, account.acceptedAt),
+                        name: account.acceptedByName ?? '',
+                      })}
+                    </small>
+                  )}
                 </span>
                 <span className="team-controls">
                   <small className="badge">{t(account.enabled ? 'admin.account.enabled' : 'admin.account.disabled')}</small>

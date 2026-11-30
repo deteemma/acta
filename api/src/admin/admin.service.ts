@@ -12,7 +12,7 @@ import {
 import { sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation } from '../db/pg-errors.js';
-import { KeycloakAdmin } from './keycloak-admin.service.js';
+import { KeycloakAdmin, type KeycloakAccount } from './keycloak-admin.service.js';
 
 interface OrphanMemberRow {
   initiative_id: string;
@@ -38,12 +38,48 @@ export class AdminService {
     private readonly keycloak: KeycloakAdmin,
   ) {}
 
-  listAccounts(): Promise<AccountDto[]> {
-    return this.keycloak.listAccounts();
+  /** Comptes des Utilisateurs : une personne qui a une Demande d'accès n'en est pas un (CE9). */
+  async listAccounts(adminId: string): Promise<AccountDto[]> {
+    const [accounts, applicants] = await Promise.all([
+      this.keycloak.listAccounts(),
+      this.database.asAdmin(adminId, async (tx) =>
+        new Set((await tx.selectFrom('access_request').select('account_id').execute()).map((r) => r.account_id)),
+      ),
+    ]);
+    return this.withAcceptance(adminId, accounts.filter((a) => !applicants.has(a.id)));
   }
 
-  async createAccount(input: CreateAccountInput): Promise<AccountDto> {
-    return this.keycloak.getAccount(await this.keycloak.createAccount(input));
+  /** Un compte, avec sa trace d'acceptation. */
+  private async account(adminId: string, accountId: string): Promise<AccountDto> {
+    const [account] = await this.withAcceptance(adminId, [await this.keycloak.getAccount(accountId)]);
+    if (!account) throw new NotFoundException();
+    return account;
+  }
+
+  /** Ajoute aux comptes de Keycloak la trace de l'acceptation de leur Demande d'accès (CE14). */
+  private async withAcceptance(adminId: string, accounts: KeycloakAccount[]): Promise<AccountDto[]> {
+    const accepted = await this.database.asAdmin(adminId, async (tx) => {
+      const { rows } = await sql<{ id: string; accepted_by_name: string | null; accepted_at: Date }>`
+        SELECT * FROM admin_accepted_users()`.execute(tx);
+      return new Map(rows.map((r) => [r.id, r]));
+    });
+    return accounts.map((a) => {
+      const row = accepted.get(a.id);
+      return { ...a, acceptedByName: row?.accepted_by_name ?? null, acceptedAt: row?.accepted_at.toISOString() ?? null };
+    });
+  }
+
+  /** Le courriel d'une Demande d'accès est réservé (CE8) : refus dédié, avant Keycloak. */
+  async createAccount(adminId: string, input: CreateAccountInput): Promise<AccountDto> {
+    const reserved = await this.database.asAdmin(adminId, (tx) =>
+      tx
+        .selectFrom('access_request')
+        .select('account_id')
+        .where(sql<string>`lower(email)`, '=', input.email.toLowerCase())
+        .executeTakeFirst(),
+    );
+    if (reserved) throw new ConflictException({ statusCode: 409, refusal: 'emailReserved' satisfies AdminRefusal });
+    return this.account(adminId, await this.keycloak.createAccount(input));
   }
 
   /**
@@ -58,8 +94,11 @@ export class AdminService {
 
   private async applyAccountChange(adminId: string, accountId: string, input: UpdateAccountInput): Promise<AccountDto> {
     // État actuel dans Keycloak : le jeton de l'auteur peut dater d'avant le retrait de son rôle.
-    const refusal = checkAccountChange(await this.keycloak.listAccounts(), adminId, accountId, input);
+    // Sans les Demandes d'accès : leur personne n'est pas un compte de l'onglet « Comptes » (CE9).
+    const accounts = await this.listAccounts(adminId);
+    const refusal = checkAccountChange(accounts, adminId, accountId, input);
     if (refusal) throw adminRefusal(refusal);
+    if (!accounts.some((a) => a.id === accountId)) throw new NotFoundException();
     if ('enabled' in input) {
       // Miroir en base d'abord : si Keycloak échoue, la transaction est annulée.
       await this.database.asAdmin(adminId, async (tx) => {
@@ -71,7 +110,7 @@ export class AdminService {
     } else {
       await this.keycloak.setAdmin(accountId, input.isAdmin);
     }
-    return this.keycloak.getAccount(accountId);
+    return this.account(adminId, accountId);
   }
 
   listOrphanInitiatives(adminId: string): Promise<OrphanInitiativeDto[]> {
@@ -119,7 +158,8 @@ async function orphanMembers(tx: Tx): Promise<OrphanMemberRow[]> {
   return rows;
 }
 
-function adminRefusal(refusal: AdminRefusal) {
+/** Réponse HTTP d'un refus de l'administration (comptes, Demandes d'accès, Fournisseurs de connexion). */
+export function adminRefusal(refusal: AdminRefusal) {
   switch (refusal) {
     case 'forbidden':
     case 'self':

@@ -21,13 +21,16 @@ export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
   @Get('accounts')
-  listAccounts(): Promise<AccountDto[]> {
-    return this.admin.listAccounts();
+  listAccounts(@CurrentUser() user: AuthenticatedUser): Promise<AccountDto[]> {
+    return this.admin.listAccounts(user.id);
   }
 
   @Post('accounts')
-  createAccount(@Body(new ZodValidationPipe(createAccountSchema)) body: CreateAccountInput): Promise<AccountDto> {
-    return this.admin.createAccount(body);
+  createAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(createAccountSchema)) body: CreateAccountInput,
+  ): Promise<AccountDto> {
+    return this.admin.createAccount(user.id, body);
   }
 
   /** Activer ou désactiver un compte, donner ou retirer le rôle administrateur. Jamais de suppression. */

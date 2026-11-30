@@ -2,6 +2,7 @@ import { translate } from '@app/shared';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { api } from './api';
 import { currentUser, initAuth } from './auth';
 import { browserLocale } from './i18n';
 import './styles.css';
@@ -14,10 +15,12 @@ const root = createRoot(document.getElementById('root')!);
 
 initAuth()
   .then(currentUser)
-  .then((user) => {
+  .then(async (user) => {
+    // Demande d'accès non acceptée (ADR-0026) : la page d'attente seule.
+    const admission = user ? await api.admission() : null;
     root.render(
       <StrictMode>
-        <App user={user} />
+        <App user={user} admission={admission} />
       </StrictMode>,
     );
   })

@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { APP_ADMIN_ROLE, type AccountDto, type CreateAccountInput } from '@app/shared';
+import { APP_ADMIN_ROLE, type AccountDto, type CreateAccountInput, IDENTITY_PROVIDERS, type IdentityProvider } from '@app/shared';
 import { AppConfig, type KeycloakAdminConfig } from '../config/app-config.js';
+
+/** Compte tel que Keycloak le connaît ; la trace d'acceptation vient de la base. */
+export type KeycloakAccount = Omit<AccountDto, 'acceptedByName' | 'acceptedAt'>;
 
 interface KeycloakUser {
   id: string;
@@ -25,7 +28,8 @@ const TOKEN_MARGIN_MS = 30_000;
 /**
  * Pilote les comptes du realm de l'application par l'API d'administration de
  * Keycloak (ADR-0005), avec le compte technique « api-admin » (keycloak/realm.json).
- * Aucun compte n'est jamais supprimé : cette classe n'en offre pas le moyen.
+ * Le compte d'un Utilisateur n'est jamais supprimé ; seul celui d'une Demande
+ * d'accès refusée peut l'être (CE16, `deleteAccount`).
  */
 @Injectable()
 export class KeycloakAdmin {
@@ -33,22 +37,38 @@ export class KeycloakAdmin {
 
   constructor(private readonly config: AppConfig) {}
 
-  async listAccounts(): Promise<AccountDto[]> {
-    const [users, adminIds] = await Promise.all([
+  async listAccounts(): Promise<KeycloakAccount[]> {
+    const [users, adminIds, ...linked] = await Promise.all([
       this.paged<KeycloakUser>('/users?briefRepresentation=false'),
-      this.paged<KeycloakUser>(`/roles/${APP_ADMIN_ROLE}/users?briefRepresentation=true`).then(
-        (admins) => new Set(admins.map((u) => u.id)),
-      ),
+      this.idsOf(`/roles/${APP_ADMIN_ROLE}/users?briefRepresentation=true`),
+      ...IDENTITY_PROVIDERS.map((alias) => this.idsOf(`/users?idpAlias=${alias}&briefRepresentation=true`)),
     ]);
-    return users.map((u) => toAccount(u, adminIds.has(u.id)));
+    const providerOf = (id: string) => IDENTITY_PROVIDERS.find((_, i) => linked[i]?.has(id)) ?? null;
+    return users.map((u) => toAccount(u, adminIds.has(u.id), providerOf(u.id)));
   }
 
-  async getAccount(id: string): Promise<AccountDto> {
-    const [user, roles] = await Promise.all([
+  async getAccount(id: string): Promise<KeycloakAccount> {
+    const [user, roles, providers] = await Promise.all([
       this.request<KeycloakUser>(`/users/${encodeURIComponent(id)}`),
       this.request<KeycloakRole[]>(`/users/${encodeURIComponent(id)}/role-mappings/realm`),
+      this.linkedProviders(id),
     ]);
-    return toAccount(user, roles.some((r) => r.name === APP_ADMIN_ROLE));
+    return toAccount(user, roles.some((r) => r.name === APP_ADMIN_ROLE), providers?.[0] ?? null);
+  }
+
+  /**
+   * Supprime le compte, ce qui ferme ses sessions et libère son courriel. Réservé
+   * à la personne d'une Demande d'accès refusée (CE16) : AdminService le vérifie.
+   * Un compte déjà absent ne fait pas échouer la suppression.
+   */
+  async deleteAccount(id: string): Promise<void> {
+    const response = await this.send(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (response.status === 404) return;
+    await ensureOk(response);
+  }
+
+  private async idsOf(path: string): Promise<Set<string>> {
+    return new Set((await this.paged<KeycloakUser>(path)).map((u) => u.id));
   }
 
   /** Crée un compte actif avec un mot de passe temporaire ; renvoie son identifiant. */
@@ -72,6 +92,38 @@ export class KeycloakAdmin {
     const id = response.headers.get('location')?.split('/').pop();
     if (!id) throw new Error('Keycloak n’a pas renvoyé l’identifiant du compte créé');
     return id;
+  }
+
+  /**
+   * Fournisseurs de connexion liés au compte (alias Keycloak : google,
+   * microsoft) ; vide pour un compte à mot de passe ; null si le compte n'existe
+   * plus dans Keycloak.
+   */
+  async linkedProviders(id: string): Promise<string[] | null> {
+    const response = await this.send(`/users/${encodeURIComponent(id)}/federated-identity`, {});
+    if (response.status === 404) return null;
+    await ensureOk(response);
+    const links = (await response.json()) as { identityProvider: string }[];
+    return links.map((link) => link.identityProvider);
+  }
+
+  /** Vrai si le compte a un mot de passe, même temporaire (CE26). */
+  async hasPassword(id: string): Promise<boolean> {
+    const credentials = await this.request<{ type: string }[]>(`/users/${encodeURIComponent(id)}/credentials`);
+    return credentials.some((credential) => credential.type === 'password');
+  }
+
+  /**
+   * Active ou désactive un Fournisseur de connexion du realm (ADR-0027), avec
+   * le rôle `manage-identity-providers` du compte technique. Les comptes, leurs
+   * liens au fournisseur et les sessions en cours ne changent pas (CE27).
+   */
+  async setIdentityProviderEnabled(alias: IdentityProvider, enabled: boolean): Promise<void> {
+    const path = `/identity-provider/instances/${encodeURIComponent(alias)}`;
+    // Représentation complète : le secret, renvoyé masqué, est conservé tel quel par Keycloak.
+    const provider = await this.request<{ enabled?: boolean }>(path);
+    if (provider.enabled === enabled) return;
+    await this.request(path, { method: 'PUT', body: JSON.stringify({ ...provider, enabled }) });
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<void> {
@@ -154,7 +206,7 @@ async function ensureOk(response: Response): Promise<void> {
   throw new Error(`Keycloak : HTTP ${response.status} ${await response.text()}`);
 }
 
-function toAccount(user: KeycloakUser, isAdmin: boolean): AccountDto {
+function toAccount(user: KeycloakUser, isAdmin: boolean, provider: string | null): KeycloakAccount {
   return {
     id: user.id,
     username: user.username,
@@ -164,5 +216,6 @@ function toAccount(user: KeycloakUser, isAdmin: boolean): AccountDto {
     enabled: user.enabled,
     isAdmin,
     createdAt: user.createdTimestamp ? new Date(user.createdTimestamp).toISOString() : null,
+    provider,
   };
 }

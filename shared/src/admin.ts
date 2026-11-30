@@ -4,7 +4,7 @@ import type { InitiativeRole } from './roles.js';
 import type { UpdateAccountInput } from './schemas.js';
 
 /** Motifs de refus de l'administration, renvoyés par l'API (champ `refusal`) et traduits (`admin.refusal.*`). */
-export const ADMIN_REFUSALS = ['forbidden', 'self', 'hasActiveOwner', 'notMember', 'inactiveAccount', 'accountExists'] as const;
+export const ADMIN_REFUSALS = ['forbidden', 'self', 'hasActiveOwner', 'notMember', 'inactiveAccount', 'accountExists', 'emailReserved', 'requestNotPending', 'requestNotRefused', 'providerNotConfigured', 'noAdminCanSignIn'] as const;
 export type AdminRefusal = (typeof ADMIN_REFUSALS)[number];
 
 export const isAdminRefusal = (value: unknown): value is AdminRefusal => ADMIN_REFUSALS.some((r) => r === value);

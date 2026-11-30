@@ -55,6 +55,15 @@ export class DatabaseService implements OnModuleDestroy {
     });
   }
 
+  /**
+   * Transaction de l'API elle-même, sans utilisateur (démarrage) : aucune
+   * politique RLS ne lui ouvre de donnée ; elle n'appelle que des fonctions
+   * prévues pour elle (ex. identity_provider_choices, migration 0052).
+   */
+  asSystem<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction().execute(work);
+  }
+
   async ping(): Promise<void> {
     await sql`SELECT 1`.execute(this.db);
   }

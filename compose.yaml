@@ -32,6 +32,9 @@ services:
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-api}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      # Fournisseurs de connexion configurés (ADR-0027) ; les secrets restent à Keycloak.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
       # Instance Hermes d'ACTA ; vides = assistant absent (AS25).
       HERMES_URL: ${HERMES_URL:-}

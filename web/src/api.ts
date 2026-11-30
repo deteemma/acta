@@ -1,4 +1,10 @@
 import type {
+  AccessRequestDecision,
+  AccessRequestListDto,
+  DeactivationImpactDto,
+  IdentityProvider,
+  IdentityProviderDto,
+  AdmissionDto,
   AccountDto,
   AssistantRequestDto,
   AssistantSettings,
@@ -134,6 +140,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 export const api = {
+  admission: () => request<AdmissionDto>('/admission'),
   me: () => request<MeDto>('/me'),
   updateMe: (input: UpdateMeInput) => request<MeDto>('/me', { method: 'PATCH', body: JSON.stringify(input) }),
   markAlertsSeen: (input: MarkAlertsSeenInput) =>
@@ -460,6 +467,16 @@ export const api = {
       body: JSON.stringify(input),
     }),
   listAccounts: () => request<AccountDto[]>('/admin/accounts'),
+  listAccessRequests: () => request<AccessRequestListDto>('/admin/access-requests'),
+  listIdentityProviders: () => request<IdentityProviderDto[]>('/admin/identity-providers'),
+  identityProviderImpact: (alias: IdentityProvider) =>
+    request<DeactivationImpactDto>(`/admin/identity-providers/${alias}/impact`),
+  setIdentityProviderEnabled: (alias: IdentityProvider, enabled: boolean) =>
+    request<void>(`/admin/identity-providers/${alias}/enabled`, { method: enabled ? 'PUT' : 'DELETE' }),
+  decideAccessRequest: (accountId: string, decision: AccessRequestDecision) =>
+    decision === 'delete'
+      ? request<void>(`/admin/access-requests/${encodeURIComponent(accountId)}`, { method: 'DELETE' })
+      : request<void>(`/admin/access-requests/${encodeURIComponent(accountId)}/${decision}`, { method: 'POST' }),
   createAccount: (input: CreateAccountInput) =>
     request<AccountDto>('/admin/accounts', { method: 'POST', body: JSON.stringify(input) }),
   updateAccount: (id: string, input: UpdateAccountInput) =>

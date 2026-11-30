@@ -18,6 +18,10 @@ import { TicketsController } from './tickets/tickets.controller.js';
 import { TicketsService } from './tickets/tickets.service.js';
 import { AdminController } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
+import { AccessRequestsController } from './admin/access-requests.controller.js';
+import { AccessRequestsService } from './admin/access-requests.service.js';
+import { IdentityProvidersController } from './admin/identity-providers.controller.js';
+import { IdentityProvidersService } from './admin/identity-providers.service.js';
 import { ReferenceCategoriesController } from './admin/reference-categories.controller.js';
 import { ReferenceCategoriesService } from './admin/reference-categories.service.js';
 import { KeycloakAdmin } from './admin/keycloak-admin.service.js';
@@ -58,6 +62,7 @@ import { StakeholdersController } from './stakeholders/stakeholders.controller.j
 import { StakeholdersService } from './stakeholders/stakeholders.service.js';
 import { SuggestedActionsController } from './suggested-actions/suggested-actions.controller.js';
 import { SuggestedActionsService } from './suggested-actions/suggested-actions.service.js';
+import { AdmissionController } from './users/admission.controller.js';
 import { MeController } from './users/me.controller.js';
 import { UsersService } from './users/users.service.js';
 
@@ -73,12 +78,15 @@ import { UsersService } from './users/users.service.js';
     AdminAssistantController,
     TicketsController,
     AdminController,
+    AccessRequestsController,
+    IdentityProvidersController,
     AdminRequirementStatusesController,
     AdminTicketTypesController,
     BabokController,
     HealthController,
     InitiativesController,
     MeController,
+    AdmissionController,
     NeedsController,
     PagesController,
     PageTemplatesController,
@@ -101,6 +109,8 @@ import { UsersService } from './users/users.service.js';
     InitiativeRoleGuard,
     KeycloakAdmin,
     AdminService,
+    AccessRequestsService,
+    IdentityProvidersService,
     BabokService,
     ActionsService,
     LinksService,

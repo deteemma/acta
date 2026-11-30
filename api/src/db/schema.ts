@@ -1,6 +1,7 @@
 // Types Kysely des tables (voir api/migrations). À tenir à jour avec les migrations.
 import type { ColumnType, Generated } from 'kysely';
 import type {
+  AccessRequestStatus,
   AnalysisApproach,
   AssistantCancellationReason,
   AssistantFailureReason,
@@ -35,6 +36,35 @@ type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 /** Colonne facultative : absente à l'insertion. */
 type Optional<T> = ColumnType<T | null, T | null | undefined, T | null>;
 
+/**
+ * Demande d'accès d'une personne arrivée par Google ou Microsoft (migrations 0050
+ * et 0051, ADR-0026). Décision écrite par les fonctions admin_* seulement.
+ */
+export interface AccessRequestTable {
+  account_id: string;
+  email: string | null;
+  display_name: string | null;
+  provider: string;
+  status: ColumnType<AccessRequestStatus, 'pending' | undefined, never>;
+  created_at: Generated<Date>;
+  decided_by: ColumnType<string | null, undefined, never>;
+  decided_by_name: ColumnType<string | null, undefined, never>;
+  decided_at: ColumnType<Date | null, undefined, never>;
+}
+
+/**
+ * Choix d'un administrateur pour un Fournisseur de connexion (migration 0052,
+ * ADR-0027). Lu par l'administrateur seulement ; écrit par
+ * admin_set_identity_provider.
+ */
+export interface IdentityProviderSettingTable {
+  alias: ColumnType<string, never, never>;
+  enabled: ColumnType<boolean, never, never>;
+  updated_by: ColumnType<string, never, never>;
+  updated_by_name: ColumnType<string, never, never>;
+  updated_at: ColumnType<Date, never, never>;
+}
+
 export interface AppUserTable {
   id: string;
   email: string | null;
@@ -46,6 +76,9 @@ export interface AppUserTable {
   alerts_seen_keys: Generated<string[] | null>;
   /** Compte désactivé dans Keycloak ; écrit par admin_set_user_deactivated (migration 0007). */
   deactivated_at: ColumnType<Date | null, undefined, never>;
+  /** Acceptation de sa Demande d'accès ; écrits par admin_accept_access_request (migration 0051). */
+  accepted_by_name: ColumnType<string | null, undefined, never>;
+  accepted_at: ColumnType<Date | null, undefined, never>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -549,6 +582,8 @@ export interface Database {
   agile_principle: AgilePrincipleTable;
   agile_technique: AgileTechniqueTable;
   agile_technique_horizon: AgileTechniqueHorizonTable;
+  access_request: AccessRequestTable;
+  identity_provider_setting: IdentityProviderSettingTable;
   app_settings: AppSettingsTable;
   app_user: AppUserTable;
   assistant_request: AssistantRequestTable;

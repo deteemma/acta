@@ -211,6 +211,11 @@ export interface AccountDto {
   enabled: boolean;
   isAdmin: boolean;
   createdAt: string | null;
+  /** Fournisseur de connexion dont le compte est né (CE17) ; null pour un compte à mot de passe. */
+  provider: string | null;
+  /** Acceptation de sa Demande d'accès (CE14) : auteur et date ; null sinon. */
+  acceptedByName: string | null;
+  acceptedAt: string | null;
 }
 
 /**
