@@ -4,7 +4,8 @@
 # Vérifiée sur Hermes Agent v0.23.4 (ticket 10) : à relire à chaque mise à jour
 # de Hermes (outils, mémoire, journaux, écritures hors de /opt/data).
 model:
-  default: "qwen3.5:9b"
+  # Nom du modèle dans Ollama, par variable d'environnement (compose.yaml, OLLAMA_MODEL).
+  default: "${OLLAMA_MODEL}"
   provider: "custom"
   # Adresse d'Ollama sur le réseau interne, par variable d'environnement (ADR-0022, point 11).
   base_url: "${OLLAMA_URL}/v1"
