@@ -524,6 +524,8 @@ function Shell({ user }: { user: User }) {
                   <LogOut />
                   {t('auth.logout')}
                 </button>
+                {/* Version installée (ADR-0028). */}
+                <small className="installed-version">{t('app.installedVersion', { number: __APP_VERSION__ })}</small>
               </span>
             </header>
             <main className="page">
