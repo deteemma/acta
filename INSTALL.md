@@ -196,8 +196,9 @@ Ce que l'installation garantit :
 
 ### 7.1 Prérequis
 
-- Ollama tourne dans un conteneur nommé `ollama`, avec le modèle `qwen3.5:9b` et
-  une taille de contexte d'au moins 64 000 tokens.
+- Ollama tourne dans un conteneur nommé `ollama`, avec le modèle indiqué par
+  `OLLAMA_MODEL` (par défaut `gemma4:26b`) et une taille de contexte d'au moins
+  64 000 tokens.
 - Mémoire libre : 2 Go pour Hermes (réglage `ASSISTANT_MEM_LIMIT`, qui inclut les
   512 Mo de `ASSISTANT_TMPFS_SIZE`).
 
@@ -217,7 +218,12 @@ puis, avec un éditeur, compléter ou modifier :
 COMPOSE_PROFILES=assistant            # ou mobile-hors-ligne,assistant
 HERMES_URL=http://assistant:8642
 OLLAMA_URL=http://ollama:11434
+OLLAMA_MODEL=gemma4:26b               # nom exact donné par « ollama list »
 ```
+
+Pour changer de modèle plus tard : l'installer dans Ollama, modifier
+`OLLAMA_MODEL`, puis `docker compose up -d assistant`. Aucune nouvelle version
+n'est nécessaire.
 
 Déployer la version (§ 4), puis brancher Ollama sur le réseau interne de
 l'application et vérifier :

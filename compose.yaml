@@ -92,6 +92,8 @@ services:
       API_SERVER_KEY: ${HERMES_API_KEY:-}
       # Lue par hermes/config.yaml (model.base_url).
       OLLAMA_URL: ${OLLAMA_URL:-}
+      # Lue par hermes/config.yaml (model.default) : nom exact donné par « ollama list ».
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}
     # Données de Hermes en mémoire vive : rien sur disque, rien dans les sauvegardes
     # (ADR-0023, ADR-0010). Configuration fournie à chaque démarrage, en lecture seule.
     tmpfs:
