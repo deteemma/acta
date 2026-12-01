@@ -21,6 +21,8 @@ const agent = new Agent({
 
 export default defineConfig({
   plugins: [react()],
+  // Version installée (ADR-0028), fournie par la construction de l'image ; « local » hors publication.
+  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'local') },
   server: {
     port: 5173,
     proxy: {
