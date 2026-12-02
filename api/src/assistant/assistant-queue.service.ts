@@ -22,6 +22,19 @@ export interface RunningRequest {
   /** Délai noté au passage En cours (AS5). */
   timeoutMinutes: number;
   hermesRunId: string;
+  /** Adresse de Hermes au passage En cours (RI5) ; null avant la migration 0053. */
+  hermesUrl: string | null;
+}
+
+/** Passage En cours : ce qui est noté sur la demande. */
+export interface RunStart {
+  readAt: Date;
+  /** Empreintes des éléments transmis (AS19) ; null pour la question libre (AS11). */
+  readElements: ReadElement[] | null;
+  timeoutMinutes: number;
+  hermesRunId: string;
+  /** La demande se termine à cette adresse, même si elle change entre-temps (RI5). */
+  hermesUrl: string;
 }
 
 /** Demande En attente, à faire passer En cours. */
@@ -53,8 +66,7 @@ export interface AssistantQueue {
     settings: AssistantSettings;
     pending: PendingRequest[];
   }>;
-  /** `readElements` : empreintes des éléments transmis (AS19) ; null pour la question libre (AS11). */
-  markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }): Promise<boolean>;
+  markRunning(id: string, run: RunStart): Promise<boolean>;
   answer(id: string, advice: string): Promise<boolean>;
   fail(id: string, reason: AssistantFailureReason): Promise<boolean>;
   cancel(id: string, reason: AssistantCancellationReason): Promise<boolean>;
@@ -72,7 +84,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
     const rows = await this.database.asAssistantWorker((tx) =>
       tx
         .selectFrom('assistant_request')
-        .select(['id', 'initiative_id', 'author_id', 'read_at', 'timeout_minutes', 'hermes_run_id'])
+        .select(['id', 'initiative_id', 'author_id', 'read_at', 'timeout_minutes', 'hermes_run_id', 'hermes_url'])
         .where('status', '=', 'running')
         .orderBy('read_at')
         .execute(),
@@ -84,6 +96,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
       readAt: row.read_at!,
       timeoutMinutes: row.timeout_minutes!,
       hermesRunId: row.hermes_run_id!,
+      hermesUrl: row.hermes_url,
     }));
   }
 
@@ -122,7 +135,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
     });
   }
 
-  async markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }): Promise<boolean> {
+  async markRunning(id: string, run: RunStart): Promise<boolean> {
     const result = await this.database.asAssistantWorker((tx) =>
       tx
         .updateTable('assistant_request')
@@ -132,6 +145,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
           ...(run.readElements && { read_elements: JSON.stringify(run.readElements) }),
           timeout_minutes: run.timeoutMinutes,
           hermes_run_id: run.hermesRunId,
+          hermes_url: run.hermesUrl,
         })
         .where('id', '=', id)
         .where('status', '=', 'pending')

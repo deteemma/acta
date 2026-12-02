@@ -17,6 +17,7 @@ export * from './design-tokens.js';
 export * from './i18n.js';
 export * from './identity-providers.js';
 export * from './initiative-tree.js';
+export * from './installation-settings.js';
 export * from './links.js';
 export * from './needs.js';
 export * from './pages.js';

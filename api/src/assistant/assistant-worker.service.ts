@@ -18,6 +18,7 @@ import {
   readsData,
   runOutcome,
 } from '@app/shared';
+import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
 import { AssistantAvailability } from './assistant-availability.js';
 import { AssistantContextService } from './assistant-context.service.js';
@@ -45,11 +46,17 @@ const TICK_MS = 10_000;
 /** Lecture des données avec les droits de l'auteur (AS17). */
 export type AssistantReader = Pick<AssistantContextService, 'read'>;
 
+/** Adresse effective de l'assistant, lue à chaque passage (RI5). */
+export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConnection'>;
+
 /**
  * Traitement de fond des demandes à l'assistant (AS37, ADR-0022 point 3), dans
  * le conteneur `api` : suit les demandes En cours chez Hermes, applique le délai
  * maximal, puis fait passer En cours les demandes En attente par ordre
- * d'arrivée, dans la limite du parallélisme. Absent sans assistant installé (AS25).
+ * d'arrivée, dans la limite du parallélisme. Absent sans clé de Hermes (AS25).
+ *
+ * Une demande part à l'adresse effective du moment et se termine à celle-ci,
+ * même si un administrateur la change entre-temps (RI5).
  *
  * Tout son état est en base : après un redémarrage de l'API, il reprend les
  * demandes En cours d'après leur identifiant de travail Hermes, sans les renvoyer (AS39).
@@ -62,7 +69,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   private busy = false;
 
   constructor(
-    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'assistant'>,
+    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'assistantApiKey'>,
+    @Inject(InstallationSettingsService) private readonly address: AssistantAddress,
     @Inject(DatabaseAssistantQueue) private readonly queue: AssistantQueue,
     @Inject(AssistantContextService) private readonly data: AssistantReader,
     @Inject(HermesClient) private readonly hermes: HermesPort,
@@ -70,7 +78,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   ) {}
 
   onApplicationBootstrap(): void {
-    if (!this.config.assistant) return;
+    if (!this.config.assistantApiKey) return;
     this.timer = setInterval(() => void this.tick(), TICK_MS);
   }
 
@@ -83,8 +91,10 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     if (this.busy) return;
     this.busy = true;
     try {
-      await this.followRunning(now);
-      await this.startPending(now);
+      const current = (await this.address.assistantConnection())?.url ?? null;
+      await this.followRunning(now, current);
+      // Sans adresse effective, les demandes restent En attente.
+      if (current) await this.startPending(now, current);
     } catch (error) {
       this.logger.error(`passage du traitement de fond : ${error instanceof Error ? error.message : 'échec'}`);
     } finally {
@@ -93,16 +103,19 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /** Demandes En cours : délai, puis état du travail chez Hermes. */
-  private async followRunning(now: () => Date): Promise<void> {
+  private async followRunning(now: () => Date, current: string | null): Promise<void> {
     for (const request of await this.queue.running()) {
+      // Adresse notée au passage En cours (RI5) ; l'actuelle pour une demande plus ancienne.
+      const url = request.hermesUrl ?? current;
       // Délai noté au passage En cours : une modification ultérieure ne le change pas (AS5).
       if (isTimedOut(request.readAt, request.timeoutMinutes, now())) {
-        await this.fail(request, 'timeout');
+        await this.fail(request, url, 'timeout');
         continue;
       }
+      if (!url) continue;
       let run;
       try {
-        run = await this.hermes.getRun(request.hermesRunId);
+        run = await this.hermes.getRun(url, request.hermesRunId);
       } catch (error) {
         if (!(error instanceof HermesUnreachableError)) throw error;
         // Hermes momentanément muet : nouvel essai au passage suivant, le délai s'applique.
@@ -113,23 +126,23 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       const outcome = runOutcome(run);
       if (outcome.kind === 'running') continue;
       if (outcome.kind === 'failed') {
-        await this.fail(request, outcome.reason);
+        await this.fail(request, url, outcome.reason);
         continue;
       }
       // Droits revérifiés avant d'enregistrer l'avis (AS8) : sinon, l'avis est jeté.
       const access = await this.queue.authorAccess(request.authorId, request.initiativeId);
       if (access !== 'ok') {
-        await this.cancel(request.id, request.hermesRunId, access);
+        await this.cancel(url, request.id, request.hermesRunId, access);
         continue;
       }
       // Annulée par l'auteur entre-temps : l'avis n'est pas gardé (AS6).
       await this.queue.answer(request.id, outcome.advice);
-      await this.hermes.deleteSession(hermesSessionId(request.id));
+      await this.hermes.deleteSession(url, hermesSessionId(request.id));
     }
   }
 
   /** Demandes En attente, premier arrivé, premier servi, dans la limite du parallélisme (AS4). */
-  private async startPending(now: () => Date): Promise<void> {
+  private async startPending(now: () => Date, url: string): Promise<void> {
     const { settings, pending } = await this.queue.nextPending((s, running) => freeSlots(s.concurrency, running));
 
     for (const request of pending) {
@@ -142,25 +155,25 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       const readAt = now();
       const prepared = await this.prepareRunContent(request, request.usage, settings.maxDataTokens);
       if (prepared.kind === 'cancelled') {
-        await this.cancel(request.id, null, prepared.reason);
+        await this.cancel(url, request.id, null, prepared.reason);
         continue;
       }
       if (prepared.kind === 'failed') {
         await this.queue.fail(request.id, prepared.reason);
-        await releaseHermesWork(this.hermes, request.id, null);
+        await releaseHermesWork(this.hermes, url, request.id, null);
         continue;
       }
       const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, ...prepared.content });
       let runId: string;
       try {
-        runId = await this.hermes.startRun(body, request.id);
+        runId = await this.hermes.startRun(url, body, request.id);
       } catch (error) {
         if (error instanceof HermesRefusedError) {
           // Hermes refuse l'envoi : Échouée, la file continue (décision du 27.11.2026).
           this.logger.warn(`assistant : envoi refusé, ${error.message}`);
           this.availability.markReachable();
           await this.queue.fail(request.id, 'noAnswer');
-          await releaseHermesWork(this.hermes, request.id, null);
+          await releaseHermesWork(this.hermes, url, request.id, null);
           continue;
         }
         if (!(error instanceof HermesUnreachableError)) throw error;
@@ -176,9 +189,10 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
         readElements: prepared.elements,
         timeoutMinutes: applicableTimeoutMinutes(request.mode, settings),
         hermesRunId: runId,
+        hermesUrl: url,
       });
       // Annulée par l'auteur pendant l'envoi : le travail parti s'arrête (AS6).
-      if (!started) await releaseHermesWork(this.hermes, request.id, runId);
+      if (!started) await releaseHermesWork(this.hermes, url, request.id, runId);
     }
   }
 
@@ -225,14 +239,14 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /** Échouée, sans nouvelle tentative (AS7) ; le travail s'arrête et la session Hermes est supprimée. */
-  private async fail(request: RunningRequest, reason: AssistantFailureReason): Promise<void> {
+  private async fail(request: RunningRequest, url: string | null, reason: AssistantFailureReason): Promise<void> {
     await this.queue.fail(request.id, reason);
-    await releaseHermesWork(this.hermes, request.id, request.hermesRunId);
+    if (url) await releaseHermesWork(this.hermes, url, request.id, request.hermesRunId);
   }
 
   /** Annulée, sans avis (AS8) ; le travail s'arrête et la session Hermes est supprimée. */
-  private async cancel(requestId: string, runId: string | null, reason: AssistantCancellationReason): Promise<void> {
+  private async cancel(url: string, requestId: string, runId: string | null, reason: AssistantCancellationReason): Promise<void> {
     await this.queue.cancel(requestId, reason);
-    await releaseHermesWork(this.hermes, requestId, runId);
+    await releaseHermesWork(this.hermes, url, requestId, runId);
   }
 }

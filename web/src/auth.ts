@@ -10,6 +10,14 @@ export function isAssistantInstalled(): boolean {
   return publicConfig?.assistant === true;
 }
 
+/**
+ * L'adresse de l'assistant vient d'être réglée par l'administrateur (ADR-0029) :
+ * l'assistant apparaît ou disparaît sans recharger la configuration.
+ */
+export function setAssistantInstalled(installed: boolean): void {
+  if (publicConfig) publicConfig = { ...publicConfig, assistant: installed };
+}
+
 export async function initAuth(): Promise<UserManager> {
   const config = (await (await fetch('/api/config')).json()) as PublicConfigDto;
   publicConfig = config;

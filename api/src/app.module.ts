@@ -22,6 +22,8 @@ import { AccessRequestsController } from './admin/access-requests.controller.js'
 import { AccessRequestsService } from './admin/access-requests.service.js';
 import { IdentityProvidersController } from './admin/identity-providers.controller.js';
 import { IdentityProvidersService } from './admin/identity-providers.service.js';
+import { InstallationSettingsController } from './admin/installation-settings.controller.js';
+import { InstallationSettingsService } from './admin/installation-settings.service.js';
 import { ReferenceCategoriesController } from './admin/reference-categories.controller.js';
 import { ReferenceCategoriesService } from './admin/reference-categories.service.js';
 import { KeycloakAdmin } from './admin/keycloak-admin.service.js';
@@ -80,6 +82,7 @@ import { UsersService } from './users/users.service.js';
     AdminController,
     AccessRequestsController,
     IdentityProvidersController,
+    InstallationSettingsController,
     AdminRequirementStatusesController,
     AdminTicketTypesController,
     BabokController,
@@ -111,6 +114,7 @@ import { UsersService } from './users/users.service.js';
     AdminService,
     AccessRequestsService,
     IdentityProvidersService,
+    InstallationSettingsService,
     BabokService,
     ActionsService,
     LinksService,

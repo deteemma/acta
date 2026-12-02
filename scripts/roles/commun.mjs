@@ -49,6 +49,28 @@ export async function call(user, method, path, body) {
   return { status: response.status, body: text ? JSON.parse(text) : undefined };
 }
 
+/**
+ * Compte propriétaire de la base : remet en l'état ce qu'une section a changé
+ * par l'API (Réglages d'installation, section 38). Les requêtes `[sql, params]`
+ * s'enchaînent dans une même transaction, validée.
+ */
+export async function inOwnerTransaction(...queries) {
+  const owner = new pg.Client({ connectionString: env.MIGRATIONS_DATABASE_URL });
+  await owner.connect();
+  try {
+    await owner.query('BEGIN');
+    let result;
+    for (const [query, params] of queries) result = await owner.query(query, params);
+    await owner.query('COMMIT');
+    return result;
+  } catch (error) {
+    await owner.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await owner.end();
+  }
+}
+
 /** Exécute une requête en base « en tant que » l'utilisateur, avec le compte soumis à la RLS. */
 export async function asUserInDb(sub, query, params, { admin = false } = {}) {
   const client = new pg.Client({ connectionString: env.DATABASE_URL });

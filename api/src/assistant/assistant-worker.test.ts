@@ -20,7 +20,7 @@ import {
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
 import type { AuthorAccess, ReadRequest, ReadResult } from './assistant-context.service.js';
-import type { AssistantQueue, PendingRequest, RunningRequest } from './assistant-queue.service.js';
+import type { AssistantQueue, PendingRequest, RunStart, RunningRequest } from './assistant-queue.service.js';
 import { AssistantWorker, type AssistantReader } from './assistant-worker.service.js';
 import {
   type HermesPort,
@@ -46,6 +46,7 @@ interface StoredRequest {
   readElements: ReadElement[] | null;
   timeoutMinutes: number | null;
   hermesRunId: string | null;
+  hermesUrl: string | null;
   advice: string | null;
   failureReason: AssistantFailureReason | null;
   cancellationReason: AssistantCancellationReason | null;
@@ -70,6 +71,7 @@ class MemoryQueue implements AssistantQueue {
       readElements: null,
       timeoutMinutes: null,
       hermesRunId: null,
+      hermesUrl: null,
       advice: null,
       failureReason: null,
       cancellationReason: null,
@@ -93,6 +95,7 @@ class MemoryQueue implements AssistantQueue {
         readAt: r.readAt!,
         timeoutMinutes: r.timeoutMinutes!,
         hermesRunId: r.hermesRunId!,
+        hermesUrl: r.hermesUrl,
       }));
   }
 
@@ -122,7 +125,10 @@ class MemoryQueue implements AssistantQueue {
     return true;
   }
 
-  async markRunning(id: string, run: { readAt: Date; readElements: ReadElement[] | null; timeoutMinutes: number; hermesRunId: string }) {
+  async markRunning(
+    id: string,
+    run: RunStart,
+  ) {
     return this.move(id, ['pending'], { status: 'running', ...run });
   }
   async answer(id: string, advice: string) {
@@ -154,7 +160,11 @@ class FakeHermes implements HermesPort {
   /** Hermes refuse l'envoi (réponse 4xx). */
   refuses = false;
 
-  async startRun(body: HermesRunRequest, idempotencyKey: string): Promise<string> {
+  /** Adresse de chaque appel, dans l'ordre (RI5). */
+  readonly calls: { method: string; url: string }[] = [];
+
+  async startRun(url: string, body: HermesRunRequest, idempotencyKey: string): Promise<string> {
+    this.calls.push({ method: 'startRun', url });
     if (!this.reachable) throw new HermesUnreachableError('injoignable');
     if (this.refuses) throw new HermesRefusedError('POST /v1/runs : 400');
     this.started.push({ body, idempotencyKey });
@@ -163,14 +173,17 @@ class FakeHermes implements HermesPort {
     this.onStart?.();
     return runId;
   }
-  async getRun(runId: string): Promise<HermesRun | null> {
+  async getRun(url: string, runId: string): Promise<HermesRun | null> {
+    this.calls.push({ method: 'getRun', url });
     if (!this.reachable) throw new HermesUnreachableError('injoignable');
     return this.runs.get(runId) ?? null;
   }
-  async stopRun(runId: string): Promise<void> {
+  async stopRun(url: string, runId: string): Promise<void> {
+    this.calls.push({ method: 'stopRun', url });
     this.stopped.push(runId);
   }
-  async deleteSession(sessionId: string): Promise<void> {
+  async deleteSession(url: string, sessionId: string): Promise<void> {
+    this.calls.push({ method: 'deleteSession', url });
     this.deletedSessions.push(sessionId);
   }
 }
@@ -201,7 +214,18 @@ let reader: FakeReader;
 let availability: AssistantAvailability;
 let worker: AssistantWorker;
 
-const newWorker = () => new AssistantWorker({ assistant: null }, queue, reader, hermes, availability);
+/** Adresse effective de l'assistant, réglable par un administrateur (RI5). */
+const OLD_URL = 'http://assistant:8642';
+let assistantUrl: string | null;
+const newWorker = () =>
+  new AssistantWorker(
+    { assistantApiKey: null },
+    { assistantConnection: async () => (assistantUrl ? { url: assistantUrl, apiKey: 'k' } : null) },
+    queue,
+    reader,
+    hermes,
+    availability,
+  );
 const tick = (at: Date = T0) => worker.tick(() => at);
 
 beforeEach(() => {
@@ -209,7 +233,40 @@ beforeEach(() => {
   hermes = new FakeHermes();
   reader = new FakeReader();
   availability = new AssistantAvailability();
+  assistantUrl = OLD_URL;
   worker = newWorker();
+});
+
+describe('changement d’adresse de l’assistant (RI5)', () => {
+  test('une demande En cours se termine à l’ancienne adresse, la suivante part à la nouvelle', async () => {
+    queue.add({ id: 'r1', mode: 'thorough' });
+    await tick();
+    assert.equal(queue.get('r1').status, 'running');
+
+    assistantUrl = 'https://hermes.exemple.org';
+    queue.add({ id: 'r2', authorId: 'bruno' });
+    hermes.runs.set('run-r1', { status: 'completed', output: 'Avis prêt' });
+    hermes.calls.length = 0;
+    await tick(minutesLater(5));
+
+    assert.equal(queue.get('r1').status, 'answered');
+    assert.equal(queue.get('r2').status, 'running');
+    assert.deepEqual(hermes.calls, [
+      { method: 'getRun', url: OLD_URL },
+      { method: 'deleteSession', url: OLD_URL },
+      { method: 'startRun', url: 'https://hermes.exemple.org' },
+    ]);
+  });
+
+  test('sans adresse effective, aucune demande ne part et elle reste En attente', async () => {
+    assistantUrl = null;
+    queue.add({ id: 'r1' });
+
+    await tick();
+
+    assert.equal(queue.get('r1').status, 'pending');
+    assert.equal(hermes.calls.length, 0);
+  });
 });
 
 describe('reprise au redémarrage de l’API (AS39)', () => {
@@ -597,9 +654,10 @@ describe('annulation par l’auteur (AS6)', () => {
   });
 
   test('l’annulation arrête le travail chez Hermes et supprime la session', async () => {
-    await releaseHermesWork(hermes, 'r1', 'run-r1');
+    await releaseHermesWork(hermes, OLD_URL, 'r1', 'run-r1');
 
     assert.deepEqual(hermes.stopped, ['run-r1']);
+    assert.ok(hermes.calls.every((c) => c.url === OLD_URL));
     assert.deepEqual(hermes.deletedSessions, [session('r1')]);
   });
 });

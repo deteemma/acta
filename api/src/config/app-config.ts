@@ -1,5 +1,5 @@
 // Le module ne connaît le socle que par ses variables d'environnement (ADR-0007).
-import { type AssistantConnection, assistantConnection, IDENTITY_PROVIDERS, type IdentityProvider } from '@app/shared';
+import { assistantApiKey, fileSettingValue, IDENTITY_PROVIDERS, type IdentityProvider, type InstallationSetting } from '@app/shared';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -19,6 +19,7 @@ const envSchema = z.object({
   WEB_DIST_DIR: z.string().optional(),
   COMPOSE_PROFILES: z.string().default(''),
   // Instance Hermes d'ACTA (AS35, ADR-0022) ; vides = assistant absent (AS25).
+  // HERMES_URL est la valeur du fichier d'un Réglage d'installation (ADR-0029).
   HERMES_URL: z.string().optional(),
   HERMES_API_KEY: z.string().optional(),
 });
@@ -43,8 +44,13 @@ export class AppConfig {
   readonly offlineMobile: boolean;
   /** Null tant que le secret du compte technique n'est pas dans .env : administration indisponible. */
   readonly keycloakAdmin: KeycloakAdminConfig | null;
-  /** Null : assistant non installé (AS25). */
-  readonly assistant: AssistantConnection | null;
+  /**
+   * Clé de Hermes (AS35) ; null : assistant non installé (AS25). L'adresse est un
+   * Réglage d'installation : InstallationSettingsService.assistantConnection().
+   */
+  readonly assistantApiKey: string | null;
+  /** Valeurs des Réglages d'installation données par .env (RI4) ; vide si absente. */
+  readonly fileSettings: Readonly<Record<InstallationSetting, string>>;
   /** Fournisseurs de connexion dont les identifiants sont dans .env (CE22). */
   readonly configuredProviders: ReadonlySet<IdentityProvider>;
 
@@ -62,7 +68,8 @@ export class AppConfig {
     this.keycloakAdmin = parsed.KEYCLOAK_ADMIN_CLIENT_SECRET
       ? keycloakAdminConfig(this.oidcJwksUrl, parsed.KEYCLOAK_ADMIN_CLIENT_SECRET)
       : null;
-    this.assistant = assistantConnection(parsed.HERMES_URL, parsed.HERMES_API_KEY);
+    this.assistantApiKey = assistantApiKey(parsed.HERMES_API_KEY);
+    this.fileSettings = { assistantUrl: fileSettingValue('assistantUrl', parsed.HERMES_URL) };
     const clientIds = { google: parsed.GOOGLE_CLIENT_ID, microsoft: parsed.MICROSOFT_CLIENT_ID } satisfies Record<IdentityProvider, string>;
     this.configuredProviders = new Set(IDENTITY_PROVIDERS.filter((alias) => clientIds[alias].trim() !== ''));
   }

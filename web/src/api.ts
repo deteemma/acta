@@ -6,8 +6,10 @@ import type {
   IdentityProviderDto,
   AdmissionDto,
   AccountDto,
+  AssistantInstallationDto,
   AssistantRequestDto,
   AssistantSettings,
+  InstallationSetting,
   AssistantStatisticsDto,
   CreateAssistantRequestInput,
   UnreadAdviceListDto,
@@ -287,6 +289,12 @@ export const api = {
   setAssistantSettings: (input: AssistantSettings) =>
     request<AssistantSettings>('/admin/assistant/settings', { method: 'PUT', body: JSON.stringify(input) }),
   getAssistantStatistics: () => request<AssistantStatisticsDto>('/admin/assistant/statistics'),
+  /** Réglages d'installation de l'onglet « Assistant » (ADR-0029) ; 404 sans clé de Hermes. */
+  getAssistantInstallation: () => request<AssistantInstallationDto>('/admin/installation-settings/assistant'),
+  setInstallationSetting: (setting: InstallationSetting, value: string) =>
+    request<void>(`/admin/installation-settings/${setting}`, { method: 'PUT', body: JSON.stringify({ value }) }),
+  revertInstallationSetting: (setting: InstallationSetting) =>
+    request<void>(`/admin/installation-settings/${setting}`, { method: 'DELETE' }),
   // Enregistrements et versions de page (ticket 23).
   listPageRevisions: (id: string, pageId: string) =>
     request<PageRevisionRow[]>(`/initiatives/${id}/pages/${pageId}/revisions`),
