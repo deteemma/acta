@@ -7,6 +7,7 @@ import type {
   AdmissionDto,
   AccountDto,
   AssistantInstallationDto,
+  ConnectionsInstallationDto,
   AssistantRequestDto,
   AssistantSettings,
   InstallationSetting,
@@ -291,6 +292,8 @@ export const api = {
   getAssistantStatistics: () => request<AssistantStatisticsDto>('/admin/assistant/statistics'),
   /** Réglages d'installation de l'onglet « Assistant » (ADR-0029) ; 404 sans clé de Hermes. */
   getAssistantInstallation: () => request<AssistantInstallationDto>('/admin/installation-settings/assistant'),
+  /** Réglages d'installation de l'onglet « Connexions » : secrets jamais renvoyés (RI12). */
+  getConnectionsInstallation: () => request<ConnectionsInstallationDto>('/admin/installation-settings/connections'),
   setInstallationSetting: (setting: InstallationSetting, value: string) =>
     request<void>(`/admin/installation-settings/${setting}`, { method: 'PUT', body: JSON.stringify({ value }) }),
   revertInstallationSetting: (setting: InstallationSetting) =>

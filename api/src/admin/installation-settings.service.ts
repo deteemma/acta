@@ -6,20 +6,26 @@ import {
   type AssistantInstallationDto,
   checkRevertToFile,
   checkSettingValue,
+  CONNECTIONS_INSTALLATION_SETTINGS,
+  type ConnectionsInstallationDto,
   effectiveSettingValue,
   type InstallationSetting,
   type InstallationSettingRefusal,
   isInstallationSetting,
+  isSecretSetting,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { AppConfig } from '../config/app-config.js';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService, type Tx } from '../db/database.service.js';
 
 /**
- * Réglages d'installation (ADR-0029, reglages-installation ticket 02) : la
- * valeur d'un administrateur, gardée en base (migration 0053), l'emporte sur
- * celle de .env (RI4). Lue à chaque usage, sans mémoire dans l'API : une
- * modification s'applique dès la demande suivante, sans redémarrage (RI5).
+ * Réglages d'installation (ADR-0029, reglages-installation tickets 02 et 03) :
+ * la valeur d'un administrateur, gardée en base (migrations 0053, 0054),
+ * l'emporte sur celle de .env (RI4). Lue à chaque usage, sans mémoire dans
+ * l'API : une modification s'applique dès la demande suivante, sans
+ * redémarrage (RI5). Les identifiants des fournisseurs passent par
+ * IdentityProvidersService, qui les transmet à Keycloak (RI19) ; un secret
+ * n'est jamais renvoyé (RI12).
  */
 @Injectable()
 export class InstallationSettingsService {
@@ -28,13 +34,29 @@ export class InstallationSettingsService {
     private readonly database: DatabaseService,
   ) {}
 
-  /** Valeur effective d'un réglage, hors de toute requête d'administrateur. */
-  async effective(setting: InstallationSetting): Promise<string> {
+  /** Valeur effective de l'adresse de l'assistant, hors de toute requête d'administrateur. */
+  async effective(setting: 'assistantUrl'): Promise<string> {
     const stored = await this.database.asSystem(async (tx) => {
       const { rows } = await sql<{ value: string | null }>`SELECT installation_setting_value(${setting}) AS value`.execute(tx);
       return rows[0]?.value ?? null;
     });
     return effectiveSettingValue(this.config.fileSettings[setting], stored);
+  }
+
+  /** Valeurs effectives, lues dans la transaction d'un administrateur. */
+  async effectiveIn<S extends InstallationSetting>(tx: Tx, settings: readonly S[]): Promise<Record<S, string>> {
+    const stored = await tx.selectFrom('installation_setting').select(['setting', 'value']).where('setting', 'in', settings).execute();
+    return this.effectiveFrom(settings, stored);
+  }
+
+  /** Valeurs effectives d'après les valeurs remplacées `stored` et .env (RI4). */
+  effectiveFrom<S extends InstallationSetting>(
+    settings: readonly S[],
+    stored: readonly { setting: string; value: string }[],
+  ): Record<S, string> {
+    return Object.fromEntries(
+      settings.map((s) => [s, effectiveSettingValue(this.config.fileSettings[s], stored.find((r) => r.setting === s)?.value ?? null)]),
+    ) as Record<S, string>;
   }
 
   /** Assistant installé (AS25) : adresse effective et clé du fichier ; sinon null. */
@@ -55,7 +77,20 @@ export class InstallationSettingsService {
    */
   async assistantTab(adminId: string): Promise<AssistantInstallationDto> {
     this.requireAssistantKey();
-    const settings = ASSISTANT_INSTALLATION_SETTINGS;
+    const tab = await this.tab(adminId, ASSISTANT_INSTALLATION_SETTINGS);
+    return {
+      installed: assistantConnection(tab.settings.find((s) => s.setting === 'assistantUrl')?.value, this.config.assistantApiKey ?? undefined) !== null,
+      ...tab,
+    };
+  }
+
+  /** Onglet « Connexions » : identifiants et secrets des fournisseurs (ticket 03, RI9). */
+  connectionsTab(adminId: string): Promise<ConnectionsInstallationDto> {
+    return this.tab(adminId, CONNECTIONS_INSTALLATION_SETTINGS);
+  }
+
+  /** Réglages d'un onglet, origine de leur valeur, et leur historique, le plus récent d'abord ; secrets masqués (RI12). */
+  private async tab(adminId: string, settings: readonly InstallationSetting[]): Promise<ConnectionsInstallationDto> {
     const { stored, history } = await this.database.asAdmin(adminId, async (tx) => ({
       stored: await tx
         .selectFrom('installation_setting')
@@ -69,54 +104,60 @@ export class InstallationSettingsService {
         .orderBy('id', 'desc')
         .execute(),
     }));
-    const dtos = settings.map((setting) => {
-      const row = stored.find((r) => r.setting === setting);
-      const fileValue = this.config.fileSettings[setting];
-      return {
-        setting,
-        value: effectiveSettingValue(fileValue, row?.value ?? null),
-        fileHasValue: fileValue !== '',
-        replaced: row ? { at: row.updated_at.toISOString(), byName: row.updated_by_name } : null,
-      };
-    });
     return {
-      installed: assistantConnection(dtos.find((s) => s.setting === 'assistantUrl')?.value, this.config.assistantApiKey ?? undefined) !== null,
-      settings: dtos,
-      history: history.map((h) => ({
-        id: String(h.id),
-        setting: h.setting,
-        oldValue: h.old_value,
-        newValue: h.new_value,
-        revertedToFile: h.reverted_to_file,
-        changedByName: h.changed_by_name,
-        changedAt: h.changed_at.toISOString(),
-      })),
+      settings: settings.map((setting) => {
+        const row = stored.find((r) => r.setting === setting);
+        const fileValue = this.config.fileSettings[setting];
+        const value = effectiveSettingValue(fileValue, row?.value ?? null);
+        return {
+          setting,
+          value: isSecretSetting(setting) ? '' : value,
+          hasValue: value !== '',
+          fileHasValue: fileValue !== '',
+          replaced: row ? { at: row.updated_at.toISOString(), byName: row.updated_by_name } : null,
+        };
+      }),
+      // Un secret n'entre jamais dans l'historique (migration 0054) ; vidé ici aussi par prudence.
+      history: history.map((h) => {
+        const secret = isSecretSetting(h.setting);
+        return {
+          id: String(h.id),
+          setting: h.setting,
+          oldValue: secret ? '' : h.old_value,
+          newValue: secret ? '' : h.new_value,
+          revertedToFile: h.reverted_to_file,
+          changedByName: h.changed_by_name,
+          changedAt: h.changed_at.toISOString(),
+        };
+      }),
     };
   }
 
-  /** Remplacement par un administrateur, tracé dans l'historique (RI4, RI10, RI13). */
-  async set(adminId: string, settingParam: string, value: string): Promise<void> {
-    const setting = this.known(settingParam);
-    const checked = checkSettingValue(setting, value);
-    if ('refusal' in checked) throw refusal(checked.refusal);
-    await this.database.asAdmin(adminId, async (tx) => {
-      await sql`SELECT admin_set_installation_setting(${setting}, ${checked.value}, ${this.config.fileSettings[setting]})`.execute(tx);
-    });
+  /** Remplacement de l'adresse de l'assistant, tracé dans l'historique (RI4, RI10, RI13). */
+  async set(adminId: string, setting: InstallationSetting, value: string): Promise<void> {
+    const checked = checkedValue(setting, value);
+    await this.database.asAdmin(adminId, (tx) => this.writeIn(tx, setting, checked));
   }
 
-  /** « Revenir à la valeur du fichier » (RI6), tracé dans l'historique (RI10). */
-  async revert(adminId: string, settingParam: string): Promise<void> {
-    const setting = this.known(settingParam);
-    const fileValue = this.config.fileSettings[setting];
-    const refused = checkRevertToFile(setting, fileValue !== '');
-    if (refused) throw refusal(refused);
-    await this.database.asAdmin(adminId, async (tx) => {
-      await sql`SELECT admin_revert_installation_setting(${setting}, ${fileValue})`.execute(tx);
-    });
+  /** « Revenir à la valeur du fichier » pour l'adresse de l'assistant (RI6), tracé (RI10). */
+  async revert(adminId: string, setting: InstallationSetting): Promise<void> {
+    const refused = checkRevertToFile(setting, this.config.fileSettings[setting] !== '', false);
+    if (refused) throw installationSettingRefusal(refused);
+    await this.database.asAdmin(adminId, (tx) => this.revertIn(tx, setting));
+  }
+
+  /** Enregistre une valeur déjà contrôlée, dans la transaction d'un administrateur. */
+  async writeIn(tx: Tx, setting: InstallationSetting, value: string): Promise<void> {
+    await sql`SELECT admin_set_installation_setting(${setting}, ${value}, ${this.config.fileSettings[setting]})`.execute(tx);
+  }
+
+  /** Rétablit la valeur du fichier, dans la transaction d'un administrateur. */
+  async revertIn(tx: Tx, setting: InstallationSetting): Promise<void> {
+    await sql`SELECT admin_revert_installation_setting(${setting}, ${this.config.fileSettings[setting]})`.execute(tx);
   }
 
   /** Réglage connu et montré : l'adresse de l'assistant n'existe pas sans sa clé (AS25). */
-  private known(setting: string): InstallationSetting {
+  known(setting: string): InstallationSetting {
     if (!isInstallationSetting(setting)) throw new NotFoundException();
     if (setting === 'assistantUrl') this.requireAssistantKey();
     return setting;
@@ -127,9 +168,16 @@ export class InstallationSettingsService {
   }
 }
 
+/** Valeur saisie, sous sa forme enregistrée ; refus de forme sinon (RI13). */
+export function checkedValue(setting: InstallationSetting, value: string): string {
+  const checked = checkSettingValue(setting, value);
+  if ('refusal' in checked) throw installationSettingRefusal(checked.refusal);
+  return checked.value;
+}
+
 /** Réponse HTTP d'un refus : saisie invalide (400) ou retour impossible (409). */
-function refusal(reason: InstallationSettingRefusal) {
-  return reason === 'assistantUrlMissingFromFile'
-    ? new ConflictException({ statusCode: 409, refusal: reason })
-    : new BadRequestException({ statusCode: 400, refusal: reason });
+export function installationSettingRefusal(reason: InstallationSettingRefusal) {
+  return reason === 'empty' || reason === 'invalidUrl'
+    ? new BadRequestException({ statusCode: 400, refusal: reason })
+    : new ConflictException({ statusCode: 409, refusal: reason });
 }

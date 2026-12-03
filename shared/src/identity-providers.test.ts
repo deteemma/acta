@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkProviderChange, deactivationImpact, isProviderEnabled } from './identity-providers.js';
+import { becomesConfigured, checkProviderChange, deactivationImpact, isProviderEnabled } from './identity-providers.js';
+
+test('un fournisseur non configuré qui reçoit son identifiant client reste désactivé (RI15, RI16)', () => {
+  assert.equal(becomesConfigured(false, true), true);
+  assert.equal(becomesConfigured(true, true), false);
+  assert.equal(becomesConfigured(false, false), false);
+  assert.equal(becomesConfigured(true, false), false);
+});
 
 test('sans choix d’un administrateur, un fournisseur est activé si ses identifiants sont présents (CE24)', () => {
   assert.equal(isProviderEnabled(true, null), true);

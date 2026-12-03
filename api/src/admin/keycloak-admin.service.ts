@@ -24,6 +24,8 @@ interface KeycloakRole {
 const PAGE_SIZE = 100;
 /** Marge avant l'expiration du jeton du compte technique. */
 const TOKEN_MARGIN_MS = 30_000;
+/** Identifiant ou secret d'un fournisseur sans valeur, comme dans le realm appliqué par le socle. */
+const NOT_CONFIGURED = 'non-configure';
 
 /**
  * Pilote les comptes du realm de l'application par l'API d'administration de
@@ -124,6 +126,26 @@ export class KeycloakAdmin {
     const provider = await this.request<{ enabled?: boolean }>(path);
     if (provider.enabled === enabled) return;
     await this.request(path, { method: 'PUT', body: JSON.stringify({ ...provider, enabled }) });
+  }
+
+  /**
+   * Transmet l'identifiant et le secret d'un Fournisseur de connexion, avec son
+   * état (RI19, ADR-0029), par le même rôle `manage-identity-providers`. Une
+   * valeur absente (`undefined`) reste celle de Keycloak ; une valeur vide
+   * devient « non-configure », la valeur que scripts/appliquer-realm.sh du
+   * socle donne à un fournisseur sans identifiants.
+   */
+  async setIdentityProvider(
+    alias: IdentityProvider,
+    state: { enabled: boolean; clientId?: string; clientSecret?: string },
+  ): Promise<void> {
+    const path = `/identity-provider/instances/${encodeURIComponent(alias)}`;
+    // Représentation complète : le secret, renvoyé masqué, est conservé tel quel par Keycloak.
+    const provider = await this.request<{ enabled?: boolean; config?: Record<string, string> }>(path);
+    const config = { ...provider.config };
+    if (state.clientId !== undefined) config.clientId = state.clientId || NOT_CONFIGURED;
+    if (state.clientSecret !== undefined) config.clientSecret = state.clientSecret || NOT_CONFIGURED;
+    await this.request(path, { method: 'PUT', body: JSON.stringify({ ...provider, enabled: state.enabled, config }) });
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<void> {
