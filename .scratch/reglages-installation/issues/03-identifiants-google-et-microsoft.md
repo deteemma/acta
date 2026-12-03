@@ -35,3 +35,9 @@ Règles : [spécification](../spec.md) RI6, RI7, RI10, RI12, RI15 à RI19 ; ADR-
 1. **RI17 appliquée aussi au secret** : le retour à la valeur du fichier est refusé tant que le fournisseur est activé si le fichier n'a pas d'identifiant **ou pas de secret** (la spécification écrit « pas d'identifiant », l'ADR-0029 « pas d'identifiants »). Message : « Le fichier de configuration ne donne pas cette valeur, et le fournisseur est activé : désactivez-le d'abord. »
 2. **Confirmation RI18** demandée à l'enregistrement d'une nouvelle valeur seulement, pas au « Revenir à la valeur du fichier » d'un fournisseur activé. Faut-il la demander aussi dans ce cas ?
 3. **Fournisseur configuré plus tard par le fichier** : sans choix enregistré, il s'active de lui-même au redémarrage, comme le prévoit l'ADR-0027 (« à l'installation, un fournisseur est activé si ses identifiants sont présents »). Rien n'a changé sur ce point.
+
+### 03.12.2026 — Décisions de la responsable fonctionnelle
+
+1. RI17 vaut aussi pour le secret : accepté.
+2. Pas de confirmation au « Revenir à la valeur du fichier » d'un fournisseur activé : la confirmation reste réservée à l'enregistrement d'une nouvelle valeur.
+3. Un fournisseur configuré plus tard par le fichier s'active de lui-même au redémarrage (ADR-0027) : comportement conservé.
