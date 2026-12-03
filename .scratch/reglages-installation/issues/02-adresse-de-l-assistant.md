@@ -2,7 +2,7 @@
 
 **What to build:** Premier Réglage d'installation, de bout en bout : dans l'onglet « Assistant » de l'Administration, tout administrateur remplace l'adresse de l'assistant (`HERMES_URL`), voit d'où vient la valeur, peut revenir à la valeur du fichier, et consulte l'historique. Ce ticket pose le mécanisme commun repris par les tickets 03 et 04.
 
-**Status:** ready-for-human (validation sur acta.localhost)
+**Status:** done (validé par la responsable fonctionnelle le 03.12.2026)
 
 Règles : [spécification](../spec.md) RI1, RI2, RI4 à RI11, RI13, RI20 ; ADR-0029.
 
@@ -27,3 +27,11 @@ Règles : [spécification](../spec.md) RI1, RI2, RI4 à RI11, RI13, RI20 ; ADR-0
 
 - Une demande En cours garde l'adresse notée au moment de son envoi, et c'est à cette adresse qu'elle se termine (RI5). Les demandes suivantes partent à la nouvelle adresse.
 - `scripts/roles/38-reglages-d-installation.mjs` : les lignes d'historique créées par le test API sont retirées en fin de section par le compte propriétaire de la base, pour ne pas apparaître dans l'historique de validation.
+
+### 03.12.2026 — Validation et décisions de la responsable fonctionnelle
+
+Ticket validé sur acta.localhost. Trois points soumis après la revue, tous acceptés :
+
+1. **Nettoyage du test des droits** : le retrait, par le compte propriétaire de la base, des seules lignes d'historique créées par la section 38 est accepté. Il ne remet pas en cause RI11 pour l'application.
+2. **Forme enregistrée de l'adresse** : les espaces autour et le « / » final sont retirés, pour une saisie comme pour la valeur du fichier.
+3. **Mention « (retour à la valeur du fichier) »** dans l'historique : conservée.
