@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
   type AssistantRequestDto,
   type CreateAssistantRequest,
@@ -6,7 +6,7 @@ import {
   type UnreadAdviceListDto,
 } from '@app/shared';
 import { type AuthenticatedUser, CurrentUser } from '../auth/authenticated-user.js';
-import { AppConfig } from '../config/app-config.js';
+import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { RequireInitiativeRole } from '../initiatives/initiative-role.guard.js';
 import { ZodValidationPipe } from '../zod-validation.pipe.js';
 import { AssistantRequestsService } from './assistant-requests.service.js';
@@ -20,39 +20,39 @@ import { AssistantRequestsService } from './assistant-requests.service.js';
 export class AssistantRequestsController {
   constructor(
     private readonly requests: AssistantRequestsService,
-    private readonly config: AppConfig,
+    private readonly installation: InstallationSettingsService,
   ) {}
 
   @Get()
   @RequireInitiativeRole('viewAssistantRequests')
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
   ): Promise<AssistantRequestDto[]> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     return this.requests.list(user.id, initiativeId);
   }
 
   @Post()
   @RequireInitiativeRole('askAssistant')
-  create(
+  async create(
     @CurrentUser() user: AuthenticatedUser,
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
     @Body(new ZodValidationPipe(createAssistantRequestSchema)) body: CreateAssistantRequest,
   ): Promise<AssistantRequestDto> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     return this.requests.create(user.id, initiativeId, body);
   }
 
   /** Annuler sa demande non terminée (AS6) ; seul l'auteur la voit, donc l'annule (AS9). */
   @Post(':requestId/cancel')
   @RequireInitiativeRole('cancelAssistantRequest')
-  cancel(
+  async cancel(
     @CurrentUser() user: AuthenticatedUser,
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
   ): Promise<AssistantRequestDto> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     return this.requests.cancel(user.id, initiativeId, requestId);
   }
 
@@ -65,7 +65,7 @@ export class AssistantRequestsController {
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
   ): Promise<void> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     await this.requests.open(user.id, initiativeId, requestId);
   }
 
@@ -78,7 +78,7 @@ export class AssistantRequestsController {
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
   ): Promise<void> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     await this.requests.erase(user.id, initiativeId, requestId);
   }
 
@@ -90,12 +90,8 @@ export class AssistantRequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
   ): Promise<void> {
-    this.requireInstalled();
+    await this.installation.requireAssistantInstalled();
     await this.requests.erase(user.id, initiativeId);
-  }
-
-  private requireInstalled(): void {
-    if (!this.config.assistant) throw new NotFoundException();
   }
 }
 
@@ -109,12 +105,12 @@ export class AssistantRequestsController {
 export class UnreadAdviceController {
   constructor(
     private readonly requests: AssistantRequestsService,
-    private readonly config: AppConfig,
+    private readonly installation: InstallationSettingsService,
   ) {}
 
   @Get('unread')
-  unread(@CurrentUser() user: AuthenticatedUser): Promise<UnreadAdviceListDto> {
-    if (!this.config.assistant) throw new NotFoundException();
+  async unread(@CurrentUser() user: AuthenticatedUser): Promise<UnreadAdviceListDto> {
+    await this.installation.requireAssistantInstalled();
     return this.requests.unread(user.id);
   }
 }

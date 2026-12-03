@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import type { PublicConfigDto } from '@app/shared';
 import { Public } from '../auth/authenticated-user.js';
+import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
 import { DatabaseService } from '../db/database.service.js';
 
@@ -9,6 +10,7 @@ export class HealthController {
   constructor(
     private readonly config: AppConfig,
     private readonly database: DatabaseService,
+    private readonly installation: InstallationSettingsService,
   ) {}
 
   @Public()
@@ -21,13 +23,14 @@ export class HealthController {
   /** Paramètres de connexion lus au démarrage par le web et le mobile. */
   @Public()
   @Get('config')
-  publicConfig(): PublicConfigDto {
+  async publicConfig(): Promise<PublicConfigDto> {
     return {
       oidcIssuerUrl: this.config.oidcIssuerUrl,
       webClientId: 'web',
       mobileClientId: 'mobile',
       powersyncUrl: this.config.offlineMobile ? `${this.config.publicUrl}/powersync` : null,
-      assistant: this.config.assistant !== null,
+      // Adresse effective, Réglage d'installation (ADR-0029, RI4).
+      assistant: (await this.installation.assistantConnection()) !== null,
     };
   }
 }

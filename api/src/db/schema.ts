@@ -10,6 +10,7 @@ import type {
   AssistantUsage,
   BackgroundSnapshot,
   InitiativeRole,
+  InstallationSetting,
   LinkKind,
   Locale,
   NeedNature,
@@ -63,6 +64,27 @@ export interface IdentityProviderSettingTable {
   updated_by: ColumnType<string, never, never>;
   updated_by_name: ColumnType<string, never, never>;
   updated_at: ColumnType<Date, never, never>;
+}
+
+/** Réglage d'installation remplacé par un administrateur (migration 0053) : écrit par les fonctions admin_* seulement. */
+export interface InstallationSettingTable {
+  setting: ColumnType<InstallationSetting, never, never>;
+  value: ColumnType<string, never, never>;
+  updated_by: ColumnType<string, never, never>;
+  updated_by_name: ColumnType<string, never, never>;
+  updated_at: ColumnType<Date, never, never>;
+}
+
+/** Historique des Réglages d'installation (migration 0053) : ni modifié ni effacé. */
+export interface InstallationSettingChangeTable {
+  id: ColumnType<string, never, never>;
+  setting: ColumnType<InstallationSetting, never, never>;
+  old_value: ColumnType<string, never, never>;
+  new_value: ColumnType<string, never, never>;
+  reverted_to_file: ColumnType<boolean, never, never>;
+  changed_by: ColumnType<string, never, never>;
+  changed_by_name: ColumnType<string, never, never>;
+  changed_at: ColumnType<Date, never, never>;
 }
 
 export interface AppUserTable {
@@ -318,6 +340,8 @@ export interface AssistantRequestTable {
   finished_at: ColumnType<Date | null, never, never>;
   timeout_minutes: ColumnType<number | null, never, number>;
   hermes_run_id: ColumnType<string | null, never, string>;
+  /** Adresse de l'assistant au passage En cours (migration 0053, RI5) ; null avant cette migration. */
+  hermes_url: ColumnType<string | null, never, string>;
   advice: ColumnType<string | null, never, string>;
   failure_reason: ColumnType<AssistantFailureReason | null, never, AssistantFailureReason>;
   cancellation_reason: ColumnType<AssistantCancellationReason | null, never, AssistantCancellationReason>;
@@ -584,6 +608,8 @@ export interface Database {
   agile_technique_horizon: AgileTechniqueHorizonTable;
   access_request: AccessRequestTable;
   identity_provider_setting: IdentityProviderSettingTable;
+  installation_setting: InstallationSettingTable;
+  installation_setting_change: InstallationSettingChangeTable;
   app_settings: AppSettingsTable;
   app_user: AppUserTable;
   assistant_request: AssistantRequestTable;

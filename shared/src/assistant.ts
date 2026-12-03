@@ -21,12 +21,23 @@ export function assistantConnection(
   apiKey: string | undefined,
 ): AssistantConnection | null {
   const address = url?.trim() ?? '';
-  const key = apiKey?.trim() ?? '';
+  const key = assistantApiKey(apiKey);
   if (!address || !key) return null;
+  return { url: address.replace(/\/+$/, ''), apiKey: key };
+}
+
+/**
+ * Clé de Hermes du fichier `.env` (AS35) ; null si absente. Elle seule permet de
+ * régler l'adresse de l'assistant dans l'Administration (décision de la
+ * responsable fonctionnelle du 02.12.2026, reglages-installation ticket 02).
+ */
+export function assistantApiKey(apiKey: string | undefined): string | null {
+  const key = apiKey?.trim() ?? '';
+  if (!key) return null;
   if (key.length < ASSISTANT_API_KEY_MIN_LENGTH) {
     throw new Error(
       `HERMES_API_KEY trop courte : au moins ${ASSISTANT_API_KEY_MIN_LENGTH} caractères aléatoires attendus.`,
     );
   }
-  return { url: address.replace(/\/+$/, ''), apiKey: key };
+  return key;
 }

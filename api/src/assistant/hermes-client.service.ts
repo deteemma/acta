@@ -19,9 +19,9 @@ export type HermesPort = Pick<HermesClient, 'startRun' | 'getRun' | 'stopRun' | 
  * Arrête le travail d'une demande chez Hermes s'il a été envoyé, puis supprime
  * sa session : rien ne reste chez Hermes après un échec ou une annulation (AS6, AS37).
  */
-export async function releaseHermesWork(hermes: HermesPort, requestId: string, runId: string | null): Promise<void> {
-  if (runId) await hermes.stopRun(runId);
-  await hermes.deleteSession(hermesSessionId(requestId));
+export async function releaseHermesWork(hermes: HermesPort, url: string, requestId: string, runId: string | null): Promise<void> {
+  if (runId) await hermes.stopRun(url, runId);
+  await hermes.deleteSession(url, hermesSessionId(requestId));
 }
 
 /** Délai d'un appel à Hermes : il répond tout de suite, le travail se suit par interrogation. */
@@ -29,7 +29,7 @@ const CALL_TIMEOUT_MS = 30_000;
 
 /**
  * Appels à l'instance Hermes d'ACTA (ADR-0022, AS37), par le réseau dédié API ↔
- * Hermes. Seul le traitement de fond s'en sert ; n'existe que si l'assistant est installé.
+ * Hermes. Chaque appel reçoit l'adresse à joindre, Réglage d'installation (ADR-0029).
  */
 @Injectable()
 export class HermesClient {
@@ -41,8 +41,8 @@ export class HermesClient {
    * Envoie le travail d'une demande (`POST /v1/runs`). La clé d'idempotence est
    * propre à la demande : un nouvel envoi après une coupure rend le même travail.
    */
-  async startRun(body: HermesRunRequest, idempotencyKey: string): Promise<string> {
-    const response = await this.call('POST', '/v1/runs', { body, headers: { 'Idempotency-Key': idempotencyKey } });
+  async startRun(url: string, body: HermesRunRequest, idempotencyKey: string): Promise<string> {
+    const response = await this.call(url, 'POST', '/v1/runs', { body, headers: { 'Idempotency-Key': idempotencyKey } });
     if (response.status >= 400 && response.status < 500) throw new HermesRefusedError(`POST /v1/runs : ${response.status}`);
     if (!response.ok) throw new HermesUnreachableError(`POST /v1/runs : ${response.status}`);
     const created = (await response.json()) as { run_id?: unknown; id?: unknown };
@@ -52,22 +52,22 @@ export class HermesClient {
   }
 
   /** État d'un travail (`GET /v1/runs/{id}`) ; null s'il est introuvable. */
-  async getRun(runId: string): Promise<HermesRun | null> {
-    const response = await this.call('GET', `/v1/runs/${encodeURIComponent(runId)}`);
+  async getRun(url: string, runId: string): Promise<HermesRun | null> {
+    const response = await this.call(url, 'GET', `/v1/runs/${encodeURIComponent(runId)}`);
     if (response.status === 404) return null;
     if (!response.ok) throw new HermesUnreachableError(`GET /v1/runs : ${response.status}`);
     return (await response.json()) as HermesRun;
   }
 
   /** Arrête un travail (délai dépassé) ; sans effet s'il est déjà fini. */
-  async stopRun(runId: string): Promise<void> {
-    await this.quietly(`arrêt du travail ${runId}`, () => this.call('POST', `/v1/runs/${encodeURIComponent(runId)}/stop`));
+  async stopRun(url: string, runId: string): Promise<void> {
+    await this.quietly(`arrêt du travail ${runId}`, () => this.call(url, 'POST', `/v1/runs/${encodeURIComponent(runId)}/stop`));
   }
 
   /** Supprime la session d'une demande : rien de durable chez Hermes (ADR-0022, point 8). */
-  async deleteSession(sessionId: string): Promise<void> {
+  async deleteSession(url: string, sessionId: string): Promise<void> {
     await this.quietly(`suppression de la session ${sessionId}`, () =>
-      this.call('DELETE', `/api/sessions/${encodeURIComponent(sessionId)}`),
+      this.call(url, 'DELETE', `/api/sessions/${encodeURIComponent(sessionId)}`),
     );
   }
 
@@ -81,18 +81,23 @@ export class HermesClient {
     }
   }
 
+  /**
+   * `url` : adresse de Hermes, effective au moment de l'envoi, puis celle notée
+   * sur la demande En cours, qui se termine à cette adresse (RI5).
+   */
   private async call(
+    url: string,
     method: string,
     path: string,
     { body, headers = {} }: { body?: unknown; headers?: Record<string, string> } = {},
   ): Promise<Response> {
-    const connection = this.config.assistant;
-    if (!connection) throw new HermesUnreachableError('assistant non installé');
+    const apiKey = this.config.assistantApiKey;
+    if (!apiKey) throw new HermesUnreachableError('assistant non installé');
     try {
-      return await fetch(`${connection.url}${path}`, {
+      return await fetch(`${url}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${connection.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...headers,
         },

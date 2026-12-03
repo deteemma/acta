@@ -41,6 +41,7 @@ import { loadTicketTypes } from '../ticket-types/ticket-types.service.js';
 import { AssistantAvailability } from './assistant-availability.js';
 import { AssistantContextService } from './assistant-context.service.js';
 import { HermesClient, type HermesPort, releaseHermesWork } from './hermes-client.service.js';
+import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 
 /** Paramètres de l'assistant en vigueur (AS32), lisibles par tous (migration 0038). */
 export async function loadAssistantSettings(tx: Tx): Promise<AssistantSettings> {
@@ -72,7 +73,17 @@ export class AssistantRequestsService {
     private readonly data: AssistantContextService,
     private readonly availability: AssistantAvailability,
     @Inject(HermesClient) private readonly hermes: HermesPort,
+    private readonly installation: InstallationSettingsService,
   ) {}
+
+  /**
+   * Arrête le travail chez Hermes, à l'adresse notée au passage En cours (RI5) ;
+   * pour une demande En attente, ou plus ancienne que cette adresse, l'actuelle.
+   */
+  private async release(requestId: string, runId: string | null, url: string | null): Promise<void> {
+    const address = url ?? (await this.installation.assistantConnection())?.url;
+    if (address) await releaseHermesWork(this.hermes, address, requestId, runId);
+  }
 
   list(userId: string, initiativeId: string): Promise<AssistantRequestDto[]> {
     return this.database.asUser(userId, async (tx) => {
@@ -110,7 +121,7 @@ export class AssistantRequestsService {
    * Une demande déjà terminée est rendue telle quelle (son avis vient d'arriver).
    */
   async cancel(userId: string, initiativeId: string, requestId: string): Promise<AssistantRequestDto> {
-    const { dto, runId, cancelled } = await this.database.asUser(userId, async (tx) => {
+    const { dto, runId, url, cancelled } = await this.database.asUser(userId, async (tx) => {
       const found = await tx
         .selectFrom('assistant_request')
         .selectAll()
@@ -120,18 +131,18 @@ export class AssistantRequestsService {
         .forUpdate()
         .executeTakeFirst();
       if (!found) throw new NotFoundException();
-      if (!canCancel(found.status)) return { dto: await toDto(tx, found, this.availability.isUnreachable), runId: null, cancelled: false };
+      if (!canCancel(found.status)) return { dto: await toDto(tx, found, this.availability.isUnreachable), runId: null, url: null, cancelled: false };
       const row = await tx
         .updateTable('assistant_request')
         .set({ status: 'cancelled', cancellation_reason: 'byAuthor' })
         .where('id', '=', requestId)
         .returningAll()
         .executeTakeFirstOrThrow();
-      return { dto: await toDto(tx, row, this.availability.isUnreachable), runId: row.hermes_run_id, cancelled: true };
+      return { dto: await toDto(tx, row, this.availability.isUnreachable), runId: row.hermes_run_id, url: row.hermes_url, cancelled: true };
     });
     // Après la validation : la demande ne peut plus passer En cours ni recevoir d'avis.
     // L'auteur n'attend pas Hermes ; ses refus sont journalisés par le client.
-    if (cancelled) void releaseHermesWork(this.hermes, requestId, runId);
+    if (cancelled) void this.release(requestId, runId, url);
     return dto;
   }
 
@@ -145,7 +156,7 @@ export class AssistantRequestsService {
     const released = await this.database.asUser(userId, async (tx) => {
       let query = tx
         .selectFrom('assistant_request')
-        .select(['id', 'status', 'hermes_run_id'])
+        .select(['id', 'status', 'hermes_run_id', 'hermes_url'])
         .where('initiative_id', '=', initiativeId)
         .where('author_id', '=', userId);
       if (requestId) query = query.where('id', '=', requestId);
@@ -164,10 +175,10 @@ export class AssistantRequestsService {
         .deleteFrom('assistant_request')
         .where('id', 'in', found.map((r) => r.id))
         .execute();
-      return unfinished.map((r) => ({ id: r.id, runId: r.hermes_run_id }));
+      return unfinished.map((r) => ({ id: r.id, runId: r.hermes_run_id, url: r.hermes_url }));
     });
     // Après la validation, comme l'annulation : l'auteur n'attend pas Hermes.
-    for (const { id, runId } of released) void releaseHermesWork(this.hermes, id, runId);
+    for (const { id, runId, url } of released) void this.release(id, runId, url);
   }
 
   /**

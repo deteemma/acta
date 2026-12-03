@@ -4,7 +4,8 @@
 // propriétaire actif, acronymes des références (ticket 09), statuts d'exigence
 // (ticket 11), types de ticket et leurs statuts (ticket 29, admin-ticket-types.tsx),
 // modèles de page (ticket 30, admin-page-templates.tsx), limite de pièces jointes
-// (ticket 31, admin-attachment-quota.tsx), assistant (carte « assistant », ticket 21,
+// (ticket 31, admin-attachment-quota.tsx), assistant (carte « assistant », ticket 21, et
+// Réglages d'installation, admin-installation-settings.tsx, ADR-0029 ;
 // admin-assistant.tsx).
 // Les contrôles proposés et les refus suivent les règles de
 // @app/shared (admin.ts, references.ts, requirement-statuses.ts, ticket-type-catalog.ts,
@@ -97,8 +98,15 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
   // Enregistrement depuis l'alerte en échec : l'onglet du formulaire s'affiche,
   // pour son erreur, sans changer l'adresse (une sortie est en cours).
   const [revealed, setRevealed] = useState<{ tab: AdminTab; from: AdminTab } | null>(null);
-  // Adresse de l'onglet « Assistant » sans assistant installé : Comptes (AS25).
-  const asked = tab === 'assistant' && !isAssistantInstalled() ? 'accounts' : tab;
+  // Onglet « Assistant » si l'assistant est installé (AS25, AS32), ou si seule
+  // son adresse manque : l'administrateur la saisit (ADR-0029, décision du 02.12.2026).
+  const [assistantTab, setAssistantTab] = useState(isAssistantInstalled);
+  useEffect(() => {
+    // 404 sans clé de Hermes dans .env : pas d'onglet.
+    api.getAssistantInstallation().then(() => setAssistantTab(true), () => undefined);
+  }, []);
+  // Adresse de l'onglet « Assistant » sans cet onglet : Comptes (AS25).
+  const asked = tab === 'assistant' && !assistantTab ? 'accounts' : tab;
   const shown = revealed?.from === asked ? revealed.tab : asked;
   const reveal = useCallback((id: AdminTab) => setRevealed({ tab: id, from: asked }), [asked]);
   const counts: Partial<Record<AdminTab, number | null>> = {
@@ -106,9 +114,7 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
     'access-requests': requestCount,
     orphans: orphanCount,
   };
-  // Onglet « Assistant » seulement si l'assistant est installé (AS25, AS32).
-  const assistantInstalled = isAssistantInstalled();
-  const tabs: Tab<AdminTab>[] = ADMIN_TABS.filter((id) => id !== 'assistant' || assistantInstalled).map((id) => {
+  const tabs: Tab<AdminTab>[] = ADMIN_TABS.filter((id) => id !== 'assistant' || assistantTab).map((id) => {
     const count = counts[id] ?? null;
     // Initiatives sans propriétaire, demandes en attente (CE12) : le nombre n'apparaît que s'il y en a.
     const showCount = count !== null && (count > 0 || (id !== 'orphans' && id !== 'access-requests'));
@@ -160,7 +166,7 @@ export function AdminScreen({ myId, babok, tab }: { myId: string; babok: BabokDt
           <AttachmentQuotaSection />
         </RevealFormContext.Provider>
       </div>
-      {assistantInstalled && (
+      {assistantTab && (
         <div {...section('assistant')}>
           <RevealFormContext.Provider value={() => reveal('assistant')}>
             <AssistantAdminSection />

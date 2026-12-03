@@ -1,7 +1,9 @@
 // Onglet « Assistant » de l'administration (carte « assistant », ticket 21 ;
 // spécification AS32 à AS34) : les quatre paramètres, bornés par @app/shared
 // (assistant-admin.ts), et les chiffres globaux, jamais une demande ni par
-// personne ni par initiative. Montré seulement si l'assistant est installé (AS25).
+// personne ni par initiative. Montré dès que la clé de Hermes est dans .env : en
+// tête, l'adresse de l'assistant, Réglage d'installation (ADR-0029) ; paramètres
+// et chiffres seulement une fois l'assistant installé (AS25).
 import {
   ASSISTANT_FAILURE_REASONS,
   ASSISTANT_MODES,
@@ -11,6 +13,7 @@ import {
   ASSISTANT_SETTINGS_DEFAULTS,
   ASSISTANT_STATISTICS_RECENT_DAYS,
   ASSISTANT_USAGES,
+  type AssistantInstallationDto,
   type AssistantPeriodStatistics,
   type AssistantSettingField,
   type AssistantSettings,
@@ -18,8 +21,10 @@ import {
   assistantSettingsRefusals,
   UNFINISHED_STATUSES,
 } from '@app/shared';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { InstallationSettingForm, InstallationSettingHistory } from './admin-installation-settings';
 import { api } from './api';
+import { setAssistantInstalled } from './auth';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { useUnsavedForm } from './unsaved-changes';
@@ -37,6 +42,63 @@ const toSettings = (form: SettingsForm): AssistantSettings =>
 
 export function AssistantAdminSection() {
   const { t } = useI18n();
+  const [installation, setInstallation] = useState<AssistantInstallationDto | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
+
+  // Relue après chaque modification d'un Réglage d'installation (ADR-0029).
+  const loadInstallation = useCallback(
+    () =>
+      api.getAssistantInstallation().then(
+        (dto) => {
+          setInstallation(dto);
+          setAssistantInstalled(dto.installed);
+        },
+        (e: unknown) => setError(toUiError(e)),
+      ),
+    [],
+  );
+  useEffect(() => {
+    void loadInstallation();
+  }, [loadInstallation]);
+
+  return (
+    <section>
+      <h2 className="visually-hidden">{t('admin.assistant')}</h2>
+      <p>
+        <small>{t('admin.assistantHint')}</small>
+      </p>
+      <ErrorMessage error={error} />
+      <h3>{t('installationSetting.title')}</h3>
+      {installation === null ? (
+        !error && <p>{t('common.loading')}</p>
+      ) : (
+        <>
+          {installation.settings.map((setting) => (
+            // Valeur enregistrée : le champ repart de la valeur effective.
+            <InstallationSettingForm
+              key={`${setting.setting}:${setting.value}:${setting.replaced?.at ?? ''}`}
+              setting={setting}
+              onChanged={loadInstallation}
+            />
+          ))}
+          <InstallationSettingHistory history={installation.history} />
+        </>
+      )}
+      {installation &&
+        (installation.installed ? (
+          <AssistantSettingsAndStatistics />
+        ) : (
+          <p>
+            <small>{t('admin.assistant.notInstalled')}</small>
+          </p>
+        ))}
+    </section>
+  );
+}
+
+/** Paramètres et chiffres, seulement quand l'assistant est installé (AS25). */
+function AssistantSettingsAndStatistics() {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<AssistantSettings | null>(null);
   const [statistics, setStatistics] = useState<AssistantStatisticsDto | null>(null);
   const [error, setError] = useState<UiError | null>(null);
@@ -47,11 +109,7 @@ export function AssistantAdminSection() {
   }, []);
 
   return (
-    <section>
-      <h2 className="visually-hidden">{t('admin.assistant')}</h2>
-      <p>
-        <small>{t('admin.assistantHint')}</small>
-      </p>
+    <>
       <ErrorMessage error={error} />
       <h3>{t('admin.assistant.settingsTitle')}</h3>
       {settings === null ? (
@@ -65,7 +123,7 @@ export function AssistantAdminSection() {
         <small>{t('admin.assistant.statisticsHint')}</small>
       </p>
       {statistics === null ? !error && <p>{t('common.loading')}</p> : <StatisticsView statistics={statistics} />}
-    </section>
+    </>
   );
 }
 

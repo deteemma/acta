@@ -7,6 +7,7 @@ import {
   isAssistantRefusal,
   isAttachmentRefusal,
   isCommentRefusal,
+  isInstallationSettingRefusal,
   isLinkRefusal,
   isNeedRefusal,
   isPageRefusal,
@@ -50,6 +51,7 @@ export function toUiError(error: unknown): UiError {
     if (isRequirementRefusal(error.refusal)) return { key: `requirement.refusal.${error.refusal}` };
     if (isScenarioRefusal(error.refusal)) return { key: `scenario.refusal.${error.refusal}` };
     if (isRequirementStatusRefusal(error.refusal)) return { key: `requirementStatus.refusal.${error.refusal}` };
+    if (isInstallationSettingRefusal(error.refusal)) return { key: `installationSetting.refusal.${error.refusal}` };
     return error.status === 409 ? { key: 'initiatives.codeTaken' } : { key: 'error.http', params: { status: error.status } };
   }
   return { raw: String(error) };
