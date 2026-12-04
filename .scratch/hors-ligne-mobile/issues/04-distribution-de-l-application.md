@@ -1,7 +1,7 @@
 # Comment ACTA mobile arrive sur les téléphones
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 03, 08
 
