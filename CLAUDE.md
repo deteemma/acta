@@ -11,6 +11,8 @@ Elle est la source de vérité fonctionnelle.
 - **Identifiants de code en anglais.** Glossaire dans `CONTEXT.md`.
 - **Normes de code** (règles métier dans `shared/`, permissions, accès base, socle) : `CODING_STANDARDS.md`.
 - **Nouvelle entité d'une initiative** : suivre `docs/ajouter-entite-partagee.md`.
+- **Cadrage d'un chantier** (spécification avant validation) : passer chaque règle à `docs/agents/cas-limites-du-cadrage.md`.
+- **Fin de ticket** : tout est commité ; un ticket validé et fusionné dans `main` est poussé aussitôt (`git push origin main`).
 - **Modifier un fichier** : outil Edit ou Write, plusieurs appels Edit dans une même réponse pour plusieurs changements (un hook refuse `python -` et `cat > fichier <<`). Un script qui n'édite pas le dépôt s'écrit d'abord dans le scratchpad avec Write, puis s'exécute.
 
 ## Commandes
