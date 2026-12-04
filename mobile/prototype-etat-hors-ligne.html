@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE JETABLE — ne pas fusionner dans main.
+  Ticket : .scratch/hors-ligne-mobile/issues/06-maquette-etat-hors-ligne.md
+  Question : comment l'utilisateur voit-il qu'il travaille hors ligne, et ce qui reste à remonter ?
+  Plan : trois variantes (?variant=A|B|C) × onze situations (?scenario=…), en français et en anglais (?lang=fr|en).
+  Hypothèse : le mobile n'a pas de routeur et l'état hors ligne n'existe pas encore ; la maquette est donc
+  un fichier HTML seul, qui reprend l'apparence réelle du mobile (tokens de @app/shared, en-tête validé le 01.11.2026).
+  Ouvrir le fichier d'un double-clic. Rien n'est enregistré.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — état hors ligne du mobile ACTA</title>
+<style>
+  :root {
+    --bg:#f5f6f1; --surface:#fff; --border:#dce0d5; --text:#1c211d; --muted:#5c645d;
+    --accent:#0f6e66; --accent-strong:#0b5650; --accent-soft:#ddefea; --on-accent:#fff;
+    --danger:#b42318; --danger-solid:#d92d20; --backdrop:rgba(0,0,0,.25);
+    --neutral-bg:#e9ece5; --neutral-fg:#454c46; --progress-bg:#dbeafe; --progress-fg:#1e40af;
+    --attention-bg:#fcefd6; --attention-fg:#8a3b0c; --negative-bg:#fbe2df; --negative-fg:#9f1239;
+    --positive-bg:#dcf2e3; --positive-fg:#166534;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"IBM Plex Sans",system-ui,sans-serif; color:var(--text); background:#d9dcd3;
+         display:flex; gap:28px; padding:24px 24px 90px; align-items:flex-start; }
+  code, .code { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:12px; color:var(--muted); }
+  /* Panneau de la maquette (hors téléphone) */
+  .panel { width:330px; flex:none; background:#fff; border-radius:12px; padding:16px; font-size:13px; }
+  .panel h1 { font-size:15px; margin:0 0 4px; }
+  .panel h2 { font-size:13px; margin:16px 0 6px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  .panel .warn { background:#fff4d6; border-radius:6px; padding:6px 8px; margin-bottom:8px; }
+  .scen { display:block; width:100%; text-align:left; border:1px solid var(--border); background:#fff; border-radius:6px;
+          padding:6px 8px; margin:3px 0; cursor:pointer; font:inherit; }
+  .scen.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .texts { width:480px; flex:none; background:#fff; border-radius:12px; padding:16px; font-size:12.5px; }
+  .texts table { border-collapse:collapse; width:100%; }
+  .texts td { border-top:1px solid var(--border); padding:5px 4px; vertical-align:top; }
+  .src { font-size:11px; padding:1px 6px; border-radius:8px; white-space:nowrap; }
+  .src.fixe { background:var(--positive-bg); color:var(--positive-fg); }
+  .src.prop { background:var(--attention-bg); color:var(--attention-fg); }
+  .src.app { background:var(--neutral-bg); color:var(--neutral-fg); }
+  .lang button { font:inherit; padding:3px 10px; border:1px solid var(--border); background:#fff; border-radius:6px; cursor:pointer; }
+  .lang button.on { background:var(--text); color:#fff; }
+  /* Téléphone */
+  .phone { width:380px; height:760px; flex:none; border:10px solid #222; border-radius:36px; background:var(--bg);
+           position:relative; overflow:hidden; display:flex; flex-direction:column; }
+  .statusbar { height:26px; flex:none; display:flex; justify-content:space-between; align-items:center; padding:0 16px;
+               font-size:12px; background:var(--surface); }
+  .header { background:var(--surface); border-bottom:1px solid var(--border); padding:10px 16px 12px; display:flex; flex-direction:column; gap:12px; flex:none; }
+  .hrow { display:flex; align-items:center; gap:4px; }
+  .logo { display:flex; align-items:center; gap:8px; margin-right:auto; }
+  .logo i { width:6px; height:18px; border-radius:2px; background:var(--accent); display:block; }
+  .logo.off i { background:var(--muted); }
+  .logo b { letter-spacing:3px; color:var(--accent-strong); font-size:17px; }
+  .logo small { color:var(--muted); font-size:12px; letter-spacing:0; }
+  .icon { width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:8px; cursor:pointer; position:relative; }
+  .segments { display:flex; padding:3px; border:1px solid var(--border); border-radius:10px; background:var(--bg); }
+  .seg { flex:1; min-height:36px; display:flex; align-items:center; justify-content:center; border-radius:8px; color:var(--muted); cursor:pointer; font-size:14px; gap:6px; }
+  .seg.on { background:var(--surface); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .badge { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--attention-fg); color:#fff; font-size:11px; display:inline-flex; align-items:center; justify-content:center; font-weight:600; }
+  .badge.red { background:var(--danger-solid); }
+  .body { flex:1; overflow:auto; padding:16px 16px 100px; display:flex; flex-direction:column; gap:10px; }
+  .body > * { flex-shrink:0; }
+  .label { font-size:12px; color:var(--muted); font-weight:500; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips.scroll { flex-wrap:nowrap; overflow:hidden; }
+  .chip { border:1px solid var(--border); border-radius:999px; padding:5px 11px; font-size:13px; background:var(--surface); white-space:nowrap; }
+  .chip.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-strong); }
+  .chip.disabled { opacity:.45; }
+  .list { border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--surface); }
+  .item { padding:12px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:5px; cursor:pointer; }
+  .item:first-child { border-top:0; }
+  .item.pending { background:#fbfbf8; }
+  .item .t { font-weight:500; font-size:15px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .status { font-size:12px; padding:2px 8px; border-radius:999px; }
+  .tone-neutral { background:var(--neutral-bg); color:var(--neutral-fg); }
+  .tone-progress { background:var(--progress-bg); color:var(--progress-fg); }
+  .tone-attention { background:var(--attention-bg); color:var(--attention-fg); }
+  .pendingmark { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--attention-bg); color:var(--attention-fg); display:inline-flex; gap:4px; align-items:center; font-weight:500; }
+  .muted { color:var(--muted); font-size:13px; }
+  .fab { position:absolute; right:16px; bottom:24px; display:flex; align-items:center; gap:8px; min-height:56px; padding:0 24px;
+         border-radius:999px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:17px; box-shadow:0 6px 16px rgba(0,0,0,.25); cursor:pointer; }
+  /* Éléments propres aux variantes */
+  .banner { flex:none; display:flex; gap:10px; align-items:flex-start; padding:9px 16px; font-size:13px; background:var(--neutral-bg); color:var(--neutral-fg); border-bottom:1px solid var(--border); }
+  .banner.accent { background:var(--accent-soft); color:var(--accent-strong); }
+  .banner b { font-weight:600; }
+  .banner .x { margin-left:auto; cursor:pointer; }
+  .card { border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; font-size:13.5px; }
+  .card.refusal { background:var(--negative-bg); color:var(--negative-fg); border:1px solid #f3c2bd; }
+  .card.info { background:var(--positive-bg); color:var(--positive-fg); }
+  .card.neutral { background:var(--surface); border:1px solid var(--border); }
+  .card .h { font-weight:600; display:flex; gap:6px; align-items:center; }
+  .linkbtn { color:var(--accent); font-weight:600; cursor:pointer; text-decoration:underline; }
+  .card.refusal .linkbtn { color:var(--negative-fg); }
+  .btnrow { display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
+  .btn { padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); font:inherit; font-size:14px; cursor:pointer; color:var(--text); }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  .btn.danger { background:var(--danger-solid); color:#fff; border-color:var(--danger-solid); font-weight:600; }
+  .btn[disabled] { opacity:.45; cursor:default; }
+  .pill { display:inline-flex; gap:5px; align-items:center; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:600; background:var(--neutral-bg); color:var(--neutral-fg); cursor:pointer; position:relative; }
+  .pill .dot { position:absolute; top:-3px; right:-3px; width:16px; height:16px; border-radius:8px; background:var(--attention-fg); color:#fff; font-size:10px; display:flex; align-items:center; justify-content:center; }
+  .overlay { position:absolute; inset:0; background:var(--backdrop); display:flex; z-index:10; }
+  .overlay.center { align-items:center; justify-content:center; padding:20px; }
+  .overlay.bottom { align-items:flex-end; }
+  .dialog { background:var(--surface); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:10px; width:100%; font-size:14px; }
+  .dialog h3 { margin:0; font-size:17px; }
+  .sheet { background:var(--surface); border-radius:16px 16px 0 0; padding:18px; width:100%; display:flex; flex-direction:column; gap:12px; max-height:85%; overflow:auto; }
+  .sheet h3 { margin:0; font-size:17px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .toast { position:absolute; left:12px; right:12px; bottom:92px; background:#1c211d; color:#fff; border-radius:10px; padding:11px 14px; font-size:13.5px; display:flex; gap:10px; align-items:center; z-index:5; }
+  .toast .linkbtn { color:#8adcd0; margin-left:auto; white-space:nowrap; }
+  .signedout { flex:1; display:flex; flex-direction:column; justify-content:center; gap:16px; padding:24px; }
+  .signedout .logo i { width:10px; height:30px; }
+  .signedout .logo b { font-size:26px; letter-spacing:5px; }
+  .error { color:var(--danger); font-size:14px; }
+  .notice { border-radius:10px; padding:12px; background:var(--attention-bg); color:var(--attention-fg); font-size:14px; }
+  .input { border:1px solid var(--border); border-radius:8px; padding:9px 10px; font-size:14px; background:var(--surface); color:var(--muted); }
+  .form { display:flex; gap:6px; }
+  .form.disabled { opacity:.45; }
+  .empty { text-align:center; padding:40px 20px; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .version { text-align:center; color:var(--muted); font-size:12px; margin-top:6px; }
+  .tag-online { font-size:11px; padding:1px 7px; border-radius:999px; border:1px solid var(--border); color:var(--muted); background:var(--surface); white-space:nowrap; }
+  /* Sélecteur de variante (ne fait pas partie de la maquette) */
+  .switcher { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#111; color:#fff; border-radius:999px;
+              padding:6px 8px; display:flex; gap:6px; align-items:center; box-shadow:0 6px 20px rgba(0,0,0,.35); font-size:14px; z-index:100; }
+  .switcher button { background:#333; color:#fff; border:0; border-radius:999px; width:34px; height:34px; cursor:pointer; font-size:16px; }
+  .switcher span { padding:0 10px; min-width:260px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="panel" id="panel"></div>
+<div class="phone" id="phone"></div>
+<div class="texts" id="texts"></div>
+<div class="switcher">
+  <button id="prev" title="Variante précédente (←)">◀</button>
+  <span id="vlabel"></span>
+  <button id="next" title="Variante suivante (→)">▶</button>
+</div>
+<script>
+// ---------- Textes : fixe = déjà décidé dans un ticket ; prop = proposé par la maquette ; app = texte actuel de l'application
+const T = {
+  'app.title': { fr:'ACTA', en:'ACTA', src:'app' },
+  'actions.title': { fr:'Mes actions', en:'My actions', src:'app' },
+  'initiatives.title': { fr:'Mes initiatives', en:'My initiatives', src:'app' },
+  'actions.filterStatuses': { fr:'Statuts', en:'Statuses', src:'app' },
+  'actions.filterInitiative': { fr:'Initiative', en:'Initiative', src:'app' },
+  'actions.allInitiatives': { fr:'Toutes les initiatives', en:'All initiatives', src:'app' },
+  'actions.fab': { fr:'Action', en:'Action', src:'app' },
+  'auth.login': { fr:'Se connecter', en:'Sign in', src:'app' },
+  'auth.logout': { fr:'Se déconnecter', en:'Sign out', src:'app' },
+  'app.tagline': { fr:'Le suivi des actions d’une équipe de business analysts, sur le BABOK.', en:'Action tracking for a team of business analysts, based on the BABOK.', src:'app' },
+  'initiatives.create': { fr:'Créer', en:'Create', src:'app' },
+  'initiative.archived': { fr:'Archivée', en:'Archived', src:'app' },
+  'action.noDueDate': { fr:'Sans échéance', en:'No due date', src:'app' },
+  'cancel': { fr:'Annuler', en:'Cancel', src:'app' },
+
+  'pending.mark': { fr:'En attente d’envoi', en:'Waiting to be sent', src:'fixe', ref:'ticket 05, point 5' },
+  'pending.saved': { fr:'Action enregistrée sur le téléphone ; elle sera envoyée au retour du réseau.', en:'Action saved on the phone; it will be sent when the network is back.', src:'fixe', ref:'ticket 05, point 2' },
+  'refusal.noRight': { fr:'Vous n’avez plus le droit de créer une action dans l’initiative {initiative}.', en:'You can no longer create actions in initiative {initiative}.', src:'fixe', ref:'ticket 05, point 8' },
+  'refusal.archived': { fr:'L’initiative {initiative} a été archivée.', en:'Initiative {initiative} has been archived.', src:'fixe', ref:'ticket 05, point 8' },
+  'refusal.deleted': { fr:'L’initiative {initiative} n’existe plus.', en:'Initiative {initiative} no longer exists.', src:'fixe', ref:'ticket 05, point 8' },
+  'refusal.other': { fr:'Le serveur a refusé cette action.', en:'The server refused this action.', src:'fixe', ref:'ticket 05, point 8' },
+
+  'offline': { fr:'Hors ligne', en:'Offline', src:'prop' },
+  'lastSync': { fr:'Dernière synchronisation : {when}', en:'Last synced: {when}', src:'prop' },
+  'today': { fr:'aujourd’hui à {time}', en:'today at {time}', src:'prop' },
+  'pending.count': { fr:'{n} actions en attente d’envoi', en:'{n} actions waiting to be sent', src:'prop', ref:'au singulier : « 1 action en attente d’envoi »' },
+  'pending.title': { fr:'En attente d’envoi', en:'Waiting to be sent', src:'prop' },
+  'refusal.title': { fr:'Action non créée', en:'Action not created', src:'prop' },
+  'refusal.titles': { fr:'{n} action non créée', en:'{n} action not created', src:'prop' },
+  'refusal.recall': { fr:'« {title} » · {initiative}', en:'“{title}” · {initiative}', src:'prop', ref:'rappel du titre et de l’initiative (ticket 05, point 8)' },
+  'refusal.ok': { fr:'Compris', en:'Got it', src:'prop' },
+  'refusal.see': { fr:'Voir', en:'View', src:'prop' },
+  'sent': { fr:'Retour du réseau : {n} action envoyée.', en:'Back online: {n} action sent.', src:'prop' },
+  'onlineOnly': { fr:'En ligne seulement', en:'Online only', src:'prop' },
+  'onlineOnly.createInitiative': { fr:'La création d’une initiative demande du réseau.', en:'Creating an initiative requires a network connection.', src:'prop' },
+  'onlineOnly.archived': { fr:'Les actions des initiatives archivées ne se consultent qu’en ligne.', en:'Actions of archived initiatives can only be viewed online.', src:'prop' },
+  'firstOpen.title': { fr:'Rien sur ce téléphone pour l’instant', en:'Nothing on this phone yet', src:'prop' },
+  'firstOpen.hint': { fr:'Vos actions et vos initiatives se chargeront au retour du réseau.', en:'Your actions and initiatives will load when the network is back.', src:'prop' },
+  'login.noNetwork': { fr:'La connexion demande du réseau. Réessayez une fois connecté à Internet.', en:'Signing in requires a network connection. Try again once you are online.', src:'prop' },
+  'logout.title': { fr:'Se déconnecter ?', en:'Sign out?', src:'prop' },
+  'logout.pending': { fr:'{n} actions n’ont pas encore été envoyées. Si vous vous déconnectez maintenant, elles seront perdues.', en:'{n} actions have not been sent yet. If you sign out now, they will be lost.', src:'prop' },
+  'logout.confirm': { fr:'Se déconnecter et les perdre', en:'Sign out and lose them', src:'prop' },
+  'expired.title': { fr:'Votre session a expiré', en:'Your session has expired', src:'prop' },
+  'expired.message': { fr:'Reconnectez-vous pour retrouver vos actions.', en:'Sign in again to get your actions back.', src:'prop' },
+  'expired.pending': { fr:'{n} actions attendent d’être envoyées : elles partiront après votre reconnexion.', en:'{n} actions are waiting to be sent: they will go after you sign in again.', src:'prop' },
+  'other.title': { fr:'Effacer les données de l’utilisateur précédent ?', en:'Erase the previous user’s data?', src:'prop' },
+  'other.message': { fr:'Ce téléphone garde {n} actions d’un autre utilisateur, qui n’ont pas été envoyées. Si vous continuez, elles seront effacées définitivement.', en:'This phone holds {n} actions from another user that have not been sent. If you continue, they will be permanently erased.', src:'prop' },
+  'other.confirm': { fr:'Effacer et continuer', en:'Erase and continue', src:'prop' },
+  'version': { fr:'version {v}', en:'version {v}', src:'prop', ref:'ticket 04, point 6' },
+  'newVersion': { fr:'Une nouvelle version d’ACTA est disponible ({v}).', en:'A new version of ACTA is available ({v}).', src:'prop', ref:'ticket 04, point 7' },
+  'download': { fr:'Télécharger', en:'Download', src:'prop' },
+  'sync.title': { fr:'Synchronisation', en:'Sync', src:'prop' },
+  'sync.online': { fr:'En ligne', en:'Online', src:'prop' },
+  'sync.uptodate': { fr:'Tout est envoyé.', en:'Everything has been sent.', src:'prop' },
+  'tab.sync': { fr:'Envoi', en:'Sending', src:'prop' },
+  'sync.refused': { fr:'Refusées par le serveur', en:'Refused by the server', src:'prop' },
+  'sync.app': { fr:'Application', en:'App', src:'prop' },
+  'close': { fr:'Fermer', en:'Close', src:'prop' },
+};
+
+// ---------- Données fictives
+const INITIATIVES = [
+  { code:'CRM', name:'Refonte CRM', role:{fr:'Propriétaire',en:'Owner'} },
+  { code:'FAC', name:'Facturation', role:{fr:'Contributeur',en:'Contributor'} },
+  { code:'RH', name:'Portail RH', role:{fr:'Lecteur',en:'Reader'} },
+];
+const ARCHIVED = { code:'ARC', name:'Ancien ERP' };
+const ACTIONS = [
+  { ref:'ACT-12', title:'Cartographier les parties prenantes', init:'CRM', due:'15.12.2026', st:{fr:'En cours',en:'In progress'}, tone:'progress', task:'3.2 Planifier l’engagement des parties prenantes' },
+  { ref:'ACT-7', title:'Valider le glossaire', init:'FAC', due:'10.12.2026', st:{fr:'À faire',en:'To do'}, tone:'neutral', task:'10.20 Glossaire' },
+  { ref:'ACT-15', title:'Préparer l’atelier exigences', init:'CRM', due:null, st:{fr:'À faire',en:'To do'}, tone:'neutral', task:'4.1 Préparer l’élicitation' },
+];
+const P1 = { title:'Relancer le sponsor sur le budget', init:'CRM', st:{fr:'À faire',en:'To do'}, tone:'neutral', task:'4.2 Conduire l’élicitation' };
+const P2 = { title:'Noter les règles de remise', init:'FAC', st:{fr:'À faire',en:'To do'}, tone:'neutral', task:'4.3 Confirmer les résultats' };
+
+// ---------- Situations
+const SCENARIOS = [
+  { id:'online', fr:'1. En ligne, tout est envoyé', net:true },
+  { id:'offline', fr:'2. Hors ligne, 2 créations en attente', net:false, pending:[P1,P2] },
+  { id:'saved', fr:'3. Juste après une création hors ligne', net:false, pending:[P1,P2], toast:'saved' },
+  { id:'initiatives', fr:'4. Onglet initiatives, hors ligne', net:false, pending:[P1,P2], tab:'initiatives' },
+  { id:'refusal', fr:'5. Retour du réseau : 1 envoyée, 1 refusée', net:true, sentRef:'ACT-16', refused:[{...P2, reason:'refusal.archived'}] },
+  { id:'firstopen', fr:'6. Connecté, mais rien encore sur le téléphone', net:false, empty:true },
+  { id:'loginnonet', fr:'7. Première ouverture sans réseau (pas encore connecté)', screen:'login', loginError:true },
+  { id:'logout', fr:'8. Déconnexion avec des créations en attente', net:false, pending:[P1,P2], dialog:'logout' },
+  { id:'expired', fr:'9. Session expirée au retour du réseau', screen:'login', expired:2 },
+  { id:'other', fr:'10. Un autre utilisateur se connecte', screen:'other', other:2 },
+  { id:'newversion', fr:'11. Nouvelle version disponible', net:true, newVersion:'1.7.0' },
+];
+const VARIANTS = {
+  A: { fr:'Bandeau sous l’en-tête', en:'Banner' },
+  B: { fr:'Pastille et feuille « Synchronisation »', en:'Pill + sheet' },
+  C: { fr:'Troisième onglet « Envoi »', en:'Sending tab' },
+};
+
+// ---------- État
+const qs = new URLSearchParams(location.search);
+let variant = VARIANTS[qs.get('variant')] ? qs.get('variant') : 'A';
+let scenarioId = SCENARIOS.some(s=>s.id===qs.get('scenario')) ? qs.get('scenario') : 'online';
+let lang = qs.get('lang')==='en' ? 'en' : 'fr';
+let ui = {};
+function resetUi() {
+  const s = scen();
+  ui = { tab: s.tab || 'actions', dialog: s.dialog || null, sheet:false, toast: s.toast || null,
+         refused: (s.refused||[]).slice(), sentInfo: !!s.sentRef, newVersion: s.newVersion || null,
+         refusalDialog: variant==='B' && (s.refused||[]).length>0 };
+  if (variant==='C' && (s.refused||[]).length) ui.toast = 'refused';
+}
+const scen = () => SCENARIOS.find(s=>s.id===scenarioId);
+function syncUrl() {
+  const p = new URLSearchParams({ variant, scenario:scenarioId, lang });
+  history.replaceState(null,'','?'+p);
+}
+
+// ---------- Textes utilisés à l'écran (pour le tableau de droite)
+let used = new Set();
+function t(key, params={}) {
+  used.add(key);
+  let s = T[key][lang];
+  if (key==='pending.count' && params.n===1) s = lang==='fr' ? '1 action en attente d’envoi' : '1 action waiting to be sent';
+  if (key==='logout.pending' && params.n===1) s = lang==='fr' ? '1 action n’a pas encore été envoyée. Si vous vous déconnectez maintenant, elle sera perdue.' : '1 action has not been sent yet. If you sign out now, it will be lost.';
+  for (const [k,v] of Object.entries(params)) s = s.replaceAll('{'+k+'}', v);
+  return s;
+}
+const L = o => o[lang];
+const initLabel = code => { const i = INITIATIVES.find(x=>x.code===code); return `${i.code} · ${i.name}`; };
+
+// ---------- Icônes
+const ic = {
+  cloudOff:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 2 20 20"/><path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2"/><path d="M21.5 15a4.5 4.5 0 0 0-4-6.5h-1.8A7 7 0 0 0 9.3 5"/></svg>`,
+  cloud:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+  clock:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`,
+  alert:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>`,
+  check:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>`,
+  globe:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>`,
+  logout:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>`,
+  download:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>`,
+};
+
+// ---------- Écrans
+function render() {
+  used = new Set();
+  const s = scen();
+  let html = `<div class="statusbar"><span>14:47</span><span>${s.net===false ? '✈︎ ' : '▲ '}▮▮▮ 82 %</span></div>`;
+  if (s.screen==='login') html += loginScreen(s);
+  else if (s.screen==='other') html += loginScreen({}) + otherUserDialog(s);
+  else html += mainScreen(s);
+  document.getElementById('phone').innerHTML = html;
+  renderPanel(); renderTexts();
+  document.getElementById('vlabel').textContent = `${variant} — ${L(VARIANTS[variant])}`;
+  syncUrl();
+}
+
+function loginScreen(s) {
+  let h = `<div class="signedout">
+    <div class="logo"><i></i><b>${t('app.title')}</b></div>
+    <div class="muted" style="font-size:17px">${t('app.tagline')}</div>`;
+  if (s.expired) h += `<div class="notice"><b>${t('expired.title')}</b><br>${t('expired.message')}<br><br>${t('expired.pending',{n:s.expired})}</div>`;
+  h += `<button class="btn primary" style="padding:13px">${t('auth.login')}</button>`;
+  if (s.loginError) h += `<div class="error">${t('login.noNetwork')}</div>`;
+  h += `<div class="muted row">${ic.globe} Français</div>
+    <div class="version">${t('version',{v:'1.6.0'})}</div></div>`;
+  return h;
+}
+
+function otherUserDialog(s) {
+  return `<div class="overlay center"><div class="dialog">
+    <h3>${t('other.title')}</h3>
+    <div>${t('other.message',{n:s.other})}</div>
+    <div class="btnrow"><button class="btn">${t('cancel')}</button><button class="btn danger">${t('other.confirm')}</button></div>
+  </div></div>`;
+}
+
+function mainScreen(s) {
+  const off = s.net===false;
+  const pending = s.pending || [];
+  let h = header(s);
+  // Variante A : bandeaux sous l'en-tête
+  if (variant==='A') {
+    if (off) h += `<div class="banner">${ic.cloudOff}<div><b>${t('offline')}</b> · ${t('lastSync',{when:t('today',{time:'09:12'})})}${pending.length ? `<br>${t('pending.count',{n:pending.length})}` : ''}</div></div>`;
+    if (ui.newVersion) h += `<div class="banner accent">${ic.download}<div>${t('newVersion',{v:ui.newVersion})} <span class="linkbtn">${t('download')}</span></div><span class="x" data-act="closeVersion">✕</span></div>`;
+  }
+  h += `<div class="body">`;
+  if (ui.tab==='sync') h += syncTab(s);
+  else if (s.empty) h += `<div class="empty"><div style="color:var(--muted)">${ic.cloudOff}</div><b>${t('firstOpen.title')}</b><div class="muted">${t('firstOpen.hint')}</div></div>`;
+  else if (ui.tab==='initiatives') h += initiativesTab(s);
+  else h += actionsTab(s);
+  if (variant==='A' && ui.tab!=='sync') h += `<div class="version">${t('version',{v:'1.6.0'})}</div>`;
+  h += `</div>`;
+  if (ui.tab!=='sync') h += `<div class="fab">＋ ${t('actions.fab')}</div>`;
+  // Messages passagers
+  if (ui.toast==='saved') h += `<div class="toast">${ic.clock}<span>${t('pending.saved')}</span></div>`;
+  if (ui.toast==='refused') h += `<div class="toast">${ic.alert}<span>${t('refusal.titles',{n:ui.refused.length})}</span><span class="linkbtn" data-act="goSync">${t('refusal.see')}</span></div>`;
+  if (variant==='B' && ui.newVersion && !ui.sheet) h += `<div class="toast">${ic.download}<span>${t('newVersion',{v:ui.newVersion})}</span><span class="linkbtn">${t('download')}</span></div>`;
+  if (variant==='B' && ui.sheet) h += syncSheet(s);
+  if (variant==='B' && ui.refusalDialog) h += refusalDialog();
+  if (ui.dialog==='logout') h += `<div class="overlay center"><div class="dialog">
+      <h3>${t('logout.title')}</h3><div>${t('logout.pending',{n:pending.length})}</div>
+      <div class="btnrow"><button class="btn" data-act="closeDialog">${t('cancel')}</button><button class="btn danger">${t('logout.confirm')}</button></div></div></div>`;
+  return h;
+}
+
+function header(s) {
+  const off = s.net===false;
+  const pending = (s.pending||[]).length;
+  let logo = `<div class="logo ${variant==='C'&&off?'off':''}"><i></i><b>${t('app.title')}</b>${variant==='C'&&off?`<small>· ${t('offline')}</small>`:''}</div>`;
+  let pill = '';
+  if (variant==='B' && (off || pending || ui.refused.length)) {
+    const n = pending + ui.refused.length;
+    pill = `<span class="pill" data-act="openSheet">${off?ic.cloudOff:ic.cloud} ${off?t('offline'):t('sync.online')}${n?`<span class="dot">${n}</span>`:''}</span>`;
+  }
+  if (variant==='B' && !pill && ui.newVersion) pill = `<span class="pill" data-act="openSheet">${ic.cloud}<span class="dot">1</span></span>`;
+  const tabs = variant==='C' ? ['actions','initiatives','sync'] : ['actions','initiatives'];
+  const label = k => k==='actions' ? t('actions.title') : k==='initiatives' ? t('initiatives.title') : t('tab.sync');
+  const syncCount = pending + ui.refused.length + (ui.newVersion?1:0);
+  return `<div class="header"><div class="hrow">${logo}${pill}
+      <span class="icon">${ic.globe}</span><span class="icon" data-act="logout">${ic.logout}</span></div>
+    <div class="segments">${tabs.map(k=>`<div class="seg ${ui.tab===k?'on':''}" data-tab="${k}">${label(k)}${k==='sync'&&syncCount?` <span class="badge ${ui.refused.length?'red':''}">${syncCount}</span>`:''}</div>`).join('')}</div>
+  </div>`;
+}
+
+function actionsTab(s) {
+  const off = s.net===false;
+  let h = '';
+  // Variante A : refus en cartes en tête de liste, jusqu'à « Compris »
+  if (variant==='A') {
+    if (ui.sentInfo) h += `<div class="card info"><div class="h">${ic.check}${t('sent',{n:1})}</div></div>`;
+    for (const r of ui.refused) h += refusalCard(r);
+  }
+  h += `<div class="label">${t('actions.filterStatuses')}</div>
+    <div class="chips"><span class="chip on">${lang==='fr'?'À faire':'To do'}</span><span class="chip on">${lang==='fr'?'En cours':'In progress'}</span><span class="chip">${lang==='fr'?'Bloquée':'Blocked'}</span><span class="chip">${lang==='fr'?'Terminée':'Done'}</span></div>
+    <div class="label">${t('actions.filterInitiative')}</div>
+    <div class="chips scroll"><span class="chip on">${t('actions.allInitiatives')}</span>${INITIATIVES.map(i=>`<span class="chip">${i.code} · ${i.name}</span>`).join('')}${archivedChip(off)}</div>`;
+  if (off && variant==='A') h += `<div class="muted">${t('onlineOnly.archived')}</div>`;
+  const rows = [...ACTIONS.map(a=>({...a}))];
+  if (s.sentRef) rows.push({ ref:s.sentRef, ...P1 , due:null });
+  for (const p of s.pending||[]) rows.push({ ...p, pending:true, due:null });
+  h += `<div class="list">${rows.map(row).join('')}</div>`;
+  return h;
+}
+
+function archivedChip(off) {
+  const label = `${ARCHIVED.code} · ${ARCHIVED.name} (${t('initiative.archived')})`;
+  if (!off) return `<span class="chip">${label}</span>`;
+  if (variant==='B') return '';
+  if (variant==='C') return `<span class="chip disabled">${label} <span class="tag-online">${t('onlineOnly')}</span></span>`;
+  return `<span class="chip disabled">${label}</span>`;
+}
+
+function row(a) {
+  const first = a.pending ? `<span class="pendingmark">${ic.clock} ${t('pending.mark')}</span> ` : `<span class="code">${a.ref}</span> `;
+  return `<div class="item ${a.pending?'pending':''}"><div class="t">${first}${a.title}</div>
+    <div class="meta"><span class="code">${a.init}</span><span class="code">${a.due || t('action.noDueDate')}</span><span class="status tone-${a.tone}">${L(a.st)}</span></div>
+    <div class="muted">${a.task}</div></div>`;
+}
+
+function initiativesTab(s) {
+  const off = s.net===false;
+  let h = '';
+  const form = `<div class="form ${off?'disabled':''}"><div class="input" style="width:70px">Code</div><div class="input" style="flex:1">${lang==='fr'?'Nom de l’initiative':'Initiative name'}</div><button class="btn primary" ${off?'disabled':''}>${t('initiatives.create')}</button></div>`;
+  if (!off) h += form;
+  else if (variant==='A') h += form + `<div class="muted">${t('onlineOnly.createInitiative')}</div>`;
+  else if (variant==='C') h += form.replace('</button></div>', `</button></div><div class="row"><span class="tag-online">${t('onlineOnly')}</span></div>`);
+  h += `<div class="list">${INITIATIVES.map(i=>`<div class="item"><div class="t"><span class="code">${i.code}</span> ${i.name}</div><div class="muted">${L(i.role)}</div></div>`).join('')}</div>`;
+  return h;
+}
+
+function refusalCard(r) {
+  const init = initLabel(r.init);
+  return `<div class="card refusal"><div class="h">${ic.alert}${t('refusal.title')}</div>
+    <div>${t(r.reason,{initiative:init})}</div><div>${t('refusal.recall',{title:r.title, initiative:init})}</div>
+    <div class="btnrow"><span class="linkbtn" data-act="ack">${t('refusal.ok')}</span></div></div>`;
+}
+
+function refusalDialog() {
+  return `<div class="overlay center"><div class="dialog">
+    <h3>${t('refusal.titles',{n:ui.refused.length})}</h3>
+    ${ui.refused.map(r=>{ const init=initLabel(r.init); return `<div class="card refusal"><div>${t('refusal.recall',{title:r.title, initiative:init})}</div><div>${t(r.reason,{initiative:init})}</div></div>`; }).join('')}
+    ${ui.sentInfo?`<div class="muted">${t('sent',{n:1})}</div>`:''}
+    <div class="btnrow"><button class="btn primary" data-act="ack">${t('refusal.ok')}</button></div></div></div>`;
+}
+
+function syncBlock(s) {
+  const off = s.net===false;
+  const pending = s.pending||[];
+  let h = `<div class="card neutral"><div class="h">${off?ic.cloudOff:ic.cloud}${off?t('offline'):t('sync.online')}</div>
+    <div class="muted">${t('lastSync',{when:t('today',{time: off?'09:12':'14:46'})})}</div>
+    ${!pending.length && !ui.refused.length ? `<div class="muted">${t('sync.uptodate')}</div>`:''}</div>`;
+  if (pending.length) h += `<div class="label">${t('pending.title')} (${pending.length})</div><div class="list">${pending.map(p=>row({...p,pending:true})).join('')}</div>`;
+  if (ui.refused.length) h += `<div class="label">${t('sync.refused')}</div>` + ui.refused.map(refusalCard).join('');
+  if (ui.sentInfo && variant==='C') h += `<div class="card info"><div class="h">${ic.check}${t('sent',{n:1})}</div></div>`;
+  h += `<div class="label">${t('sync.app')}</div><div class="card neutral"><div>${t('version',{v:'1.6.0'})}</div>
+    ${ui.newVersion?`<div>${t('newVersion',{v:ui.newVersion})}</div><div><span class="linkbtn">${t('download')}</span></div>`:''}</div>`;
+  return h;
+}
+const syncTab = s => syncBlock(s);
+function syncSheet(s) {
+  return `<div class="overlay bottom" data-act="closeSheet"><div class="sheet" onclick="event.stopPropagation()">
+    <div class="row"><h3 style="margin-right:auto">${t('sync.title')}</h3><span class="linkbtn" data-act="closeSheet">${t('close')}</span></div>
+    ${syncBlock(s)}</div></div>`;
+}
+
+// ---------- Panneaux de la maquette
+function renderPanel() {
+  const notes = {
+    A: 'Un bandeau gris sous l’en-tête tant que le téléphone est hors ligne : état, dernière synchronisation, nombre en attente. Les refus sont des cartes en tête de « Mes actions », jusqu’à « Compris ». Les fonctions en ligne seulement restent visibles, grisées, avec une phrase d’explication. Le numéro de version est en bas de « Mes actions » ; la nouvelle version, dans un bandeau qu’on peut fermer.',
+    B: 'Une pastille dans l’en-tête, à gauche de la langue, seulement s’il y a quelque chose à dire. Un appui ouvre la feuille « Synchronisation » (état, en attente, version). Les refus s’affichent dans une fenêtre à fermer au retour du réseau. Les fonctions en ligne seulement disparaissent hors ligne. Nouvelle version : message en bas de l’écran.',
+    C: 'Un troisième onglet « Envoi », avec un compteur, rassemble l’état, les créations en attente, les refus (jusqu’à « Compris ») et la version. Hors ligne, le logotype passe au gris et prend la mention « Hors ligne ». Les fonctions en ligne seulement restent visibles, grisées, avec l’étiquette « En ligne seulement ». Un refus s’annonce par un message en bas avec « Voir ».',
+  };
+  document.getElementById('panel').innerHTML = `
+    <div class="warn"><b>PROTOTYPE jetable</b> — maquette du ticket « Maquette de l’état hors ligne sur le téléphone ». Rien n’est enregistré.</div>
+    <h1>Variante ${variant} — ${L(VARIANTS[variant])}</h1>
+    <div>${notes[variant]}</div>
+    <h2>Langue des textes</h2>
+    <div class="lang"><button data-lang="fr" class="${lang==='fr'?'on':''}">Français</button> <button data-lang="en" class="${lang==='en'?'on':''}">English</button></div>
+    <h2>Situation</h2>
+    ${SCENARIOS.map(s=>`<button class="scen ${s.id===scenarioId?'on':''}" data-scen="${s.id}">${s.fr}</button>`).join('')}
+    <h2>Pour changer de variante</h2>
+    <div>Flèches ◀ ▶ en bas de la page, ou touches ← → du clavier. On peut aussi toucher la pastille (B), l’onglet « Envoi » (C), « Compris », « Voir », l’icône de déconnexion.</div>`;
+}
+function renderTexts() {
+  const lab = { fixe:'fixé', prop:'proposé', app:'actuel' };
+  const rows = [...used].filter(k=>T[k].src!=='app' || false).map(k=>`<tr><td><span class="src ${T[k].src}">${lab[T[k].src]}</span></td><td>${T[k].fr}${T[k].ref?`<br><span class="muted" style="font-size:11px">${T[k].ref}</span>`:''}</td><td><i>${T[k].en}</i></td></tr>`).join('');
+  document.getElementById('texts').innerHTML = `<h1 style="font-size:15px;margin:0 0 4px">Textes de cet écran</h1>
+    <div class="muted" style="margin-bottom:8px"><span class="src fixe">fixé</span> déjà décidé dans un ticket ·
+    <span class="src prop">proposé</span> à valider sur cette maquette. Les textes actuels de l’application ne sont pas listés.</div>
+    <table>${rows || '<tr><td class="muted">Aucun texte nouveau sur cet écran.</td></tr>'}</table>`;
+}
+
+// ---------- Interactions
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-scen],[data-lang],[data-tab],[data-act]');
+  if (!el) return;
+  if (el.dataset.scen) { scenarioId = el.dataset.scen; resetUi(); }
+  else if (el.dataset.lang) lang = el.dataset.lang;
+  else if (el.dataset.tab) { ui.tab = el.dataset.tab; ui.toast = null; }
+  else switch (el.dataset.act) {
+    case 'ack': ui.refused = []; ui.refusalDialog = false; ui.sentInfo = false; ui.toast = null; break;
+    case 'openSheet': ui.sheet = true; break;
+    case 'closeSheet': ui.sheet = false; break;
+    case 'closeDialog': ui.dialog = null; break;
+    case 'closeVersion': ui.newVersion = null; break;
+    case 'goSync': ui.tab = 'sync'; ui.toast = null; break;
+    case 'logout': if ((scen().pending||[]).length) ui.dialog = 'logout'; break;
+  }
+  render();
+});
+const keys = Object.keys(VARIANTS);
+const cycle = d => { variant = keys[(keys.indexOf(variant)+d+keys.length)%keys.length]; resetUi(); render(); };
+document.getElementById('prev').onclick = () => cycle(-1);
+document.getElementById('next').onclick = () => cycle(1);
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,[contenteditable]')) return;
+  if (e.key==='ArrowLeft') cycle(-1);
+  if (e.key==='ArrowRight') cycle(1);
+});
+resetUi(); render();
+</script>
+</body>
+</html>
