@@ -22,4 +22,4 @@ Règles : [spécification](../spec.md) HL1 à HL7, HL11 (effacement du contenu),
   - le filtre sur une initiative archivée.
 - [ ] Connecté avec une copie vide et sans réseau : « Rien sur ce téléphone pour l'instant » et « Vos actions et vos initiatives se chargeront au retour du réseau. » (HL27).
 - [ ] La déconnexion efface toute la copie (HL11). L'avertissement de déconnexion viendra au ticket 16.
-- [ ] Validation dans Expo Go, en mode avion : ouverture, consultation, puis retour du réseau et rafraîchissement.
+- [ ] Validation dans l'application de développement (HL34), en mode avion : ouverture, consultation, puis retour du réseau et rafraîchissement.

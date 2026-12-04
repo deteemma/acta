@@ -18,4 +18,4 @@ Règles : [spécification](../spec.md) HL8 à HL14, HL26, HL27 (connexion sans r
 - [ ] Connexion d'un autre utilisateur (`sub` différent) : effacement du contenu du précédent avant tout chargement (HL12). La fenêtre d'avertissement HL26 s'affiche s'il reste des créations en attente, et « Annuler » ramène à l'écran de connexion sans connecter personne.
 - [ ] Déconnexion volontaire : jeton, copie et créations en attente effacés (HL11).
 - [ ] Textes en français et en anglais, tels que fixés au ticket 06.
-- [ ] Validation dans Expo Go : relance en mode avion, session expirée (forcée depuis Keycloak), changement d'utilisateur.
+- [ ] Validation dans l'application de développement (HL34) : relance en mode avion, session expirée (forcée depuis Keycloak), changement d'utilisateur.

@@ -117,18 +117,18 @@ Les textes, en français et en anglais, sont ceux du [ticket 06](issues/06-maque
 
 ### Distribution et version (ticket 04, ADR-0031 proposé)
 
-- **HL29** — Le premier lot vise Android seul. Les BA reçoivent un APK installé, qui ne parle qu'au serveur de production. Expo Go reste réservé au développement et aux validations de tickets.
+- **HL29** — Le premier lot vise Android seul. Les BA reçoivent un APK installé, qui ne parle qu'au serveur de production. L'application de développement (development build, [ticket 19](issues/19-development-build-android.md)) reste réservée au développement et aux validations de tickets ; elle remplace Expo Go, où la connexion ne revient pas dans l'application ([ticket 18](issues/18-connexion-du-mobile-dans-expo-go.md), décision de la responsable du 04.12.2026).
 - **HL30** — L'agent construit l'APK signé sur le poste de développement Windows, sans compte Expo ni EAS. Il le construit seulement quand le mobile a changé, et le dépose sur le serveur de production. L'APK se télécharge à une adresse publique fixe, `https://<serveur ACTA>/mobile/acta.apk`, que la responsable transmet aux BA.
 - **HL31** — L'APK se réinstalle par-dessus l'ancien, sans perdre la copie ni les créations en attente.
 - **HL32** — Identifiant de paquet : `fr.socle_eagtasq.acta_mobile`, définitif. La clé de signature reste hors du dépôt, sur le poste de développement, et la responsable en garde une sauvegarde dans son gestionnaire de mots de passe.
 - **HL33** — Numéro de version (ADR-0031) :
   - l'APK porte le numéro de la version `deployer.sh` avec laquelle il a été déposé ;
   - le serveur expose le numéro du dernier APK publié ;
-  - le mobile affiche « version x », ou « version local » dans Expo Go ;
+  - le mobile affiche « version x », ou « version local » dans l'application de développement ;
   - il annonce une nouvelle version seulement si le dernier APK publié a un numéro plus élevé que le sien ;
   - pas de comparaison sans réseau, en « version local », ni si aucun APK n'est publié ;
   - une ancienne version n'est jamais bloquée.
-- **HL34** — Validations : chaque ticket se valide dans Expo Go. L'APK installé se valide une fois avant chaque déploiement qui change le mobile.
+- **HL34** — Validations : chaque ticket se valide dans l'application de développement (HL29). L'APK installé se valide une fois avant chaque déploiement qui change le mobile.
 
 ### Retrait de PowerSync (ADR-0030)
 

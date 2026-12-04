@@ -22,4 +22,4 @@ Règles : [spécification](../spec.md) HL15 à HL21, HL23 ; [ticket 05](05-creat
 - [ ] Fenêtre « {n} action non créée » (HL23) : chaque refus avec « « {titre} » · {initiative} » et sa raison, puis le nombre d'actions envoyées. Elle reste affichée jusqu'à « Compris ». Les refus non lus sont gardés pour le compteur de la pastille (ticket 16).
 - [ ] Écran de session expirée et fenêtre d'un autre utilisateur : le nombre de créations en attente s'affiche (HL26, HL28).
 - [ ] Textes en français et en anglais, pluriels accordés.
-- [ ] Validation dans Expo Go : plusieurs créations en mode avion, retour du réseau, puis un refus provoqué (initiative archivée sur le web entre-temps). Image Docker reconstruite si l'API est touchée.
+- [ ] Validation dans l'application de développement (HL34) : plusieurs créations en mode avion, retour du réseau, puis un refus provoqué (initiative archivée sur le web entre-temps). Image Docker reconstruite si l'API est touchée.

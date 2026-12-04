@@ -15,6 +15,6 @@ Règles : [spécification](../spec.md) HL29, HL30 (construction sur le poste Win
 - [ ] « Mes actions », la fiche, la création rapide et la liste des initiatives fonctionnent en ligne (case reprise des tickets 11 et 18).
 - [ ] La marche à suivre pour lancer le mobile sur le téléphone est écrite là où l'agent la retrouvera (`CLAUDE.md`, tableau des commandes, ou `mobile/AGENTS.md`).
 
-## Questions ouvertes
+## Commentaires
 
-- HL29 et HL34 disent que les tickets se valident dans Expo Go. Avec ce ticket, ils se valideraient dans l'application de développement. À confirmer par la responsable avant de modifier la spécification.
+- 04.12.2026 : la responsable confirme que les tickets se valident désormais dans l'application de développement ; HL29 et HL34 sont modifiés en ce sens.
