@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Essai : modèle demandé à Hermes ; 02 — Réglages d'installation et adresse de l'assistant
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 04.12.2026)
 
 Règles : [spécification](../spec.md) RI3 à RI7, RI10, RI14 ; ADR-0029.
 
