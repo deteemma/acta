@@ -1,7 +1,7 @@
 # Spécification du premier lot hors-ligne
 
 Type: task
-Status: open
+Status: claimed
 Label: wayfinder:task
 Blocked by: 04, 05, 06
 
