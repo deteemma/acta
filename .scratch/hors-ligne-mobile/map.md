@@ -68,10 +68,16 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - la connexion survit à la relance grâce à un jeton hors ligne gardé sur le téléphone ; 30 jours au plus sans réseau, valeurs de Keycloak inchangées ;
   - session expirée au retour du réseau : écran de connexion, données gardées mais cachées, envoi après la reconnexion du même utilisateur ;
   - un autre utilisateur qui se connecte efface tout le contenu de l'utilisateur précédent, après avertissement s'il reste des créations en attente.
+- [Maquette de l'état hors ligne sur le téléphone](issues/06-maquette-etat-hors-ligne.md) (maquette sur la branche `prototype/maquette-etat-hors-ligne`) :
+  - pastille dans l'en-tête quand il y a quelque chose à signaler, qui ouvre une feuille « Synchronisation » (état, dernière synchronisation, créations en attente, version) ;
+  - refus dans une fenêtre au retour du réseau, jusqu'à « Compris » ;
+  - fonctions disponibles en ligne seulement grisées, avec une phrase d'explication ;
+  - avertissement de déconnexion seulement s'il reste des créations en attente ;
+  - tous les textes fixés en français et en anglais.
 
 ## Zones floues
 
-- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (téléchargement et installation de l'APK hors Play Store, garde de la clé de signature, perte des créations non remontées à la déconnexion ou à la connexion d'un autre utilisateur, reconnexion après 30 jours sans réseau). Ces points se préciseront après la maquette.
+<!-- vide : la documentation du hors-ligne est passée dans la Spécification du premier lot hors-ligne -->
 
 ## Hors périmètre
 
