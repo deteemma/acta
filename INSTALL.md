@@ -92,9 +92,18 @@ Chaque fournisseur demande de créer une « application OAuth ». Adresses de re
 3. Sur la page de l'application, copiez l'**ID d'application (client)**.
 4. **Certificats et secrets** › **Nouveau secret client** › description `keycloak`, expiration 24 mois › **Ajouter**.
 5. Copiez immédiatement la colonne **Valeur** (pas « ID du secret ») : elle ne sera plus affichée.
-6. Notez la date d'expiration dans votre agenda : il faudra créer un nouveau secret avant cette date.
+6. Notez la date d'expiration dans votre agenda : il faudra créer un nouveau secret avant cette date,
+   puis le saisir dans l'onglet « Connexions » (§ 8) ou dans `.env` (§ 6.3).
 
 ### 6.3 Renseigner les identifiants
+
+Deux possibilités, au choix :
+
+- **Sans accès au serveur** : un administrateur les saisit dans
+  *Administration › Connexions* (§ 8). Ils s'appliquent immédiatement, sans
+  réappliquer le realm ni redémarrer l'API.
+- **Sur le serveur**, dans `.env`, comme ci-dessous. Attention : une valeur déjà
+  remplacée dans l'Administration l'emporte sur `.env` (§ 8).
 
 Dans `/opt/applications/monappli/.env`, renseignez :
 
@@ -122,6 +131,14 @@ dans l'onglet « Connexions », un fournisseur est activé si son identifiant
 (`GOOGLE_CLIENT_ID`, `MICROSOFT_CLIENT_ID`) est renseigné dans `.env`, et son
 bouton apparaît sur la page de connexion. Un fournisseur dont l'identifiant
 reste vide est désactivé et affiché « non configuré ».
+
+Les deux voies diffèrent pour un fournisseur « non configuré » sans choix
+enregistré :
+
+- identifiants reçus dans `.env` : il s'active de lui-même au redémarrage de
+  l'API (ADR-0027) ;
+- identifiants reçus dans l'onglet « Connexions » : il devient « configuré »
+  mais **reste désactivé** jusqu'à ce qu'un administrateur l'active.
 
 ### 6.4 Admission par Demande d'accès
 
@@ -221,9 +238,23 @@ OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=batiai/gemma4-26b:iq4    # nom exact donné par « ollama list »
 ```
 
-Pour changer de modèle plus tard : l'installer dans Ollama, modifier
-`OLLAMA_MODEL`, puis `docker compose up -d assistant`. Aucune nouvelle version
-n'est nécessaire.
+L'adresse (`HERMES_URL`) peut aussi être saisie par un administrateur dans
+*Administration › Assistant* (§ 8) : dès que `HERMES_API_KEY` est dans `.env`,
+l'onglet apparaît. Tant qu'aucune adresse n'est donnée, il ne montre que ses
+Réglages d'installation (adresse et modèle) ; les paramètres de l'assistant et
+l'assistant des Utilisateurs apparaissent une fois l'adresse saisie.
+
+Pour changer de modèle plus tard, l'installer d'abord dans Ollama, puis :
+
+- soit le saisir dans *Administration › Assistant* (§ 8) : il s'applique
+  immédiatement, aux demandes suivantes ;
+- soit modifier `OLLAMA_MODEL` dans `.env`, puis
+  `docker compose up -d api assistant` (voir § 8 si le modèle a été remplacé
+  dans l'Administration).
+
+Aucune nouvelle version n'est nécessaire. ACTA indique le modèle à Hermes à
+chaque demande ; un nom de modèle faux fait échouer les demandes, avec le
+message habituel d'absence de réponse.
 
 Déployer la version (§ 4), puis brancher Ollama sur le réseau interne de
 l'application et vérifier :
@@ -242,7 +273,10 @@ exemple après un `docker compose down`).
 
 ### 7.3 Retirer l'assistant
 
-Vider `HERMES_URL` dans `.env`, retirer `assistant` de `COMPOSE_PROFILES`, puis :
+Vider `HERMES_URL` et `HERMES_API_KEY` dans `.env`, retirer `assistant` de
+`COMPOSE_PROFILES`, puis lancer les commandes ci-dessous. Sans clé, l'assistant
+disparaît, même si une adresse a été saisie dans l'Administration (§ 8) ; vider
+la seule adresse du fichier ne suffit pas dans ce cas.
 
 ```bash
 docker compose stop assistant && docker compose rm -f assistant
@@ -285,7 +319,68 @@ poste, relie un port local au conteneur Hermes en passant par l'hôte du serveur
 
 Fermer le tunnel (Ctrl+C) coupe l'accès : les demandes restent alors « En
 attente, assistant momentanément indisponible ». Pour revenir à une application
-sans assistant, vider `HERMES_URL` dans le `.env` local et redémarrer l'API.
+sans assistant, vider `HERMES_URL` et `HERMES_API_KEY` dans le `.env` local et
+redémarrer l'API.
+
+## 8. Réglages d'installation (Administration)
+
+Certaines valeurs de `.env` peuvent être remplacées par un administrateur depuis
+l'Administration, sans accès au serveur (ADR-0029). Ce sont les **Réglages
+d'installation** :
+
+| Variable de `.env` | Onglet de l'Administration |
+|---|---|
+| `HERMES_URL` (adresse de l'assistant) | « Assistant » |
+| `OLLAMA_MODEL` (modèle de l'assistant) | « Assistant » |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | « Connexions » |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | « Connexions » |
+
+Toutes les autres variables (connexions au socle, Docker, limites mémoire,
+`HERMES_API_KEY`, `KEYCLOAK_ADMIN_CLIENT_SECRET`, `OLLAMA_URL`…) ne se modifient
+que dans `.env`, sur le serveur.
+
+**Ce que la personne qui gère le serveur doit savoir :**
+
+- ACTA ne réécrit jamais `.env`. La valeur saisie dans l'Administration est
+  enregistrée dans la base de l'application.
+- `.env` donne la valeur par défaut. **Une valeur remplacée dans
+  l'Administration l'emporte sur `.env`**, y compris après un déploiement ou une
+  modification ultérieure de `.env`, **tant que personne n'est revenu à la valeur
+  du fichier**. Modifier dans `.env` un réglage remplacé reste donc sans effet.
+- Chaque réglage indique l'origine de sa valeur : « valeur du fichier », ou
+  « remplacée le <date> par <administrateur> » avec le bouton « Revenir à la
+  valeur du fichier ». Avant de modifier un de ces réglages dans `.env`,
+  vérifiez cette origine dans l'onglet ; si la valeur est remplacée, demandez à
+  un administrateur de revenir à la valeur du fichier (ou modifiez-la
+  directement dans l'Administration).
+- Le retour à la valeur du fichier est refusé lorsque le fichier ne donne pas
+  de valeur et que l'application en a besoin : adresse de l'assistant absente
+  de `.env`, ou identifiants d'un fournisseur activé absents de `.env` (il faut
+  d'abord désactiver le fournisseur). Pour le modèle, `compose.yaml` donne
+  toujours une valeur par défaut (`batiai/gemma4-26b:iq4`) quand `OLLAMA_MODEL`
+  est vide : le retour au fichier revient alors à ce modèle.
+- Une modification dans l'Administration s'applique immédiatement, sans
+  redéploiement ni redémarrage ; une demande à l'assistant déjà en cours se
+  termine avec l'ancienne valeur. À l'inverse, une modification de `.env` n'est
+  vue qu'après la recréation de l'API (`docker compose up -d api`).
+- Chaque modification et chaque retour à la valeur du fichier sont tracés dans
+  l'historique de l'onglet (réglage, ancienne et nouvelle valeur,
+  administrateur, date). Cet historique ne s'efface pas.
+- Identifiants Google et Microsoft : ACTA les transmet à Keycloak dès leur
+  enregistrement, puis les réapplique à chaque démarrage de l'API. Une
+  réapplication du realm (`appliquer-realm.sh`) remet dans Keycloak les valeurs
+  de `.env` : redémarrez ensuite l'API (`docker compose up -d --force-recreate
+  api`) pour rétablir celles de l'Administration.
+
+**Secrets et sauvegardes.** Les secrets clients de Google et de Microsoft saisis
+dans l'Administration ne sont jamais réaffichés : l'écran indique seulement
+qu'un secret est enregistré, et l'historique « valeur modifiée ». Ils sont
+toutefois **enregistrés en clair dans la base**, et figurent donc dans **toutes
+ses sauvegardes** (celles que `deployer.sh` fait avant chaque déploiement dans
+`sauvegardes/`, et toute autre copie de la base, ADR-0010). Une personne qui
+obtient une sauvegarde obtient aussi ces secrets : protégez les sauvegardes
+comme le fichier `.env`. Ce risque est
+accepté (ADR-0029).
 
 ## Mettre à jour
 
@@ -302,4 +397,4 @@ cd /opt/applications/monappli && docker compose up -d --force-recreate api
 ```
 
 La recréation de l'API rétablit le choix fait dans l'onglet « Connexions »
-(voir 6.5). Les comptes et les Demandes d'accès ne changent pas.
+(voir 6.5) et les identifiants remplacés dans l'Administration (voir 8). Les comptes et les Demandes d'accès ne changent pas.
