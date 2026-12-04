@@ -3,7 +3,7 @@
 Type: prototype
 Status: open
 Label: wayfinder:prototype
-Blocked by: 05
+Blocked by: 05, 10
 
 ## Question
 

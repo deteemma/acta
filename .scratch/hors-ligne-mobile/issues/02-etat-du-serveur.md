@@ -1,7 +1,7 @@
 # État du serveur de production pour PowerSync
 
 Type: task
-Status: open
+Status: wontfix
 Label: wayfinder:task
 Blocked by: 08
 
@@ -18,3 +18,7 @@ Constater, en lecture seule et sans rien modifier, ce que le serveur de producti
 - l'adresse publique par laquelle le téléphone joindrait PowerSync (proxy, nom de domaine).
 
 Consigner les faits dans la réponse. Toute modification du serveur reste à décider dans un autre ticket.
+
+## Réponse
+
+Ticket hors périmètre depuis le 04.12.2026 : [PowerSync ou copie locale simple pour le premier lot](08-powersync-ou-copie-locale.md) a retenu la copie locale, qui ne change rien au serveur.

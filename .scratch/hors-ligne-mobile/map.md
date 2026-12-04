@@ -10,7 +10,7 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 
 - **Domaine** : le mobile d'ACTA (« Mes actions », fiche d'une action, création rapide, liste des initiatives). Glossaire : `CONTEXT.md`.
 - **Skills à consulter** : `grilling` et `domain-modeling` pour chaque ticket d'échange ; `research` pour les recherches ; `prototype` pour les maquettes. Lire `mobile/AGENTS.md` avant toute question sur Expo.
-- **Cadre technique** : ADR-0001 (le serveur est la source de vérité, pas de hors-ligne sur le web), non négociable. ADR-0004 (PowerSync auto-hébergé, écritures par l'API NestJS, « le dernier qui écrit gagne » champ par champ, écriture refusée signalée sur le téléphone) : la responsable a ouvert, le 04.12.2026, la question de son remplacement pour ACTA par une copie locale simple. Le ticket « PowerSync ou copie locale simple pour le premier lot » en décide, et ce remplacement passerait par un nouvel ADR.
+- **Cadre technique** : ADR-0001 (le serveur est la source de vérité, pas de hors-ligne sur le web), non négociable. ADR-0030 (copie locale des réponses de l'API, créations en attente envoyées par l'API, sans PowerSync), qui remplace l'ADR-0004 pour ACTA.
 - **Situation de référence** : un atelier chez un client, sans réseau. On consulte ses actions, on en note de nouvelles, et tout remonte au retour du réseau.
 - **Cadre fixé au démarrage (04.12.2026, responsable fonctionnelle)** :
   - un premier lot, limité aux fonctions **déjà présentes** sur le mobile ;
@@ -23,9 +23,8 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - ce que l'utilisateur voit de l'état hors ligne se décide sur une maquette.
 - **Faits constatés le 04.12.2026** :
   - le mobile fonctionne aujourd'hui en ligne (Expo Go) ; la fiche d'une action y est en lecture seule ;
-  - l'ébauche PowerSync du socle (`powersync/powersync.yaml`, `mobile/src/powersync.ts`) ne synchronise que les initiatives et leurs membres ; elle n'est pas utilisée ;
-  - le service `powersync` (image 1.27.1) est sous le profil Compose `mobile-hors-ligne`, que la production n'active pas (`COMPOSE_PROFILES=assistant`) ;
-  - PowerSync exige un *development build* : l'application ne tourne plus dans Expo Go ;
+  - l'ébauche PowerSync du socle n'est pas utilisée et sera retirée d'ACTA (ADR-0030) ;
+  - la connexion n'est gardée qu'en mémoire : sans réseau, relancer l'application ramène à l'écran de connexion ;
   - la création rapide propose des tâches selon que l'initiative a déjà des actions ou non (`suggestTasks`, `hasActions`).
 - **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; les ADR 0001 à 0011 ne se modifient pas, on propose un nouvel ADR.
 
@@ -45,15 +44,14 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - EAS Update évite la plupart des réinstallations ;
   - une construction vise un seul serveur ;
   - vérification Android des APK installés hors magasin en 2027.
+- [PowerSync ou copie locale simple pour le premier lot](issues/08-powersync-ou-copie-locale.md) : copie locale simple, décidée dans l'ADR-0030.
+  - La copie est remplacée en entier à l'ouverture, au retour du réseau, en tirant l'écran et après chaque création. Elle n'a pas de durée de validité.
+  - Elle garde toutes mes actions des initiatives non archivées, tous statuts confondus.
+  - L'ébauche PowerSync est retirée d'ACTA. Le serveur ne change pas, et l'application tourne encore dans Expo Go.
 
 ## Zones floues
 
-- **Permissions sur le téléphone** (si PowerSync est retenu) : le compte de réplication de PowerSync contourne la RLS, donc les règles de synchronisation doivent reproduire seules l'ADR-0006. Un ADR pourrait le justifier, et `scripts/tester-roles.sh` devrait peut-être le vérifier. À préciser après la recherche sur PowerSync.
-- **Données de référence** : les noms des tâches et techniques BABOK, les noms des membres et parties prenantes affichés sur la fiche. Faut-il les recopier, et sous quelle forme ? Faut-il seulement les éléments liés à mes actions, ou ceux de toutes mes initiatives actives ? Que faire des auteurs qui ont quitté l'initiative ?
-- **Création envoyée deux fois** : quelle que soit la voie choisie, une création remontée après une réponse perdue ne doit être ni doublée ni annoncée comme refusée. Cela touche l'API, à préciser avec la création rapide.
-- **Données anciennes** : combien de temps le téléphone peut rester sans synchroniser avant que ses données soient jugées trop vieilles, et ce qu'il faut afficher dans ce cas.
-- **iPhone** : on ne sait pas encore si le premier lot vise Android seulement.
-- **Mise en production** : activer le profil `mobile-hors-ligne`, la mémoire de PowerSync sur le serveur et la documentation d'`INSTALL.md`. Ces points se préciseront une fois l'état du serveur connu.
+- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (installation de l'application, perte des créations non remontées à la déconnexion). Ces points se préciseront après la distribution et la maquette.
 
 ## Hors périmètre
 
@@ -62,3 +60,4 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 - **Nouvelles fonctions du mobile** (pages, tickets, besoins, exigences, assistant) : chantier distinct.
 - **Actions des autres membres sur le téléphone** : écarté au démarrage (04.12.2026).
 - **Hors-ligne sur le web** : exclu par l'ADR-0001.
+- [État du serveur de production pour PowerSync](issues/02-etat-du-serveur.md) : sans objet depuis le choix de la copie locale, qui ne change rien au serveur.

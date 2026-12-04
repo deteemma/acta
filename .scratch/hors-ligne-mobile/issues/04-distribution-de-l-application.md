@@ -7,7 +7,7 @@ Blocked by: 03, 08
 
 ## Question
 
-Si [PowerSync ou copie locale simple pour le premier lot](08-powersync-ou-copie-locale.md) permet de rester dans Expo Go, ce ticket se réduit à confirmer ce choix.
+[PowerSync ou copie locale simple pour le premier lot](08-powersync-ou-copie-locale.md) a retenu la copie locale, qui tourne dans Expo Go. Mais Expo ne destine pas Expo Go aux utilisateurs finaux : chaque nouveau SDK oblige à mettre l'application à niveau, et les créations en attente risquent d'être perdues à ce moment-là (voir la réponse de ce ticket). Il faut donc choisir entre Expo Go et une application installée, pour les BA et pour les validations de la responsable.
 
 À partir des options établies par [Options pour installer ACTA mobile sans Expo Go](03-options-d-installation.md), décider avec la responsable :
 
