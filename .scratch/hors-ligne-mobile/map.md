@@ -10,7 +10,7 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 
 - **Domaine** : le mobile d'ACTA (« Mes actions », fiche d'une action, création rapide, liste des initiatives). Glossaire : `CONTEXT.md`.
 - **Skills à consulter** : `grilling` et `domain-modeling` pour chaque ticket d'échange ; `research` pour les recherches ; `prototype` pour les maquettes. Lire `mobile/AGENTS.md` avant toute question sur Expo.
-- **Cadre technique non négociable** : ADR-0001 (le serveur est la source de vérité, pas de hors-ligne sur le web) et ADR-0004 (PowerSync auto-hébergé, écritures par l'API NestJS, « le dernier qui écrit gagne » champ par champ, écriture refusée signalée sur le téléphone).
+- **Cadre technique** : ADR-0001 (le serveur est la source de vérité, pas de hors-ligne sur le web), non négociable. ADR-0004 (PowerSync auto-hébergé, écritures par l'API NestJS, « le dernier qui écrit gagne » champ par champ, écriture refusée signalée sur le téléphone) : la responsable a ouvert, le 04.12.2026, la question de son remplacement pour ACTA par une copie locale simple. Le ticket « PowerSync ou copie locale simple pour le premier lot » en décide, et ce remplacement passerait par un nouvel ADR.
 - **Situation de référence** : un atelier chez un client, sans réseau. On consulte ses actions, on en note de nouvelles, et tout remonte au retour du réseau.
 - **Cadre fixé au démarrage (04.12.2026, responsable fonctionnelle)** :
   - un premier lot, limité aux fonctions **déjà présentes** sur le mobile ;
@@ -42,7 +42,7 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 
 ## Zones floues
 
-- **Permissions sur le téléphone** : le compte de réplication de PowerSync contourne la RLS, donc les règles de synchronisation doivent reproduire seules l'ADR-0006. Un ADR pourrait le justifier, et `scripts/tester-roles.sh` devrait peut-être le vérifier. À préciser après la recherche sur PowerSync.
+- **Permissions sur le téléphone** (si PowerSync est retenu) : le compte de réplication de PowerSync contourne la RLS, donc les règles de synchronisation doivent reproduire seules l'ADR-0006. Un ADR pourrait le justifier, et `scripts/tester-roles.sh` devrait peut-être le vérifier. À préciser après la recherche sur PowerSync.
 - **Données de référence** : les noms des tâches et techniques BABOK, les noms des membres et parties prenantes affichés sur la fiche. Faut-il les recopier, et sous quelle forme ?
 - **Données anciennes** : combien de temps le téléphone peut rester sans synchroniser avant que ses données soient jugées trop vieilles, et ce qu'il faut afficher dans ce cas.
 - **iPhone** : on ne sait pas encore si le premier lot vise Android seulement.

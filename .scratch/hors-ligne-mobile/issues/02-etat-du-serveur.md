@@ -3,6 +3,9 @@
 Type: task
 Status: open
 Label: wayfinder:task
+Blocked by: 08
+
+Utile seulement si [PowerSync ou copie locale simple pour le premier lot](08-powersync-ou-copie-locale.md) retient PowerSync ; sinon, le ticket sort du périmètre.
 
 ## Question
 

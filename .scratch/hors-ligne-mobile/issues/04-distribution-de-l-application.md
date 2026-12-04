@@ -3,9 +3,11 @@
 Type: grilling
 Status: open
 Label: wayfinder:grilling
-Blocked by: 03
+Blocked by: 03, 08
 
 ## Question
+
+Si [PowerSync ou copie locale simple pour le premier lot](08-powersync-ou-copie-locale.md) permet de rester dans Expo Go, ce ticket se réduit à confirmer ce choix.
 
 À partir des options établies par [Options pour installer ACTA mobile sans Expo Go](03-options-d-installation.md), décider avec la responsable :
 
