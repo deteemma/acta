@@ -74,6 +74,12 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - fonctions disponibles en ligne seulement grisées, avec une phrase d'explication ;
   - avertissement de déconnexion seulement s'il reste des créations en attente ;
   - tous les textes fixés en français et en anglais.
+- [Spécification du premier lot hors-ligne](issues/07-specification-premier-lot.md) : [spec.md](spec.md) validée le 04.12.2026 (HL1 à HL35), avec l'[ADR-0031](../../docs/adr/0031-numero-de-version-du-mobile.md) sur le numéro de version du mobile.
+  - Un seul texte de refus pour « accès retiré » et « initiative supprimée ».
+  - Le mobile se compare au dernier APK publié.
+  - Les initiatives archivées gardent leur code et leur nom sur le téléphone.
+  - Les explications pour les BA iront dans `docs/guide-mobile.md`.
+  - Découpage en sept tickets proposé. **Carte terminée.**
 
 ## Zones floues
 

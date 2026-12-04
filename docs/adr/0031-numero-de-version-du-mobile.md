@@ -1,6 +1,6 @@
 # ADR-0031 — Numéro de version de l'application mobile
 
-- **Statut** : proposé (soumis à la responsable fonctionnelle le 04.12.2026)
+- **Statut** : accepté (validé par la responsable fonctionnelle le 04.12.2026)
 - **Date** : 2026-12-04
 - **Complète** : ADR-0028 (sans le modifier ; il exclut le mobile)
 

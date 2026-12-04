@@ -2,11 +2,11 @@
 
 Cadrée avec la responsable fonctionnelle le 04.12.2026 ([carte](map.md), tickets 01 à 10). Décisions d'architecture :
 - [ADR-0030](../../docs/adr/0030-hors-ligne-mobile-par-copie-locale.md) (copie locale, sans PowerSync), accepté ;
-- [ADR-0031](../../docs/adr/0031-numero-de-version-du-mobile.md) (numéro de version du mobile), **proposé**.
+- [ADR-0031](../../docs/adr/0031-numero-de-version-du-mobile.md) (numéro de version du mobile), accepté.
 
 Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md) (Hors ligne sur mobile, Données présentes sur le téléphone, Création en attente).
 
-**Statut : soumise à la responsable fonctionnelle le 04.12.2026, avec l'ADR-0031. Pas encore découpée en tickets.**
+**Statut : validée par la responsable fonctionnelle le 04.12.2026, avec l'ADR-0031. Pas encore découpée en tickets.**
 
 ## Objectif
 
