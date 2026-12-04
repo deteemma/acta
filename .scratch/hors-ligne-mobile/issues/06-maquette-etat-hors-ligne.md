@@ -1,7 +1,7 @@
 # Maquette de l'état hors ligne sur le téléphone
 
 Type: prototype
-Status: open
+Status: claimed
 Label: wayfinder:prototype
 Blocked by: 05, 10
 
