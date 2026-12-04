@@ -2,7 +2,7 @@
 
 **What to build:** Le téléphone garde une copie locale de mes actions, de leur fiche, de la liste des initiatives, du BABOK et des types de tickets. Sans réseau, on consulte « Mes actions », la fiche d'une action et la liste des initiatives à partir de cette copie. Les fonctions disponibles en ligne seulement restent visibles, mais grisées.
 
-**Blocked by:** 11 — Retrait de l'ébauche PowerSync
+**Blocked by:** 11 — Retrait de l'ébauche PowerSync ; 19 — Development build Android
 
 **Status:** ready-for-agent
 
