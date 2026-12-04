@@ -11,8 +11,8 @@ complété au démarrage de chaque application (étape 2 du skill `nouvelle-appl
 - **Utilisateurs visés** : des business analysts, chacun avec son compte, travaillant en équipe dédiée à chaque initiative ; des parties prenantes peuvent être invitées sur une initiative.
 - **Langues** : français et anglais. Le BABOK a l'anglais pour langue de référence : en français, le terme anglais est visible en info-bulle.
 - **Entité partagée** : Initiative (`initiative`)
-- **Hors ligne sur mobile** : OUI — périmètre à définir
-- **Données présentes sur le téléphone** : _à définir_
+- **Hors ligne sur mobile** : OUI, toujours actif. Hors ligne, on consulte « Mes actions », leur fiche et la liste des initiatives, et on crée une action par la création rapide. La création d'une initiative reste en ligne seulement. Cadrage en cours : `.scratch/hors-ligne-mobile/map.md`.
+- **Données présentes sur le téléphone** : les actions dont je suis responsable, avec leur fiche complète, dans les initiatives non archivées dont je suis membre. Les actions des autres membres n'y figurent pas. Tout est effacé à la déconnexion ; une initiative quitte le téléphone dès que j'en perds l'accès ou qu'elle est archivée.
 - **Phasage** : 1) BABOK v3 ; 2) tickets et pages (sur le modèle de Jira et Confluence, sans intégration ; connexion envisagée plus tard) ; 3) scénarios Gherkin. Extension Agile : module activable, après la phase 3.
 
 ## Glossaire
