@@ -1,7 +1,7 @@
 # Création rapide d'une action hors ligne : règles
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 01, 08
 
