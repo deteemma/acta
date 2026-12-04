@@ -14,6 +14,7 @@ Comment l'utilisateur voit-il qu'il travaille hors ligne, et ce qui reste à rem
 - présentation d'un refus du serveur au retour du réseau, avec les textes fixés dans [Création rapide d'une action hors ligne : règles](05-creation-rapide-hors-ligne.md) ;
 - fonctions disponibles en ligne seulement (création d'initiative, filtre des initiatives archivées) : désactivées avec explication, ou masquées ;
 - première ouverture sans réseau, avant toute synchronisation ;
-- déconnexion avec des créations non remontées (avertissement, perte).
+- déconnexion avec des créations non remontées (avertissement, perte) ;
+- emplacement de « version x » et message non bloquant « nouvelle version disponible » avec le lien de téléchargement, décidés dans [Comment ACTA mobile arrive sur les téléphones](04-distribution-de-l-application.md).
 
 Tous les textes sont fixés en français et en anglais.

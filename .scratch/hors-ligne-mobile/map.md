@@ -53,9 +53,16 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - un jeton hors ligne (`offline_access`, déjà permis par le socle) tient 30 jours sans servir, sans maximum par défaut, et se garde dans `expo-secure-store` ;
   - un compte désactivé ne peut plus rafraîchir son jeton ; une admission retirée est refusée par l'API.
 
+- [Comment ACTA mobile arrive sur les téléphones](issues/04-distribution-de-l-application.md) :
+  - Android seul, avec une application installée, qui vise le seul serveur de production ;
+  - l'APK est construit sur le poste de développement et se télécharge à une adresse publique du serveur ;
+  - chaque version se réinstalle et porte le numéro de `deployer.sh`. Le mobile affiche « version x » (nouvel ADR à proposer) et signale sans bloquer qu'une version plus récente existe ;
+  - la responsable valide dans Expo Go, puis l'APK avant chaque déploiement ;
+  - la clé de signature reste hors du dépôt, et la responsable en garde une sauvegarde. L'identifiant de paquet est `fr.socle_eagtasq.acta_mobile`.
+
 ## Zones floues
 
-- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (installation de l'application, perte des créations non remontées à la déconnexion). Ces points se préciseront après la distribution et la maquette.
+- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (téléchargement et installation de l'APK hors Play Store, garde de la clé de signature, perte des créations non remontées à la déconnexion). Ces points se préciseront après la maquette.
 
 ## Hors périmètre
 
@@ -64,4 +71,5 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 - **Nouvelles fonctions du mobile** (pages, tickets, besoins, exigences, assistant) : chantier distinct.
 - **Actions des autres membres sur le téléphone** : écarté au démarrage (04.12.2026).
 - **Hors-ligne sur le web** : exclu par l'ADR-0001.
+- **iPhone, Google Play, EAS Update, autres installations d'ACTA** : écartés du premier lot par [Comment ACTA mobile arrive sur les téléphones](issues/04-distribution-de-l-application.md) ; suites possibles.
 - [État du serveur de production pour PowerSync](issues/02-etat-du-serveur.md) : sans objet depuis le choix de la copie locale, qui ne change rien au serveur.
