@@ -6,7 +6,7 @@ Cadrée avec la responsable fonctionnelle le 04.12.2026 ([carte](map.md), ticket
 
 Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md) (Hors ligne sur mobile, Données présentes sur le téléphone, Création en attente).
 
-**Statut : validée par la responsable fonctionnelle le 04.12.2026, avec l'ADR-0031. Pas encore découpée en tickets.**
+**Statut : validée par la responsable fonctionnelle le 04.12.2026, avec l'ADR-0031, découpée en tickets 11 à 17.**
 
 ## Objectif
 
@@ -189,14 +189,16 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 3. **Initiatives archivées** : leur code et leur nom restent sur le téléphone, sans leurs actions (HL3).
 4. **Guide des BA** : nouveau `docs/guide-mobile.md`.
 
-## Découpage proposé
+## Tickets
 
-À créer après validation de la spécification et de l'ADR-0031 :
+Créés le 04.12.2026. La copie locale passe avant la connexion gardée, qui agit sur elle (copie cachée, effacement). Les tickets 11 et 12 sont indépendants.
 
-1. **Retrait de l'ébauche PowerSync** (HL35), avec `INSTALL.md`, `.env.example` et `compose.yaml`.
-2. **API** : création sans doublon, raisons de refus et numéro du dernier APK publié.
-3. **Connexion gardée sans réseau** (HL8 à HL14, HL27 et HL28).
-4. **Copie locale et consultation hors ligne** (HL1 à HL7, HL24).
-5. **Créations en attente** (HL15 à HL21, HL23).
-6. **Pastille, feuille « Synchronisation » et déconnexion** (HL22, HL25 et HL26).
-7. **APK, version et publication** (HL29 à HL34, ADR-0031), avec `INSTALL.md` et `docs/guide-mobile.md`.
+| Ticket | Règles | Bloqué par |
+|---|---|---|
+| [11 — Retrait de l'ébauche PowerSync](issues/11-retrait-de-l-ebauche-powersync.md) | HL35 | — |
+| [12 — API : création sans doublon, raisons de refus et dernier APK publié](issues/12-api-creation-sans-doublon-et-refus.md) | HL18, HL20, HL21, HL33 | — |
+| [13 — Copie locale et consultation hors ligne](issues/13-copie-locale-et-consultation-hors-ligne.md) | HL1 à HL7, HL11, HL24, HL27 | 11 |
+| [14 — Connexion gardée sans réseau](issues/14-connexion-gardee-sans-reseau.md) | HL8 à HL14, HL26 à HL28 | 13 |
+| [15 — Créations en attente](issues/15-creations-en-attente.md) | HL15 à HL21, HL23 | 12, 14 |
+| [16 — Pastille, feuille « Synchronisation » et déconnexion](issues/16-pastille-synchronisation-et-deconnexion.md) | HL22, HL25 | 15 |
+| [17 — APK, version et publication](issues/17-apk-version-et-publication.md) | HL29 à HL34, ADR-0031 | 16 |

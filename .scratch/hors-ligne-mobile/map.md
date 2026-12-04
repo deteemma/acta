@@ -79,7 +79,7 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - Le mobile se compare au dernier APK publié.
   - Les initiatives archivées gardent leur code et leur nom sur le téléphone.
   - Les explications pour les BA iront dans `docs/guide-mobile.md`.
-  - Découpage en sept tickets proposé. **Carte terminée.**
+  - Découpée en tickets de réalisation 11 à 17. **Carte terminée.**
 
 ## Zones floues
 
