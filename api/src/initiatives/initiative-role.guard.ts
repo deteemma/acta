@@ -10,7 +10,7 @@ import {
   createParamDecorator,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { INITIATIVE_ARCHIVED, type InitiativeAction, initiativeAccessRefusal, type InitiativeRole } from '@app/shared';
+import { type InitiativeAction, initiativeAccessRefusal, type InitiativeRole } from '@app/shared';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { DatabaseService } from '../db/database.service.js';
@@ -60,13 +60,17 @@ export class InitiativeRoleGuard implements CanActivate {
       return { role: rows[0]?.role ?? null, archived: rows[0]?.archived ?? false };
     });
 
-    const refusal = initiativeAccessRefusal(role, action, { archived });
-    // Un non-membre ne doit pas apprendre que l’initiative existe.
-    if (refusal === 'notFound' || !role) throw new NotFoundException();
-    // Code propre, reconnu par le téléphone (HL20).
-    if (refusal === INITIATIVE_ARCHIVED) throw new ForbiddenException({ statusCode: 403, refusal });
-    if (refusal === 'forbidden') throw new ForbiddenException();
-    request.initiativeRole = role;
+    switch (initiativeAccessRefusal(role, action, { archived })) {
+      // Un non-membre ne doit pas apprendre que l’initiative existe.
+      case 'notFound':
+        throw new NotFoundException();
+      // Code propre, reconnu par le téléphone (HL20).
+      case 'initiativeArchived':
+        throw new ForbiddenException({ statusCode: 403, refusal: 'initiativeArchived' });
+      case 'forbidden':
+        throw new ForbiddenException();
+    }
+    request.initiativeRole = role!;
     return true;
   }
 }

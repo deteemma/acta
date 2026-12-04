@@ -8,6 +8,7 @@ import {
   agileTechniqueInput,
   createActionSchema,
   isOpenAction,
+  isSameActionCreation,
   selectMyActions,
   techniqueChoices,
   toggleActionStatus,
@@ -135,6 +136,14 @@ test('création depuis le téléphone : identifiant facultatif, un UUID (HL18)',
   const id = '6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f';
   assert.equal(createActionSchema.parse({ id, title: 'Hors ligne', taskId: '4.1' }).id, id);
   assert.equal(createActionSchema.safeParse({ id: 'pas-un-uuid', title: 'Hors ligne', taskId: '4.1' }).success, false);
+});
+
+test('second envoi de la même création : même identifiant, même auteur, même initiative (HL18, HL20)', () => {
+  const existing = { type: 'action', initiativeId: 'i1', createdBy: 'alice' };
+  assert.equal(isSameActionCreation(existing, { initiativeId: 'i1', userId: 'alice' }), true);
+  assert.equal(isSameActionCreation(existing, { initiativeId: 'i1', userId: 'bruno' }), false);
+  assert.equal(isSameActionCreation(existing, { initiativeId: 'i2', userId: 'alice' }), false);
+  assert.equal(isSameActionCreation({ ...existing, type: 'epic' }, { initiativeId: 'i1', userId: 'alice' }), false);
 });
 
 test('création : la tâche BABOK est obligatoire, le titre non vide', () => {

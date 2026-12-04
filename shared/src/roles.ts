@@ -113,30 +113,26 @@ export function can(
   action: InitiativeAction,
   initiative: { archived: boolean } = { archived: false },
 ): boolean {
-  if (initiative.archived && !ALLOWED_WHEN_ARCHIVED.includes(action)) return false;
-  return hasAtLeast(role, INITIATIVE_PERMISSIONS[action]);
+  return initiativeAccessRefusal(role, action, initiative) === null;
 }
 
 /**
- * Code du refus d'une initiative archivée, dans la réponse 403 de l'API
- * (`refusal`), que le téléphone reconnaît (HL20).
- */
-export const INITIATIVE_ARCHIVED = 'initiativeArchived';
-
-/**
- * Raison du refus d'une action sur une initiative, distinguée par l'API (HL20) :
+ * Raisons du refus d'une action sur une initiative, distinguées par l'API (HL20) :
  * - `notFound` (404) : non-membre ; il n'apprend pas que l'initiative existe ;
- * - `initiativeArchived` (403 avec ce code) : l'archivage interdit l'action,
- *   vérifié avant le rôle, comme dans `can` ;
- * - `forbidden` (403) : rôle insuffisant.
- * Null : l'action est permise.
+ * - `initiativeArchived` (403, code dans `refusal`, que le téléphone reconnaît) :
+ *   l'archivage interdit l'action ; vérifié avant le rôle ;
+ * - `forbidden` (403 sans code) : rôle insuffisant.
  */
+export const INITIATIVE_ACCESS_REFUSALS = ['notFound', 'initiativeArchived', 'forbidden'] as const;
+export type InitiativeAccessRefusal = (typeof INITIATIVE_ACCESS_REFUSALS)[number];
+
+/** Raison du refus (voir INITIATIVE_ACCESS_REFUSALS) ; null : l'action est permise. */
 export function initiativeAccessRefusal(
   role: InitiativeRole | null | undefined,
   action: InitiativeAction,
   initiative: { archived: boolean },
-): 'notFound' | typeof INITIATIVE_ARCHIVED | 'forbidden' | null {
+): InitiativeAccessRefusal | null {
   if (!role) return 'notFound';
-  if (initiative.archived && !ALLOWED_WHEN_ARCHIVED.includes(action)) return INITIATIVE_ARCHIVED;
-  return can(role, action, initiative) ? null : 'forbidden';
+  if (initiative.archived && !ALLOWED_WHEN_ARCHIVED.includes(action)) return 'initiativeArchived';
+  return hasAtLeast(role, INITIATIVE_PERMISSIONS[action]) ? null : 'forbidden';
 }

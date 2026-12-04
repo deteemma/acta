@@ -1,13 +1,6 @@
 /**
- * Dernier APK publié (ADR-0031, décision 4) : son numéro est déposé dans un
- * fichier à côté de l'APK, hors de l'image.
- */
-
-/** Nom du fichier qui porte le numéro, à côté de `acta.apk`. */
-export const APK_VERSION_FILE = 'version.txt';
-
-/**
- * Numéro lu dans ce fichier : celui d'une version de `deployer.sh`, sans le
+ * Numéro du dernier APK publié (ADR-0031, décision 4), lu dans le fichier
+ * déposé à côté de l'APK : celui d'une version de `deployer.sh`, sans le
  * « v » (ADR-0031, décision 1). Null si le fichier ne porte pas un tel numéro :
  * le mobile ne compare alors rien, comme sans APK publié (HL33).
  */

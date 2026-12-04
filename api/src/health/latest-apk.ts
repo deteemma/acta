@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { APK_VERSION_FILE, parseApkVersion } from '@app/shared';
+import { parseApkVersion } from '@app/shared';
+
+/** Fichier qui porte le numéro, à côté de `acta.apk`, hors de l'image. */
+const APK_VERSION_FILE = 'version.txt';
 
 /**
  * Numéro du dernier APK publié (ADR-0031, décision 4), lu à chaque demande :

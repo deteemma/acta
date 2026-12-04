@@ -6,6 +6,7 @@ import {
   canBeAssignee,
   checkTicketFields,
   type CreateActionInput,
+  isSameActionCreation,
   type NeedRefDto,
   offersAgileTechnique,
   type RequirementRefDto,
@@ -74,15 +75,12 @@ export class ActionsService {
       if (input.id) {
         const existing = await tx
           .selectFrom('ticket')
-          .select(['type', 'initiative_id', 'created_by'])
+          .select(['type', 'initiative_id as initiativeId', 'created_by as createdBy'])
           .where('id', '=', input.id)
           .executeTakeFirst();
         if (existing) {
-          const sameCreation =
-            existing.type === 'action' && existing.initiative_id === initiativeId && existing.created_by === userId;
-          if (sameCreation) return this.loadAction(tx, userId, initiativeId, id);
-          // Refus générique : rien n'est dit de l'objet qui porte cet identifiant (HL20).
-          throw new ConflictException();
+          if (isSameActionCreation(existing, { initiativeId, userId })) return this.loadAction(tx, userId, initiativeId, id);
+          throw idTakenRefusal();
         }
       }
       await checkAssignee(tx, initiativeId, assigneeId);
@@ -462,6 +460,12 @@ function toDto(
   };
 }
 
+/**
+ * Identifiant envoyé par le téléphone déjà pris par un autre objet : refus
+ * générique, sans motif ni rien de cet objet (HL20).
+ */
+const idTakenRefusal = () => new ConflictException();
+
 /** Écriture refusée par la base (seconde barrière) : motif lisible par le client. */
 async function write(run: () => Promise<unknown>): Promise<void> {
   try {
@@ -469,8 +473,8 @@ async function write(run: () => Promise<unknown>): Promise<void> {
   } catch (error) {
     if (isConstraintViolation(error, 'ticket_assignee_eligible')) throw actionRefusal('assigneeNotEligible');
     // Identifiant donné par le téléphone, déjà porté par un objet invisible pour
-    // l'utilisateur (autre initiative) : même refus générique (HL20).
-    if (isConstraintViolation(error, 'ticket_pkey')) throw new ConflictException();
+    // l'utilisateur (autre initiative).
+    if (isConstraintViolation(error, 'ticket_pkey')) throw idTakenRefusal();
     if (isEpicViolation(error)) throw ticketRefusal('unknownEpic');
     const statusRefusal = ticketStatusViolation(error);
     if (statusRefusal) throw ticketRefusal(statusRefusal);

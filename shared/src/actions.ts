@@ -78,6 +78,18 @@ export const createActionSchema = z
   .refine((input) => !input.suggestionKey || !input.agileTechniqueId, { path: ['agileTechniqueId'] });
 export type CreateActionInput = z.infer<typeof createActionSchema>;
 
+/**
+ * L'identifiant envoyé est déjà pris : est-ce un second envoi de la même
+ * création (HL18) ? Oui pour une action de la même initiative et du même
+ * auteur ; l'API renvoie alors l'action telle qu'en base. Sinon, refus
+ * générique, sans rien révéler de l'objet qui porte l'identifiant (HL20).
+ */
+export const isSameActionCreation = (
+  existing: { type: string; initiativeId: string; createdBy: string },
+  sent: { initiativeId: string; userId: string },
+): boolean =>
+  existing.type === 'action' && existing.initiativeId === sent.initiativeId && existing.createdBy === sent.userId;
+
 /** Modification d'une action : seuls les champs fournis changent. */
 export const updateActionSchema = z
   .object({
