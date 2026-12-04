@@ -48,6 +48,10 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - La copie est remplacée en entier à l'ouverture, au retour du réseau, en tirant l'écran et après chaque création. Elle n'a pas de durée de validité.
   - Elle garde toutes mes actions des initiatives non archivées, tous statuts confondus.
   - L'ébauche PowerSync est retirée d'ACTA. Le serveur ne change pas, et l'application tourne encore dans Expo Go.
+- [Règles de session de Keycloak pour un téléphone sans réseau](issues/09-sessions-keycloak-hors-ligne.md) :
+  - aujourd'hui, la session tombe après 2 h d'inactivité et au plus après 10 h ;
+  - un jeton hors ligne (`offline_access`, déjà permis par le socle) tient 30 jours sans servir, sans maximum par défaut, et se garde dans `expo-secure-store` ;
+  - un compte désactivé ne peut plus rafraîchir son jeton ; une admission retirée est refusée par l'API.
 
 ## Zones floues
 
