@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Réglages d'installation et adresse de l'assistant
 
-**Status:** ready-for-human (réalisé le 03.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 04.12.2026)
 
 Règles : [spécification](../spec.md) RI6, RI7, RI10, RI12, RI15 à RI19 ; ADR-0027, ADR-0029.
 
