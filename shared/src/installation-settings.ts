@@ -5,9 +5,10 @@
 import { z } from 'zod';
 import type { IdentityProvider } from './access-requests.js';
 
-/** Réglages d'installation ; celui du ticket 04 s'ajoutera ici (RI2). */
+/** Réglages d'installation, et eux seuls (RI2). */
 export const INSTALLATION_SETTINGS = [
   'assistantUrl',
+  'assistantModel',
   'googleClientId',
   'googleClientSecret',
   'microsoftClientId',
@@ -19,7 +20,7 @@ export const isInstallationSetting = (value: unknown): value is InstallationSett
   INSTALLATION_SETTINGS.some((s) => s === value);
 
 /** Réglages montrés par l'onglet « Assistant » de l'Administration (RI9). */
-export const ASSISTANT_INSTALLATION_SETTINGS = ['assistantUrl'] as const satisfies readonly InstallationSetting[];
+export const ASSISTANT_INSTALLATION_SETTINGS = ['assistantUrl', 'assistantModel'] as const satisfies readonly InstallationSetting[];
 
 /** Identifiant et secret de chaque Fournisseur de connexion (`GOOGLE_CLIENT_ID`…). */
 export const PROVIDER_CREDENTIAL_SETTINGS = {

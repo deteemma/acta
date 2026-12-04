@@ -1,4 +1,4 @@
-// Réglages d'installation (ADR-0029, reglages-installation tickets 02 et 03) : un
+// Réglages d'installation (ADR-0029, reglages-installation tickets 02 à 04) : un
 // champ par réglage, l'origine de sa valeur, le retour à la valeur du fichier, et
 // l'historique de l'onglet, le plus récent d'abord (RI6, RI7, RI10). Un secret
 // n'est jamais réaffiché : champ masqué, vide, remplacé seulement par ressaisie
@@ -24,6 +24,7 @@ import { useUnsavedForm } from './unsaved-changes';
 
 const LABELS = {
   assistantUrl: 'installationSetting.assistantUrl',
+  assistantModel: 'installationSetting.assistantModel',
   googleClientId: 'installationSetting.googleClientId',
   googleClientSecret: 'installationSetting.googleClientSecret',
   microsoftClientId: 'installationSetting.microsoftClientId',
@@ -31,6 +32,7 @@ const LABELS = {
 } as const satisfies Record<InstallationSetting, string>;
 const HINTS = {
   assistantUrl: 'installationSetting.assistantUrlHint',
+  assistantModel: 'installationSetting.assistantModelHint',
   googleClientId: 'installationSetting.clientIdHint',
   googleClientSecret: 'installationSetting.clientSecretHint',
   microsoftClientId: 'installationSetting.clientIdHint',

@@ -46,8 +46,8 @@ const TICK_MS = 10_000;
 /** Lecture des données avec les droits de l'auteur (AS17). */
 export type AssistantReader = Pick<AssistantContextService, 'read'>;
 
-/** Adresse effective de l'assistant, lue à chaque passage (RI5). */
-export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConnection'>;
+/** Adresse et modèle effectifs de l'assistant, lus à chaque passage (RI5). */
+export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConnection' | 'assistantModel'>;
 
 /**
  * Traitement de fond des demandes à l'assistant (AS37, ADR-0022 point 3), dans
@@ -56,7 +56,8 @@ export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConne
  * d'arrivée, dans la limite du parallélisme. Absent sans clé de Hermes (AS25).
  *
  * Une demande part à l'adresse effective du moment et se termine à celle-ci,
- * même si un administrateur la change entre-temps (RI5).
+ * même si un administrateur la change entre-temps (RI5). Le modèle effectif du
+ * moment part avec le travail et vaut jusqu'à sa fin (reglages-installation ticket 04).
  *
  * Tout son état est en base : après un redémarrage de l'API, il reprend les
  * demandes En cours d'après leur identifiant de travail Hermes, sans les renvoyer (AS39).
@@ -144,6 +145,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
   /** Demandes En attente, premier arrivé, premier servi, dans la limite du parallélisme (AS4). */
   private async startPending(now: () => Date, url: string): Promise<void> {
     const { settings, pending } = await this.queue.nextPending((s, running) => freeSlots(s.concurrency, running));
+    if (pending.length === 0) return;
+    const model = await this.address.assistantModel();
 
     for (const request of pending) {
       if (!isOfferedAssistantUsage(request.usage)) {
@@ -163,7 +166,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
         await releaseHermesWork(this.hermes, url, request.id, null);
         continue;
       }
-      const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, ...prepared.content });
+      const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, model, ...prepared.content });
       let runId: string;
       try {
         runId = await this.hermes.startRun(url, body, request.id);

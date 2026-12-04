@@ -96,6 +96,58 @@ if (!hasKey) {
   }
 }
 
+// Modèle de l'assistant (reglages-installation ticket 04) : saisie libre, non vide (RI14).
+await check('alice et bruno (non administrateurs) : modèle ni remplacé ni rétabli (403)', async () => {
+  for (const u of [alice, bruno]) {
+    assert.equal((await call(u, 'PUT', `${PATH}/assistantModel`, { value: 'pirate:1b' })).status, 403);
+    assert.equal((await call(u, 'DELETE', `${PATH}/assistantModel`)).status, 403);
+  }
+});
+
+if (!hasKey) {
+  await check('sans HERMES_API_KEY : modèle non réglable (404)', async () => {
+    assert.equal((await call(admin, 'PUT', `${PATH}/assistantModel`, { value: 'gemma4:26b' })).status, 404);
+  });
+} else {
+  const { rows: before } = await inOwnerTransaction([`SELECT * FROM installation_setting WHERE setting = 'assistantModel'`]);
+  const { rows: lastBefore } = await inOwnerTransaction([`SELECT coalesce(max(id), 0) AS id FROM installation_setting_change`]);
+  const model = (r) => r.settings.find((s) => s.setting === 'assistantModel');
+  try {
+    await check('admin, modèle vide : refusé (400), rien n’est enregistré (RI14)', async () => {
+      const r = await call(admin, 'PUT', `${PATH}/assistantModel`, { value: '   ' });
+      assert.deepEqual([r.status, r.body?.refusal], [400, 'empty']);
+      const { rows } = await inOwnerTransaction([`SELECT count(*)::int AS n FROM installation_setting_change WHERE id > $1`, [lastBefore[0].id]]);
+      assert.equal(rows[0].n, 0);
+    });
+
+    await check('admin remplace le modèle, saisi librement, puis revient au fichier : origine et historique (RI6, RI7, RI10, RI14)', async () => {
+      const initial = model((await call(admin, 'GET', `${PATH}/assistant`)).body);
+      assert.equal((await call(admin, 'PUT', `${PATH}/assistantModel`, { value: ' modele-essai:test ' })).status, 204);
+      let r = (await call(admin, 'GET', `${PATH}/assistant`)).body;
+      assert.equal(model(r).value, 'modele-essai:test', 'sans espaces autour, sans contrôle du nom');
+      assert.ok(model(r).replaced?.byName);
+      assert.deepEqual([r.history[0].setting, r.history[0].oldValue, r.history[0].newValue], ['assistantModel', initial.value, 'modele-essai:test']);
+      const { rows } = await inDbTransaction([{ sub: '', query: `SELECT installation_setting_value('assistantModel') AS value` }]);
+      assert.deepEqual(rows, [{ value: 'modele-essai:test' }], 'lu par le traitement de fond');
+      assert.equal((await call(admin, 'DELETE', `${PATH}/assistantModel`)).status, 204);
+      r = (await call(admin, 'GET', `${PATH}/assistant`)).body;
+      assert.equal(model(r).replaced, null, 'valeur du fichier');
+      assert.equal(r.history[0].revertedToFile, true);
+    });
+  } finally {
+    await inOwnerTransaction(
+      [`DELETE FROM installation_setting WHERE setting = 'assistantModel'`],
+      ...before.map((row) => [
+        `INSERT INTO installation_setting (setting, value, updated_by, updated_by_name, updated_at) VALUES ($1, $2, $3, $4, $5)`,
+        [row.setting, row.value, row.updated_by, row.updated_by_name, row.updated_at],
+      ]),
+      [`ALTER TABLE installation_setting_change DISABLE TRIGGER installation_setting_change_frozen`],
+      [`DELETE FROM installation_setting_change WHERE id > $1 AND changed_by = $2`, [lastBefore[0].id, admin.sub]],
+      [`ALTER TABLE installation_setting_change ENABLE TRIGGER installation_setting_change_frozen`],
+    );
+  }
+}
+
 console.log('\nRéglages d’installation — barrière 2 : base (RLS)');
 
 await check('base : alice (non administratrice) ne lit ni le réglage ni l’historique, même enregistrés', async () => {
