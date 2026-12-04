@@ -1,7 +1,7 @@
 # Garder la connexion sans réseau
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 09
 
