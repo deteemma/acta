@@ -33,6 +33,12 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 
 <!-- une ligne par ticket résolu : [titre](lien) : résumé -->
 
+- [Ce que PowerSync permet pour le périmètre retenu](issues/01-capacites-powersync.md) :
+  - le périmètre est faisable avec les Sync Streams, qui remplacent les Sync Rules dépréciées de l'ébauche ;
+  - les lignes sortent du téléphone à la synchronisation suivante ;
+  - la déconnexion efface aussi les créations non remontées ;
+  - les permissions sont à reproduire dans les règles et à tester ;
+  - à corriger dans tous les cas : création non idempotente dans l'API, 401 traité comme un refus, publication limitée à deux tables, slot de réplication sans limite de disque, compte de réplication qui lit toutes les tables.
 - [Options pour installer ACTA mobile sans Expo Go](issues/03-options-d-installation.md) :
   - Android peut se construire sous Windows sans compte, ou par EAS (15 constructions gratuites), puis se distribuer par APK ou par Google Play (25 $) ;
   - l'iPhone exige un compte Apple à 99 $ par an et EAS ;
@@ -43,7 +49,8 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 ## Zones floues
 
 - **Permissions sur le téléphone** (si PowerSync est retenu) : le compte de réplication de PowerSync contourne la RLS, donc les règles de synchronisation doivent reproduire seules l'ADR-0006. Un ADR pourrait le justifier, et `scripts/tester-roles.sh` devrait peut-être le vérifier. À préciser après la recherche sur PowerSync.
-- **Données de référence** : les noms des tâches et techniques BABOK, les noms des membres et parties prenantes affichés sur la fiche. Faut-il les recopier, et sous quelle forme ?
+- **Données de référence** : les noms des tâches et techniques BABOK, les noms des membres et parties prenantes affichés sur la fiche. Faut-il les recopier, et sous quelle forme ? Faut-il seulement les éléments liés à mes actions, ou ceux de toutes mes initiatives actives ? Que faire des auteurs qui ont quitté l'initiative ?
+- **Création envoyée deux fois** : quelle que soit la voie choisie, une création remontée après une réponse perdue ne doit être ni doublée ni annoncée comme refusée. Cela touche l'API, à préciser avec la création rapide.
 - **Données anciennes** : combien de temps le téléphone peut rester sans synchroniser avant que ses données soient jugées trop vieilles, et ce qu'il faut afficher dans ce cas.
 - **iPhone** : on ne sait pas encore si le premier lot vise Android seulement.
 - **Mise en production** : activer le profil `mobile-hors-ligne`, la mémoire de PowerSync sur le serveur et la documentation d'`INSTALL.md`. Ces points se préciseront une fois l'état du serveur connu.
