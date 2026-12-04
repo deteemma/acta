@@ -9,7 +9,7 @@
 Règles : [spécification](../spec.md) HL29 à HL34, « Documentation à écrire » ; [ADR-0031](../../../docs/adr/0031-numero-de-version-du-mobile.md) ; [ticket 04](04-distribution-de-l-application.md).
 
 - [ ] Configuration de l'application :
-  - identifiant de paquet `fr.socle_eagtasq.acta_mobile` (HL32) ;
+  - identifiant de paquet `fr.socle_eagtasq.acta_mobile` (HL32) : l'APK se construit avec `APP_VARIANT=production` (`mobile/app.config.ts`) ; sans elle, on obtient l'application de développement « ACTA dev », `….acta_mobile.dev` (ticket 19) ;
   - adresse du serveur de production ;
   - numéro de version gravé à la construction (ADR-0031, décision 1).
 - [ ] APK construit sur le poste Windows, sans compte Expo ni EAS (HL30). La clé de signature est créée hors du dépôt.

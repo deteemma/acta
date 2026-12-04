@@ -18,3 +18,7 @@ Règles : [spécification](../spec.md) HL29, HL30 (construction sur le poste Win
 ## Commentaires
 
 - 04.12.2026 : la responsable confirme que les tickets se valident désormais dans l'application de développement ; HL29 et HL34 sont modifiés en ce sens.
+- 04.12.2026, décisions de la responsable :
+  - l'application de développement a son propre identifiant, `fr.socle_eagtasq.acta_mobile.dev`, et s'appelle « ACTA dev » ; elle cohabite sur le téléphone avec l'APK des BA, qui garde `fr.socle_eagtasq.acta_mobile` (HL32). L'APK se construit avec `APP_VARIANT=production` (`mobile/app.config.ts`), à reprendre au ticket 17 ;
+  - les deux applications répondent au même schéma `acta://` ; si les deux sont installées, Android peut demander laquelle ouvrir au retour de la connexion.
+  - la responsable accepte les licences du SDK Android, validées en son nom sur le poste de développement.
