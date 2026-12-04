@@ -61,28 +61,6 @@ services:
       timeout: 5s
       retries: 5
 
-  powersync:
-    image: journeyapps/powersync-service:1.27.1
-    profiles: ["mobile-hors-ligne"]
-    restart: unless-stopped
-    mem_limit: ${POWERSYNC_MEM_LIMIT:-512m}
-    command: ["start", "-r", "unified"]
-    environment:
-      POWERSYNC_CONFIG_PATH: /config/powersync.yaml
-      PS_DATABASE_URL: ${POWERSYNC_DATABASE_URL:-}
-      PS_STORAGE_URL: ${POWERSYNC_STORAGE_URL:-}
-      PS_JWKS_URL: ${OIDC_JWKS_URL:-}
-      PS_AUDIENCE: ${OIDC_AUDIENCE:-api}
-      NODE_OPTIONS: --max-old-space-size=384
-    volumes:
-      - ./powersync:/config:ro
-    depends_on:
-      migrations:
-        condition: service_completed_successfully
-    networks:
-      socle:
-        aliases: ["${APP_NAME}-powersync"]
-
   # Instance Hermes réservée à ACTA (ADR-0022 points 6 à 11, ADR-0023, AS35-AS36).
   # Ni réseau « socle », ni port publié, ni accès à Internet.
   assistant:

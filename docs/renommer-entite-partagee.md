@@ -11,11 +11,10 @@ le singulier, le pluriel et les variantes de casse : `project`, `projects`,
 | Zone | Fichiers |
 |---|---|
 | Règles et schémas | `shared/src/roles.ts` (`PROJECT_ROLES`, `ProjectRole`, `PROJECT_PERMISSIONS`…), `shared/src/schemas.ts` |
-| Base de données | `api/migrations/0001_projets_et_rls.sql` et `0002_publication_powersync.sql` (avant tout déploiement en production : on peut modifier ces fichiers ; sinon, nouvelle migration), `api/src/db/schema.ts` |
+| Base de données | `api/migrations/0001_projets_et_rls.sql` (avant tout déploiement en production : on peut modifier ce fichier ; sinon, nouvelle migration), `api/src/db/schema.ts` |
 | API | dossier `api/src/projects/` (contrôleur, service, guard `RequireProjectRole`), `api/src/app.module.ts` |
 | Web | `web/src/App.tsx`, `web/src/api.ts` |
-| Mobile | `mobile/src/*.tsx`, `mobile/src/api.ts`, `mobile/src/powersync.ts` (schéma local) |
-| Synchronisation | `powersync/powersync.yaml` (règles de synchronisation) |
+| Mobile | `mobile/src/*.tsx`, `mobile/src/api.ts` |
 | Tests | `scripts/tester-roles.mjs` et `scripts/roles/*.mjs` |
 | Documentation | `CONTEXT.md` (glossaire). Les ADR ne sont **pas** modifiés. |
 

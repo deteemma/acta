@@ -24,7 +24,7 @@ plus récent. Exemple ci-dessous : `requirement` / « exigence ».
 | Permissions de bout en bout | `scripts/roles/NN-<entités>.mjs`, liste `SECTIONS` et nettoyage de `scripts/tester-roles.mjs` | Barrière 1 (API) et barrière 2 (base), pour propriétaire, contributeur, lecteur, non-membre et initiative archivée. |
 | Glossaire | `CONTEXT.md` | Le terme et sa définition. Les ADR ne sont pas modifiés. |
 
-Mobile (`mobile/`) et synchronisation (`powersync/`) : seulement si le ticket
+Mobile (`mobile/`) : seulement si le ticket
 le demande ; les tickets 08 à 10 n'y ont pas touché.
 
 ## Vérification

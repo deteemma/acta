@@ -32,7 +32,6 @@ docker login ghcr.io -u <votre-compte-github>
 ```bash
 cd /opt/socle
 bash scripts/ajouter-application.sh monappli /opt/applications/monappli
-# ajouter --hors-ligne si l'application a un mobile hors ligne
 # NE PAS utiliser --comptes-test en production
 ```
 
@@ -232,7 +231,7 @@ echo "HERMES_API_KEY=$(openssl rand -hex 24)" >> .env
 puis, avec un éditeur, compléter ou modifier :
 
 ```
-COMPOSE_PROFILES=assistant            # ou mobile-hors-ligne,assistant
+COMPOSE_PROFILES=assistant
 HERMES_URL=http://assistant:8642
 OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=batiai/gemma4-26b:iq4    # nom exact donné par « ollama list »

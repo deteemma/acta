@@ -243,7 +243,6 @@ export interface PublicConfigDto {
   oidcIssuerUrl: string;
   webClientId: string;
   mobileClientId: string;
-  powersyncUrl: string | null;
   /** Assistant installé (AS25) : faux, rien de l'assistant n'apparaît. */
   assistant: boolean;
 }

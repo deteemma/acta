@@ -34,7 +34,7 @@ profil_actif() { [[ ",$(lire_var COMPOSE_PROFILES)," == *",$1,"* ]]; }
 empreinte_hermes() { sha256sum hermes/config.yaml 2>/dev/null | cut -d' ' -f1; }
 HERMES_AVANT="$(empreinte_hermes)"
 
-# Fichiers de déploiement (compose.yaml, powersync, realm, hermes) alignés sur la version.
+# Fichiers de déploiement (compose.yaml, realm, hermes) alignés sur la version.
 if [ "$VERSION" != "local" ] && [ -d .git ]; then
   etape "Alignement des fichiers sur l'étiquette v$VERSION"
   git fetch --tags --quiet

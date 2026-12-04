@@ -90,12 +90,6 @@ importers:
       '@expo-google-fonts/ibm-plex-sans':
         specifier: ^0.4.1
         version: 0.4.1
-      '@op-engineering/op-sqlite':
-        specifier: ~18.2.0
-        version: 18.2.5(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
-      '@powersync/react-native':
-        specifier: ^2.3.3
-        version: 2.3.3(@op-engineering/op-sqlite@18.2.5(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(@powersync/common@2.4.0)(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       expo:
         specifier: ~58.0.19
         version: 58.0.19(@babel/core@7.29.7)(@expo/dom-webview@58.0.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
@@ -1031,16 +1025,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@op-engineering/op-sqlite@18.2.5':
-    resolution: {integrity: sha512-OLmcM0SQLapP1p5Q6Ck5P+V3N6RsAhBozIG07PbQr+8wgB0gYoFgFjuWZK0JvNBY+UYgYPxkOQDd4rk4naWNGw==}
-    peerDependencies:
-      '@sqlite.org/sqlite-wasm': '*'
-      react: '*'
-      react-native: '*'
-    peerDependenciesMeta:
-      '@sqlite.org/sqlite-wasm':
-        optional: true
-
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
 
@@ -1049,28 +1033,6 @@ packages:
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
-
-  '@powersync/common@2.4.0':
-    resolution: {integrity: sha512-ngVogy+B8NQeI5l+0Es8qMxnGozUie8Q6R4+0/AHA3oBAhDG5UmeYw/LquTzZJSOPnCmvGgFSqovblV+JKzxKQ==}
-
-  '@powersync/react-native@2.3.3':
-    resolution: {integrity: sha512-8Cf5/DG7Xc7cNu9rMUL+2cGweCGxZnewMlINTGwgXgeAJDbVPqpTllFKKQq2h8x+Ya39aV8RVxDFmYqct01C+w==}
-    peerDependencies:
-      '@op-engineering/op-sqlite': '>=17.1.0 <19.0.0'
-      '@powersync/common': ^2.4.0
-      react: '*'
-      react-native: '*'
-
-  '@powersync/react@2.1.0':
-    resolution: {integrity: sha512-ADIpakSLhstv0F9xrUIF+oCArFnAQPrcB9mNql6xH0Nup9EgBug38Ks+mv3yqbc33z60pBm9tuHs8uSIbkhuqg==}
-    peerDependencies:
-      '@powersync/common': ^2.4.0
-      react: '*'
-
-  '@powersync/shared-internals@1.4.0':
-    resolution: {integrity: sha512-OiqqDuW6tePW4Ed7C5IWutBKrtcqKuTMlVMQNwUZtKtqr7ZrqKlb+YP5l4niuz8mpqDYo3/HNU0dpc+3mneSBQ==}
-    peerDependencies:
-      '@powersync/common': ^2.4.0
 
   '@react-native/asset-utils@0.88.0':
     resolution: {integrity: sha512-Bj1DxQt5f4OrjdlgSVkZT37Z3hx5hUIN5AUDSqL/e99vgtTcqj5vnm067epZL1EF/QiqsniZO8Q1GSkItOakDg==}
@@ -4642,36 +4604,11 @@ snapshots:
   '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.9':
     optional: true
 
-  '@op-engineering/op-sqlite@18.2.5(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-      react-native: 0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-
   '@oxc-project/types@0.154.0': {}
 
   '@oxc-project/types@0.155.0': {}
 
   '@pinojs/redact@0.4.0': {}
-
-  '@powersync/common@2.4.0': {}
-
-  '@powersync/react-native@2.3.3(@op-engineering/op-sqlite@18.2.5(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(@powersync/common@2.4.0)(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@op-engineering/op-sqlite': 18.2.5(react-native@0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
-      '@powersync/common': 2.4.0
-      '@powersync/react': 2.1.0(@powersync/common@2.4.0)(react@19.3.0)
-      '@powersync/shared-internals': 1.4.0(@powersync/common@2.4.0)
-      react: 19.3.0
-      react-native: 0.88.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-
-  '@powersync/react@2.1.0(@powersync/common@2.4.0)(react@19.3.0)':
-    dependencies:
-      '@powersync/common': 2.4.0
-      react: 19.3.0
-
-  '@powersync/shared-internals@1.4.0(@powersync/common@2.4.0)':
-    dependencies:
-      '@powersync/common': 2.4.0
 
   '@react-native/asset-utils@0.88.0': {}
 

@@ -6,13 +6,24 @@
 
 Règles : [spécification](../spec.md) HL35 ; [ADR-0030](../../../docs/adr/0030-hors-ligne-mobile-par-copie-locale.md), décision 7.
 
-- [ ] `powersync/` supprimé.
-- [ ] `mobile/src/powersync.ts` et `mobile/src/OfflineInitiatives.tsx` supprimés. `OFFLINE_MODE` et `EXPO_PUBLIC_HORS_LIGNE` retirés de `mobile/src/config.ts` et de leurs usages. La liste des initiatives passe toujours par `OnlineInitiatives`.
-- [ ] Modules `@powersync/react-native` et `@op-engineering/op-sqlite` retirés de `mobile/package.json` et du verrou pnpm.
-- [ ] Service `powersync` et profil `mobile-hors-ligne` retirés de `compose.yaml`.
-- [ ] Variables `POWERSYNC_*` et commentaire « Mobile hors ligne » retirés de `.env.example`.
-- [ ] `INSTALL.md` : option `--hors-ligne` retirée de l'étape 3, `mobile-hors-ligne` retiré de l'exemple `COMPOSE_PROFILES`.
-- [ ] `deployer.sh` : « powersync » retiré de la liste des fichiers alignés sur l'étiquette.
-- [ ] Recherche finale : plus aucune mention de PowerSync dans ACTA, hors des ADR et de `.scratch/`.
+- [x] `powersync/` supprimé.
+- [x] `mobile/src/powersync.ts` et `mobile/src/OfflineInitiatives.tsx` supprimés. `OFFLINE_MODE` et `EXPO_PUBLIC_HORS_LIGNE` retirés de `mobile/src/config.ts` et de leurs usages. La liste des initiatives passe toujours par `OnlineInitiatives`.
+- [x] Modules `@powersync/react-native` et `@op-engineering/op-sqlite` retirés de `mobile/package.json` et du verrou pnpm.
+- [x] Service `powersync` et profil `mobile-hors-ligne` retirés de `compose.yaml`.
+- [x] Variables `POWERSYNC_*` et commentaire « Mobile hors ligne » retirés de `.env.example`.
+- [x] `INSTALL.md` : option `--hors-ligne` retirée de l'étape 3, `mobile-hors-ligne` retiré de l'exemple `COMPOSE_PROFILES`.
+- [x] `deployer.sh` : « powersync » retiré de la liste des fichiers alignés sur l'étiquette.
+- [x] Recherche finale : plus aucune mention de PowerSync dans ACTA, hors des ADR et de `.scratch/`.
 - [ ] Le mobile démarre dans Expo Go et « Mes actions », la fiche, la création rapide et la liste des initiatives fonctionnent en ligne comme avant. Lint et types du mobile (`npx expo lint`, `npx tsc --noEmit`) passent.
-- [ ] Image Docker reconstruite pour la validation sur acta.localhost.
+- [x] Image Docker reconstruite pour la validation sur acta.localhost.
+
+## Commentaires
+
+### 04.12.2026 — Décision de la responsable fonctionnelle
+
+**Publication `powersync` de la base** (créée par la migration 0002, absente de HL35) : supprimée par une nouvelle migration, `0056_retrait_de_la_publication_powersync.sql`. Les migrations déjà passées ne se modifient pas : leur nom et leurs commentaires gardent la trace de PowerSync, comme un historique, au même titre que les ADR.
+
+### 04.12.2026 — Réalisation
+
+- Retirés aussi, par voie de conséquence : le champ `powersyncUrl` de `/api/config` (`PublicConfigDto`) et la lecture de `COMPOSE_PROFILES` par l'API, qui ne servaient qu'à l'ébauche ; les mentions dans `README.md`, `mobile/.env.example`, `docs/ajouter-entite-partagee.md` et `docs/renommer-entite-partagee.md`.
+- `npx expo lint`, `npx tsc --noEmit` et la construction du paquet Android (`npx expo export`) passent. Reste à vérifier sur un téléphone, dans Expo Go : « Mes actions », la fiche, la création rapide et la liste des initiatives.

@@ -9,12 +9,12 @@ import {
 import type { AdmissionDto, BabokDto, InitiativeDto, PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { LogOut, Plus } from 'lucide-react-native';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { ActionSheet } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
-import { fetchPublicConfig, OFFLINE_MODE } from './src/config';
+import { fetchPublicConfig } from './src/config';
 import { describeError, I18nProvider, LanguageSelector, useI18n } from './src/i18n';
 import { MyActions } from './src/MyActions';
 import { OnlineInitiatives } from './src/OnlineInitiatives';
@@ -23,10 +23,6 @@ import { getAccessToken } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
 import { SheetModal, Text, useUiStyles } from './src/ui';
 import { FormScopeContext, useFormScope } from './src/unsaved-changes';
-
-// Chargé seulement en mode hors ligne : PowerSync repose sur un module natif
-// absent d'Expo Go.
-const OfflineInitiatives = lazy(() => import('./src/OfflineInitiatives'));
 
 export default function App() {
   // Polices d'ACTA (refonte du design, ticket 06) ; en cas d'échec, celles du téléphone.
@@ -214,7 +210,6 @@ function Main({ config }: { config: PublicConfigDto }) {
       {loadError != null && <Text style={[ui.error, styles.padded]}>{describeError(t, loadError)}</Text>}
       <FormScopeContext.Provider value={screenForms}>
         <View style={styles.body}>
-          {/* « Mes actions » : mode connecté seulement, même si la synchronisation hors ligne est activée. */}
           {tab === 'actions' ? (
             <MyActions
               api={api}
@@ -223,10 +218,6 @@ function Main({ config }: { config: PublicConfigDto }) {
               version={actionsVersion}
               onOpen={(a) => setSheet({ kind: 'action', initiativeId: a.initiative.id, actionId: a.id })}
             />
-          ) : OFFLINE_MODE && config.powersyncUrl ? (
-            <Suspense fallback={<ActivityIndicator />}>
-              <OfflineInitiatives endpoint={config.powersyncUrl} getToken={getAccessToken} api={api} />
-            </Suspense>
           ) : (
             <OnlineInitiatives api={api} />
           )}

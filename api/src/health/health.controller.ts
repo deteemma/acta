@@ -28,7 +28,6 @@ export class HealthController {
       oidcIssuerUrl: this.config.oidcIssuerUrl,
       webClientId: 'web',
       mobileClientId: 'mobile',
-      powersyncUrl: this.config.offlineMobile ? `${this.config.publicUrl}/powersync` : null,
       // Adresse effective, Réglage d'installation (ADR-0029, RI4).
       assistant: (await this.installation.assistantConnection()) !== null,
     };

@@ -16,9 +16,8 @@ hérités par chaque application.
 | `shared/` | rôles, règles métier, schémas de validation (écrits une seule fois) |
 | `api/` | NestJS + Fastify : jetons OIDC, guards de rôles, RLS, migrations SQL ; sert aussi le web |
 | `web/` | React + Vite, connexion Keycloak |
-| `mobile/` | Expo ; mode hors ligne PowerSync en option |
+| `mobile/` | Expo |
 | `keycloak/` | realm de l'application (`realm.json`) et comptes de test locaux |
-| `powersync/` | configuration PowerSync (profil `mobile-hors-ligne`) |
 | `hermes/` | configuration de l'instance Hermes de l'assistant (profil `assistant`, [INSTALL.md § 7](INSTALL.md#7-assistant-facultatif)) |
 | `scripts/` | test de bout en bout des permissions |
 | `deployer.sh` | déploiement : sauvegarde, migrations, démarrage |
@@ -31,7 +30,6 @@ Prérequis : le [socle](../socle) démarré, Node 24 et pnpm.
 # 1. Enregistrer l'application dans le socle (base, route, realm, .env)
 cd ../socle
 bash scripts/ajouter-application.sh modele ../modele-application --comptes-test
-#    ajouter --hors-ligne pour le mobile hors ligne (PowerSync)
 
 # 2. Construire et démarrer
 cd ../modele-application
@@ -57,11 +55,9 @@ pnpm dev:mobile   # Expo
 ### Mobile
 
 - Copier `mobile/.env.example` en `mobile/.env`.
-- **Mode connecté** : fonctionne dans Expo Go. Le téléphone doit joindre
-  l'adresse publique de l'application : `*.localhost` n'est joignable que depuis
-  le PC, donc il faut un serveur réel ou un tunnel.
-- **Mode hors ligne** (`EXPO_PUBLIC_HORS_LIGNE=true`) : PowerSync utilise un module
-  natif ; il faut un *development build* (`npx expo run:android`) au lieu d'Expo Go.
+- Fonctionne dans Expo Go. Le téléphone doit joindre l'adresse publique de
+  l'application : `*.localhost` n'est joignable que depuis le PC, donc il faut un
+  serveur réel ou un tunnel.
 
 ## Publier et déployer
 

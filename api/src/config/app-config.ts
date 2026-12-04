@@ -20,7 +20,6 @@ const envSchema = z.object({
   MICROSOFT_CLIENT_ID: z.string().default(''),
   MICROSOFT_CLIENT_SECRET: z.string().default(''),
   WEB_DIST_DIR: z.string().optional(),
-  COMPOSE_PROFILES: z.string().default(''),
   // Instance Hermes d'ACTA (AS35, ADR-0022) ; vides = assistant absent (AS25).
   // HERMES_URL est la valeur du fichier d'un Réglage d'installation (ADR-0029).
   HERMES_URL: z.string().optional(),
@@ -47,7 +46,6 @@ export class AppConfig {
   readonly oidcJwksUrl: string;
   readonly oidcAudience: string;
   readonly webDistDir: string | undefined;
-  readonly offlineMobile: boolean;
   /** Null tant que le secret du compte technique n'est pas dans .env : administration indisponible. */
   readonly keycloakAdmin: KeycloakAdminConfig | null;
   /**
@@ -68,7 +66,6 @@ export class AppConfig {
       parsed.OIDC_JWKS_URL ?? `${this.oidcIssuerUrl}/protocol/openid-connect/certs`;
     this.oidcAudience = parsed.OIDC_AUDIENCE;
     this.webDistDir = parsed.WEB_DIST_DIR;
-    this.offlineMobile = parsed.COMPOSE_PROFILES.split(',').includes('mobile-hors-ligne');
     this.keycloakAdmin = parsed.KEYCLOAK_ADMIN_CLIENT_SECRET
       ? keycloakAdminConfig(this.oidcJwksUrl, parsed.KEYCLOAK_ADMIN_CLIENT_SECRET)
       : null;
