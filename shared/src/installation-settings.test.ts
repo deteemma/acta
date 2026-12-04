@@ -103,3 +103,7 @@ test('le modèle de l’assistant est un réglage de l’onglet « Assistant »,
   assert.equal(needsReplaceConfirmation('assistantModel', true), false);
   assert.equal(checkRevertToFile('assistantModel', true, false), null);
 });
+
+test('revenir à la valeur du fichier est refusé si le fichier ne donne pas de modèle (décision du 04.12.2026)', () => {
+  assert.equal(checkRevertToFile('assistantModel', false, false), 'assistantModelMissingFromFile');
+});

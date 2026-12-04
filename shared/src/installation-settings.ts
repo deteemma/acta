@@ -78,6 +78,7 @@ export const INSTALLATION_SETTING_REFUSALS = [
   'empty',
   'invalidUrl',
   'assistantUrlMissingFromFile',
+  'assistantModelMissingFromFile',
   'providerEnabledValueMissingFromFile',
 ] as const;
 export type InstallationSettingRefusal = (typeof INSTALLATION_SETTING_REFUSALS)[number];
@@ -112,7 +113,8 @@ function isHttpUrl(value: string): boolean {
 /**
  * « Revenir à la valeur du fichier » (RI6). Refusé pour l'adresse de
  * l'assistant quand le fichier n'en donne pas : l'assistant disparaîtrait
- * (décision de la responsable fonctionnelle du 02.12.2026, ticket 02). Refusé
+ * (décision de la responsable fonctionnelle du 02.12.2026, ticket 02). De même
+ * pour le modèle de l'assistant (décision du 04.12.2026, ticket 04). Refusé
  * aussi pour l'identifiant ou le secret d'un fournisseur activé quand le
  * fichier n'en donne pas : il faut d'abord le désactiver (RI17).
  */
@@ -123,6 +125,7 @@ export function checkRevertToFile(
 ): InstallationSettingRefusal | null {
   if (fileHasValue) return null;
   if (setting === 'assistantUrl') return 'assistantUrlMissingFromFile';
+  if (setting === 'assistantModel') return 'assistantModelMissingFromFile';
   return providerEnabled ? 'providerEnabledValueMissingFromFile' : null;
 }
 

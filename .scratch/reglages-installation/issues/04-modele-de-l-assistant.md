@@ -38,3 +38,8 @@ Deux cas sans règle écrite, presque impossibles avec Docker (le fichier donne 
 
 1. **Aucun modèle, ni dans le fichier ni dans l'Administration** : ACTA n'indique pas de modèle et Hermes garde celui de sa propre configuration. À confirmer.
 2. **« Revenir à la valeur du fichier » quand le fichier ne donne pas de modèle** : permis (pour l'adresse, c'est refusé depuis le 02.12.2026). À confirmer ou à refuser comme pour l'adresse.
+
+### 04.12.2026 — Décisions de la responsable fonctionnelle
+
+1. **Aucun modèle, ni dans le fichier ni dans l'Administration** : confirmé, ACTA n'indique pas de modèle et Hermes garde celui de sa configuration.
+2. **« Revenir à la valeur du fichier » quand le fichier ne donne pas de modèle** : refusé, comme pour l'adresse, avec le message « Le fichier de configuration ne donne pas de modèle : en y revenant, l'assistant n'aurait plus de modèle choisi. »
