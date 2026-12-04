@@ -59,6 +59,11 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - chaque version se réinstalle et porte le numéro de `deployer.sh`. Le mobile affiche « version x » (nouvel ADR à proposer) et signale sans bloquer qu'une version plus récente existe ;
   - la responsable valide dans Expo Go, puis l'APK avant chaque déploiement ;
   - la clé de signature reste hors du dépôt, et la responsable en garde une sauvegarde. L'identifiant de paquet est `fr.socle_eagtasq.acta_mobile`.
+- [Création rapide d'une action hors ligne : règles](issues/05-creation-rapide-hors-ligne.md) (terme du glossaire « Création en attente ») :
+  - sans réseau, l'action attend sur le téléphone, marquée « En attente d'envoi », dans « Mes actions » ; elle ne se modifie ni ne s'abandonne ;
+  - envoi dans l'ordre de saisie, sans doublon (identifiant donné par le téléphone) ; un 401 ou une panne du serveur n'est pas un refus ;
+  - trois raisons de refus avec leurs textes ; l'avis rappelle le titre saisi ;
+  - hors ligne, pas de tâche suggérée ; dates du serveur ; aucune alerte possible.
 
 ## Zones floues
 
