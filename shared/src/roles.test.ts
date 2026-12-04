@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { can, hasAtLeast } from './roles.js';
+import { can, hasAtLeast, initiativeAccessRefusal } from './roles.js';
+
+test('refus d’accès distingués (HL20) : introuvable pour un non-membre, archivée, rôle insuffisant', () => {
+  assert.equal(initiativeAccessRefusal(null, 'editActions', { archived: true }), 'notFound');
+  assert.equal(initiativeAccessRefusal('contributor', 'editActions', { archived: true }), 'initiativeArchived');
+  assert.equal(initiativeAccessRefusal('reader', 'editActions', { archived: true }), 'initiativeArchived');
+  assert.equal(initiativeAccessRefusal('reader', 'editActions', { archived: false }), 'forbidden');
+  assert.equal(initiativeAccessRefusal('contributor', 'editActions', { archived: false }), null);
+  assert.equal(initiativeAccessRefusal('reader', 'view', { archived: true }), null);
+});
 
 test('le lecteur peut consulter mais pas modifier', () => {
   assert.equal(can('reader', 'view'), true);

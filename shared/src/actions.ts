@@ -53,6 +53,11 @@ const agileTechniqueIdSchema = z.string().regex(/^ae-\d+\.\d+$/);
  */
 export const createActionSchema = z
   .object({
+    /**
+     * Identifiant donné par le téléphone (HL18) : un second envoi de la même
+     * création se reconnaît. Absent (web), l'API en choisit un.
+     */
+    id: z.uuid().optional(),
     title: actionTitleSchema,
     taskId: babokIdSchema,
     techniqueId: babokIdSchema.nullable().optional(),

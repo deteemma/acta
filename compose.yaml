@@ -47,6 +47,10 @@ services:
       # (ADR-0029), indiquée à Hermes à chaque demande. Même défaut que le service assistant.
       OLLAMA_MODEL: ${OLLAMA_MODEL:-batiai/gemma4-26b:iq4}
       NODE_OPTIONS: --max-old-space-size=256
+    # Dernier APK publié et son numéro (version.txt), hors de l'image et conservés
+    # d'un déploiement à l'autre (ADR-0031, décision 4). Dossier vide : aucun APK publié.
+    volumes:
+      - ./apk:/app/apk:ro
     depends_on:
       migrations:
         condition: service_completed_successfully

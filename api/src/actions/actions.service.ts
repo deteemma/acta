@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   type ActionDto,
   type ActionStatus,
@@ -62,11 +62,29 @@ export class ActionsService {
     });
   }
 
-  /** Sans responsable fourni (création rapide), la personne qui crée l'action. */
+  /**
+   * Sans responsable fourni (création rapide), la personne qui crée l'action.
+   * Avec l'identifiant donné par le téléphone, un second envoi de la même
+   * création renvoie l'action déjà créée (HL18).
+   */
   create(userId: string, initiativeId: string, input: CreateActionInput): Promise<ActionDto> {
-    const id = randomUUID();
+    const id = input.id ?? randomUUID();
     const assigneeId = input.assigneeId ?? userId;
     return this.database.asUser(userId, async (tx) => {
+      if (input.id) {
+        const existing = await tx
+          .selectFrom('ticket')
+          .select(['type', 'initiative_id', 'created_by'])
+          .where('id', '=', input.id)
+          .executeTakeFirst();
+        if (existing) {
+          const sameCreation =
+            existing.type === 'action' && existing.initiative_id === initiativeId && existing.created_by === userId;
+          if (sameCreation) return this.loadAction(tx, userId, initiativeId, id);
+          // Refus générique : rien n'est dit de l'objet qui porte cet identifiant (HL20).
+          throw new ConflictException();
+        }
+      }
       await checkAssignee(tx, initiativeId, assigneeId);
       // Une origine inventée masquerait une suggestion sans raison (G6).
       if (input.suggestionKey && !(await this.suggestedActions.isOffered(tx, initiativeId, input.suggestionKey))) {
@@ -450,6 +468,9 @@ async function write(run: () => Promise<unknown>): Promise<void> {
     await run();
   } catch (error) {
     if (isConstraintViolation(error, 'ticket_assignee_eligible')) throw actionRefusal('assigneeNotEligible');
+    // Identifiant donné par le téléphone, déjà porté par un objet invisible pour
+    // l'utilisateur (autre initiative) : même refus générique (HL20).
+    if (isConstraintViolation(error, 'ticket_pkey')) throw new ConflictException();
     if (isEpicViolation(error)) throw ticketRefusal('unknownEpic');
     const statusRefusal = ticketStatusViolation(error);
     if (statusRefusal) throw ticketRefusal(statusRefusal);

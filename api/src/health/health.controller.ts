@@ -4,6 +4,7 @@ import { Public } from '../auth/authenticated-user.js';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
 import { DatabaseService } from '../db/database.service.js';
+import { readLatestApkVersion } from './latest-apk.js';
 
 @Controller()
 export class HealthController {
@@ -30,6 +31,8 @@ export class HealthController {
       mobileClientId: 'mobile',
       // Adresse effective, Réglage d'installation (ADR-0029, RI4).
       assistant: (await this.installation.assistantConnection()) !== null,
+      // Lu sans connexion par le mobile (HL33).
+      latestApkVersion: await readLatestApkVersion(this.config.apkDir),
     };
   }
 }

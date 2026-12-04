@@ -46,6 +46,7 @@ const SECTIONS = [
   '36-demandes-d-acces',
   '37-activation-des-fournisseurs',
   '38-reglages-d-installation',
+  '39-creation-sans-doublon',
 ];
 const run = {};
 for (const section of SECTIONS) run[section] = await import(`./roles/${section}.mjs`);

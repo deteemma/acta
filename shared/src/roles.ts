@@ -116,3 +116,27 @@ export function can(
   if (initiative.archived && !ALLOWED_WHEN_ARCHIVED.includes(action)) return false;
   return hasAtLeast(role, INITIATIVE_PERMISSIONS[action]);
 }
+
+/**
+ * Code du refus d'une initiative archivée, dans la réponse 403 de l'API
+ * (`refusal`), que le téléphone reconnaît (HL20).
+ */
+export const INITIATIVE_ARCHIVED = 'initiativeArchived';
+
+/**
+ * Raison du refus d'une action sur une initiative, distinguée par l'API (HL20) :
+ * - `notFound` (404) : non-membre ; il n'apprend pas que l'initiative existe ;
+ * - `initiativeArchived` (403 avec ce code) : l'archivage interdit l'action,
+ *   vérifié avant le rôle, comme dans `can` ;
+ * - `forbidden` (403) : rôle insuffisant.
+ * Null : l'action est permise.
+ */
+export function initiativeAccessRefusal(
+  role: InitiativeRole | null | undefined,
+  action: InitiativeAction,
+  initiative: { archived: boolean },
+): 'notFound' | typeof INITIATIVE_ARCHIVED | 'forbidden' | null {
+  if (!role) return 'notFound';
+  if (initiative.archived && !ALLOWED_WHEN_ARCHIVED.includes(action)) return INITIATIVE_ARCHIVED;
+  return can(role, action, initiative) ? null : 'forbidden';
+}
