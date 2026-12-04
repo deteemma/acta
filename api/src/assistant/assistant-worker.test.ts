@@ -217,10 +217,16 @@ let worker: AssistantWorker;
 /** Adresse effective de l'assistant, réglable par un administrateur (RI5). */
 const OLD_URL = 'http://assistant:8642';
 let assistantUrl: string | null;
+/** Modèle effectif de l'assistant, réglable par un administrateur (ticket 04). */
+const OLD_MODEL = 'batiai/gemma4-26b:iq4';
+let assistantModel: string;
 const newWorker = () =>
   new AssistantWorker(
     { assistantApiKey: null },
-    { assistantConnection: async () => (assistantUrl ? { url: assistantUrl, apiKey: 'k' } : null) },
+    {
+      assistantConnection: async () => (assistantUrl ? { url: assistantUrl, apiKey: 'k' } : null),
+      assistantModel: async () => assistantModel,
+    },
     queue,
     reader,
     hermes,
@@ -234,7 +240,37 @@ beforeEach(() => {
   reader = new FakeReader();
   availability = new AssistantAvailability();
   assistantUrl = OLD_URL;
+  assistantModel = OLD_MODEL;
   worker = newWorker();
+});
+
+describe('changement de modèle de l’assistant (ticket 04, RI5)', () => {
+  test('chaque demande part avec le modèle effectif ; une demande En cours garde le sien, sans nouvel envoi', async () => {
+    queue.settings = { ...queue.settings, concurrency: 2 };
+    queue.add({ id: 'r1', mode: 'thorough' });
+    await tick();
+    assert.equal(hermes.started[0]!.body.model, OLD_MODEL);
+
+    assistantModel = 'qwen3:30b';
+    queue.add({ id: 'r2', authorId: 'bruno' });
+    await tick(minutesLater(1));
+
+    assert.deepEqual(
+      hermes.started.map((s) => [s.idempotencyKey, s.body.model]),
+      [
+        ['r1', OLD_MODEL],
+        ['r2', 'qwen3:30b'],
+      ],
+    );
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('sans modèle dans le fichier ni l’Administration, Hermes garde celui de sa configuration', async () => {
+    assistantModel = '';
+    queue.add({ id: 'r1' });
+    await tick();
+    assert.equal('model' in hermes.started[0]!.body, false);
+  });
 });
 
 describe('changement d’adresse de l’assistant (RI5)', () => {

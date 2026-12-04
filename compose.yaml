@@ -43,6 +43,9 @@ services:
       # Instance Hermes d'ACTA ; vides = assistant absent (AS25).
       HERMES_URL: ${HERMES_URL:-}
       HERMES_API_KEY: ${HERMES_API_KEY:-}
+      # Modèle de l'assistant : valeur du fichier d'un Réglage d'installation
+      # (ADR-0029), indiquée à Hermes à chaque demande. Même défaut que le service assistant.
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-batiai/gemma4-26b:iq4}
       NODE_OPTIONS: --max-old-space-size=256
     depends_on:
       migrations:
@@ -97,7 +100,7 @@ services:
       # Lue par hermes/config.yaml (model.base_url).
       OLLAMA_URL: ${OLLAMA_URL:-}
       # Lue par hermes/config.yaml (model.default) : nom exact donné par « ollama list ».
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-batiai/gemma4-26b:iq4}
     # Données de Hermes en mémoire vive : rien sur disque, rien dans les sauvegardes
     # (ADR-0023, ADR-0010). Configuration fournie à chaque démarrage, en lecture seule.
     tmpfs:

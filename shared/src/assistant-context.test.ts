@@ -284,6 +284,13 @@ test('message à Hermes : instructions générales, données entre balises, inst
   assert.equal(body.session_id, 'acta-r-1');
 });
 
+test('le modèle effectif de l’assistant est indiqué à Hermes ; sans modèle, Hermes garde le sien (ADR-0029)', () => {
+  const withModel = hermesRunRequest({ requestId: 'r-1', locale: 'fr', usage: 'status_review', mode: 'quick', data: 'D', model: 'batiai/gemma4-26b:iq4' });
+  assert.equal(withModel.model, 'batiai/gemma4-26b:iq4');
+  const withoutModel = hermesRunRequest({ requestId: 'r-1', locale: 'fr', usage: 'status_review', mode: 'quick', data: 'D', model: '' });
+  assert.equal('model' in withoutModel, false);
+});
+
 test('message en anglais : balises <data> (AS27, AS28)', () => {
   const body = hermesRunRequest({ requestId: 'r-1', locale: 'en', usage: 'status_review', mode: 'quick', data: 'DATA' });
   assert.ok(body.input.startsWith('<data>\nDATA\n</data>\n\nReview the state of the initiative'));

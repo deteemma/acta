@@ -19,8 +19,8 @@ import { AppConfig } from '../config/app-config.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 
 /**
- * Réglages d'installation (ADR-0029, reglages-installation tickets 02 et 03) :
- * la valeur d'un administrateur, gardée en base (migrations 0053, 0054),
+ * Réglages d'installation (ADR-0029, reglages-installation tickets 02 à 04) :
+ * la valeur d'un administrateur, gardée en base (migrations 0053 à 0055),
  * l'emporte sur celle de .env (RI4). Lue à chaque usage, sans mémoire dans
  * l'API : une modification s'applique dès la demande suivante, sans
  * redémarrage (RI5). Les identifiants des fournisseurs passent par
@@ -34,8 +34,8 @@ export class InstallationSettingsService {
     private readonly database: DatabaseService,
   ) {}
 
-  /** Valeur effective de l'adresse de l'assistant, hors de toute requête d'administrateur. */
-  async effective(setting: 'assistantUrl'): Promise<string> {
+  /** Valeur effective d'un réglage de l'assistant, hors de toute requête d'administrateur. */
+  async effective(setting: (typeof ASSISTANT_INSTALLATION_SETTINGS)[number]): Promise<string> {
     const stored = await this.database.asSystem(async (tx) => {
       const { rows } = await sql<{ value: string | null }>`SELECT installation_setting_value(${setting}) AS value`.execute(tx);
       return rows[0]?.value ?? null;
@@ -63,6 +63,14 @@ export class InstallationSettingsService {
   async assistantConnection(): Promise<AssistantConnection | null> {
     if (!this.config.assistantApiKey) return null;
     return assistantConnection(await this.effective('assistantUrl'), this.config.assistantApiKey);
+  }
+
+  /**
+   * Modèle effectif de l'assistant, indiqué à Hermes à chaque demande (ticket 04) ;
+   * vide : Hermes garde celui de sa configuration.
+   */
+  assistantModel(): Promise<string> {
+    return this.effective('assistantModel');
   }
 
   /** Routes de l'assistant : elles n'existent pas sans assistant installé (AS25). */
@@ -133,13 +141,13 @@ export class InstallationSettingsService {
     };
   }
 
-  /** Remplacement de l'adresse de l'assistant, tracé dans l'historique (RI4, RI10, RI13). */
+  /** Remplacement de l'adresse ou du modèle de l'assistant, tracé dans l'historique (RI4, RI10, RI13, RI14). */
   async set(adminId: string, setting: InstallationSetting, value: string): Promise<void> {
     const checked = checkedValue(setting, value);
     await this.database.asAdmin(adminId, (tx) => this.writeIn(tx, setting, checked));
   }
 
-  /** « Revenir à la valeur du fichier » pour l'adresse de l'assistant (RI6), tracé (RI10). */
+  /** « Revenir à la valeur du fichier » pour l'adresse ou le modèle de l'assistant (RI6), tracé (RI10). */
   async revert(adminId: string, setting: InstallationSetting): Promise<void> {
     const refused = checkRevertToFile(setting, this.config.fileSettings[setting] !== '', false);
     if (refused) throw installationSettingRefusal(refused);
@@ -156,10 +164,10 @@ export class InstallationSettingsService {
     await sql`SELECT admin_revert_installation_setting(${setting}, ${this.config.fileSettings[setting]})`.execute(tx);
   }
 
-  /** Réglage connu et montré : l'adresse de l'assistant n'existe pas sans sa clé (AS25). */
+  /** Réglage connu et montré : ceux de l'assistant n'existent pas sans sa clé (AS25). */
   known(setting: string): InstallationSetting {
     if (!isInstallationSetting(setting)) throw new NotFoundException();
-    if (setting === 'assistantUrl') this.requireAssistantKey();
+    if (ASSISTANT_INSTALLATION_SETTINGS.some((s) => s === setting)) this.requireAssistantKey();
     return setting;
   }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ASSISTANT_INSTALLATION_SETTINGS,
   checkRevertToFile,
   checkSettingValue,
   effectiveSettingValue,
@@ -84,4 +85,25 @@ test('remplacer un identifiant ou un secret d’un fournisseur activé demande c
   assert.equal(needsReplaceConfirmation('microsoftClientId', true), true);
   assert.equal(needsReplaceConfirmation('googleClientId', false), false);
   assert.equal(needsReplaceConfirmation('assistantUrl', true), false);
+});
+
+// Modèle de l'assistant (ticket 04).
+
+test('modèle de l’assistant : saisie libre, champ non vide, sans essai auprès d’Ollama (RI14)', () => {
+  assert.deepEqual(checkSettingValue('assistantModel', ' batiai/gemma4-26b:iq4 '), { value: 'batiai/gemma4-26b:iq4' });
+  assert.deepEqual(checkSettingValue('assistantModel', 'modele-inexistant-essai:test'), { value: 'modele-inexistant-essai:test' });
+  assert.deepEqual(checkSettingValue('assistantModel', '  '), { refusal: 'empty' });
+  assert.equal(fileSettingValue('assistantModel', ' gemma4:26b '), 'gemma4:26b');
+});
+
+test('le modèle de l’assistant est un réglage de l’onglet « Assistant », ni secret ni lié à un fournisseur (RI9)', () => {
+  assert.deepEqual([...ASSISTANT_INSTALLATION_SETTINGS], ['assistantUrl', 'assistantModel']);
+  assert.equal(isSecretSetting('assistantModel'), false);
+  assert.equal(settingProvider('assistantModel'), null);
+  assert.equal(needsReplaceConfirmation('assistantModel', true), false);
+  assert.equal(checkRevertToFile('assistantModel', true, false), null);
+});
+
+test('revenir à la valeur du fichier est refusé si le fichier ne donne pas de modèle (décision du 04.12.2026)', () => {
+  assert.equal(checkRevertToFile('assistantModel', false, false), 'assistantModelMissingFromFile');
 });

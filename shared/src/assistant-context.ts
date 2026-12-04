@@ -538,6 +538,11 @@ export interface HermesRunRequest {
   session_id: string;
   /** Réglage de réflexion toujours explicite : sans lui, Hermes réfléchit (ticket 10). */
   model_options: { reasoning: { enabled: boolean } };
+  /**
+   * Modèle d'Ollama, Réglage d'installation (ADR-0029) : fixé à l'envoi, il vaut
+   * pour tout le travail (RI5). Absent : Hermes garde celui de sa configuration.
+   */
+  model?: string;
 }
 
 /** Session Hermes d'une demande. */
@@ -649,8 +654,9 @@ export function hermesRunRequest({
   requestId,
   locale,
   mode,
+  model = '',
   ...content
-}: { requestId: string; locale: Locale; mode: AssistantMode } & HermesRunContent): HermesRunRequest {
+}: { requestId: string; locale: Locale; mode: AssistantMode; model?: string } & HermesRunContent): HermesRunRequest {
   // Placée en fin de message, elle l'emporte sur la consigne de texte brut de Hermes (AS27).
   const format = translate(locale, 'assistantInstructions.format');
   const tag = translate(locale, 'assistantInstructions.dataTag');
@@ -668,5 +674,6 @@ export function hermesRunRequest({
     session_id: hermesSessionId(requestId),
     // Réponse rapide sans réflexion, approfondie avec réflexion (AS13).
     model_options: { reasoning: { enabled: mode === 'thorough' } },
+    ...(model ? { model } : {}),
   };
 }

@@ -25,6 +25,9 @@ const envSchema = z.object({
   // HERMES_URL est la valeur du fichier d'un Réglage d'installation (ADR-0029).
   HERMES_URL: z.string().optional(),
   HERMES_API_KEY: z.string().optional(),
+  // Modèle d'Ollama, valeur du fichier d'un Réglage d'installation (ADR-0029) ;
+  // compose.yaml donne à l'API la même valeur par défaut qu'à l'assistant.
+  OLLAMA_MODEL: z.string().optional(),
 });
 
 /** Accès à l'API d'administration de Keycloak par le compte technique « api-admin ». */
@@ -72,6 +75,7 @@ export class AppConfig {
     this.assistantApiKey = assistantApiKey(parsed.HERMES_API_KEY);
     const raw = {
       assistantUrl: parsed.HERMES_URL,
+      assistantModel: parsed.OLLAMA_MODEL,
       googleClientId: parsed.GOOGLE_CLIENT_ID,
       googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
       microsoftClientId: parsed.MICROSOFT_CLIENT_ID,
