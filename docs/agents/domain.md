@@ -36,3 +36,7 @@ Si un livrable contredit un ADR existant, le dire explicitement plutôt que de p
 > _Contredit l'ADR-0006 (permissions), mais mérite d'être rouvert parce que…_
 
 Les ADR `0001` à `0011` sont non négociables : ne jamais les modifier ; proposer un nouvel ADR (gabarit `0000-modele-adr.md`) et attendre une validation explicite.
+
+## Quand une décision change
+
+Format des ADR de ce dépôt : le gabarit `docs/adr/0000-modele-adr.md`, avec sa ligne **Statut**, et non `ADR-FORMAT.md` du skill `/domain-modeling`. Une nouvelle décision s'écrit dans un nouvel ADR, qui indique l'ADR qu'il complète ou remplace (« Complète : ADR-0027 »). L'ancien ADR reste dans `docs/adr/` et n'est jamais supprimé : une fois le nouvel ADR validé, seule sa ligne **Statut** devient « remplacé par ADR-YYYY ».
