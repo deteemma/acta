@@ -49,26 +49,35 @@ plateforme, d'outils de construction et de NDK sont celles de
 SDK Expo, installer les nouvelles avec `sdkmanager "build-tools/<v>"` (forme
 avec `/` : le `;` casse le script `.bat`).
 
-Construire et installer « ACTA dev » (une fois, puis à chaque ajout de module
-natif ou changement de `app.config.ts`/`app.json`) :
+Construire et installer « ACTA dev » (déjà installée sur le téléphone de la
+responsable, un OPPO Reno6 Pro 5G, le 04.12.2026 ; à refaire seulement après
+un ajout de module natif ou un changement de `app.config.ts`/`app.json`, pas
+pour un changement de code JavaScript) :
 
-1. Téléphone branché en USB, « Débogage USB » activé (voir ci-dessous) ;
-   `adb devices` affiche l'appareil avec l'état `device`.
-2. `cd mobile && npx expo prebuild --platform android --clean` si la
+1. `cd mobile && npx expo prebuild --platform android --clean` si la
    configuration native a changé (`android/` est généré et ignoré par git).
-3. `pnpm --filter mobile android` (`expo run:android`) : construit, installe
-   sur le téléphone et démarre le serveur de développement.
+2. Construire, avec `JAVA_HOME` et `ANDROID_HOME` posés (25 min la première
+   fois, quelques minutes ensuite ; à lancer en arrière-plan) :
+   `cd mobile/android && ./gradlew assembleDebug --console=plain` ; l'APK
+   sort dans `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+3. Installer, voie qui a fonctionné (sans débogage USB) : la responsable
+   branche le téléphone en USB, mode « Transfert de fichiers » (pas
+   « Partage de connexion USB »). L'agent copie l'APK dans « Download »
+   (outil PowerShell) :
+   `& scripts\copier-apk-telephone.ps1 -Apk <copie nommée acta-dev.apk>`.
+   La responsable ouvre « Gestionnaire de fichiers » > Download >
+   `acta-dev.apk`, autorise l'installation de cette source, installe.
+   Autre voie, si le « Débogage USB » est actif (`adb devices` montre le
+   téléphone en `device`) : `pnpm --filter mobile android`
+   (`expo run:android`) construit, installe et démarre le serveur. Sur le
+   téléphone de la responsable, le débogage USB n'a pas pu être activé.
 
-Au quotidien : `pnpm dev:mobile`, puis ouvrir « ACTA dev » sur le téléphone,
-qui trouve le serveur du PC sur le réseau Wi-Fi (même réseau ; sinon scanner
-le QR code affiché). `mobile/.env` choisit le serveur ACTA (`EXPO_PUBLIC_API_URL`).
-
-Étape de la responsable, une fois par téléphone : Paramètres > À propos du
-téléphone > Informations sur le logiciel, toucher sept fois « Numéro de
-version » ; puis Paramètres > Options pour les développeurs > « Débogage USB » ;
-brancher le câble et accepter « Autoriser le débogage USB » pour ce PC.
-
-Journaux du téléphone (diagnostic) : `adb logcat -d | tail -200`.
+Au quotidien : `pnpm dev:mobile` (lancé par l'agent en arrière-plan), puis la
+responsable ouvre « ACTA dev », qui propose le serveur du PC
+`http://192.168.1.167:8081` (même Wi-Fi ; sinon « Enter URL manually »).
+`mobile/.env` choisit le serveur ACTA (`EXPO_PUBLIC_API_URL`). Les journaux
+de l'application (avertissements, erreurs JavaScript) s'affichent dans la
+sortie du serveur de développement.
 
 ## Building with EAS
 
