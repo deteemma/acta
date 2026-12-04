@@ -47,7 +47,7 @@ export class InitiativesService {
   create(userId: string, input: CreateInitiativeInput): Promise<InitiativeDto> {
     // L'identifiant est généré ici : le créateur ne devient membre (déclencheur)
     // qu'à la fin de l'INSERT, la relecture se fait donc dans une 2ᵉ requête.
-    const id = input.id ?? randomUUID();
+    const id = randomUUID();
     return this.database.asUser(userId, async (tx) => {
       try {
         await tx.insertInto('initiative').values({ id, code: input.code, name: input.name }).execute();

@@ -12,7 +12,7 @@ import {
 
 const valid = (input: unknown) => updateInitiativeSchema.safeParse(input).success;
 
-test('on peut ne modifier que le nom (mobile hors ligne)', () => {
+test('on peut ne modifier que le nom', () => {
   assert.deepEqual(updateInitiativeSchema.parse({ name: ' CRM ' }), { name: 'CRM' });
 });
 
@@ -92,6 +92,11 @@ test('Extension Agile : activée ou désactivée par la fiche, jamais à la cré
   assert.equal(updateInitiativeSchema.parse({ agileExtensionEnabled: true }).agileExtensionEnabled, true);
   assert.equal(valid({ agileExtensionEnabled: null }), false);
   assert.equal('agileExtensionEnabled' in createInitiativeSchema.parse({ code: 'AG', name: 'Agile', agileExtensionEnabled: true }), false);
+});
+
+test('l’identifiant d’une nouvelle initiative est toujours donné par l’API, jamais par l’appelant', () => {
+  const id = '6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f';
+  assert.equal('id' in createInitiativeSchema.parse({ id, code: 'AG', name: 'Agile' }), false);
 });
 
 test('Extension Agile : le propriétaire seul l’active ou la désactive, jamais sur une initiative archivée (D11)', () => {

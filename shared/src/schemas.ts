@@ -12,9 +12,6 @@ export const INITIATIVE_CODE_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
 export const initiativeCodeSchema = z.string().trim().regex(INITIATIVE_CODE_PATTERN);
 
 export const createInitiativeSchema = z.object({
-  // Fourni par le mobile hors ligne, qui crée l’initiative localement avant de la
-  // synchroniser ; généré par l'API sinon.
-  id: z.uuid().optional(),
   code: initiativeCodeSchema,
   name: initiativeNameSchema,
 });

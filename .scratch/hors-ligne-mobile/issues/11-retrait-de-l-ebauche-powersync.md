@@ -23,6 +23,8 @@ Règles : [spécification](../spec.md) HL35 ; [ADR-0030](../../../docs/adr/0030-
 
 **Publication `powersync` de la base** (créée par la migration 0002, absente de HL35) : supprimée par une nouvelle migration, `0056_retrait_de_la_publication_powersync.sql`. Les migrations déjà passées ne se modifient pas : leur nom et leurs commentaires gardent la trace de PowerSync, comme un historique, au même titre que les ADR.
 
+**Identifiant facultatif à la création d'une initiative** (prévu pour que le mobile hors ligne crée l'initiative localement) : retiré, il ne sert plus. L'API donne toujours l'identifiant ; un identifiant envoyé par l'appelant est ignoré.
+
 ### 04.12.2026 — Réalisation
 
 - Retirés aussi, par voie de conséquence : le champ `powersyncUrl` de `/api/config` (`PublicConfigDto`) et la lecture de `COMPOSE_PROFILES` par l'API, qui ne servaient qu'à l'ébauche ; les mentions dans `README.md`, `mobile/.env.example`, `docs/ajouter-entite-partagee.md` et `docs/renommer-entite-partagee.md`.
