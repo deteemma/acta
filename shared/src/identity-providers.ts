@@ -14,6 +14,15 @@ export function isProviderEnabled(configured: boolean, choice: boolean | null): 
   return configured && (choice ?? true);
 }
 
+/**
+ * Le fournisseur devient « configuré » (identifiant client renseigné, du
+ * fichier ou de l'Administration, RI15) : il reste désactivé jusqu'à une
+ * activation explicite, et l'API enregistre ce choix (RI16).
+ */
+export function becomesConfigured(configuredBefore: boolean, configuredAfter: boolean): boolean {
+  return !configuredBefore && configuredAfter;
+}
+
 /** Compte vu sous l'angle de sa connexion : état Keycloak, mot de passe, fournisseur d'origine. */
 export interface AccountSignIn extends AccountState {
   /** Mot de passe, même temporaire : la connexion par mot de passe est toujours proposée (CE23). */

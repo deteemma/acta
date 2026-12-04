@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkRevertToFile, checkSettingValue, effectiveSettingValue, fileSettingValue } from './installation-settings.js';
+import {
+  checkRevertToFile,
+  checkSettingValue,
+  effectiveSettingValue,
+  fileSettingValue,
+  isProviderConfigured,
+  isSecretSetting,
+  needsReplaceConfirmation,
+  settingProvider,
+} from './installation-settings.js';
 
 test('sans valeur d’un administrateur, la valeur du fichier s’applique (RI4)', () => {
   assert.equal(effectiveSettingValue('http://assistant:8642', null), 'http://assistant:8642');
@@ -30,6 +39,49 @@ test('un champ vide est refusé (RI13)', () => {
 });
 
 test('revenir à la valeur du fichier est refusé si le fichier ne donne pas d’adresse (décision du 02.12.2026)', () => {
-  assert.equal(checkRevertToFile('assistantUrl', false), 'assistantUrlMissingFromFile');
-  assert.equal(checkRevertToFile('assistantUrl', true), null);
+  assert.equal(checkRevertToFile('assistantUrl', false, false), 'assistantUrlMissingFromFile');
+  assert.equal(checkRevertToFile('assistantUrl', true, false), null);
+});
+
+// Identifiants Google et Microsoft (ticket 03).
+
+test('identifiant et secret d’un fournisseur : champ non vide, sans essai de connexion (RI13)', () => {
+  assert.deepEqual(checkSettingValue('googleClientId', ' 123.apps.googleusercontent.com '), { value: '123.apps.googleusercontent.com' });
+  assert.deepEqual(checkSettingValue('microsoftClientSecret', ' s3cr3t '), { value: 's3cr3t' });
+  assert.deepEqual(checkSettingValue('googleClientSecret', '  '), { refusal: 'empty' });
+  assert.equal(fileSettingValue('microsoftClientId', ' abc '), 'abc');
+  assert.equal(fileSettingValue('googleClientSecret', undefined), '');
+});
+
+test('seuls les secrets des fournisseurs sont masqués (RI12)', () => {
+  assert.equal(isSecretSetting('googleClientSecret'), true);
+  assert.equal(isSecretSetting('microsoftClientSecret'), true);
+  assert.equal(isSecretSetting('googleClientId'), false);
+  assert.equal(isSecretSetting('assistantUrl'), false);
+});
+
+test('un fournisseur est configuré dès que son identifiant client effectif est renseigné, secret ou non (RI15)', () => {
+  assert.equal(isProviderConfigured({ googleClientId: 'abc', googleClientSecret: '' }, 'google'), true);
+  assert.equal(isProviderConfigured({ googleClientId: '', googleClientSecret: 'secret' }, 'google'), false);
+  assert.equal(isProviderConfigured({ googleClientId: 'abc' }, 'microsoft'), false);
+});
+
+test('chaque identifiant et chaque secret appartient à son fournisseur', () => {
+  assert.equal(settingProvider('googleClientId'), 'google');
+  assert.equal(settingProvider('microsoftClientSecret'), 'microsoft');
+  assert.equal(settingProvider('assistantUrl'), null);
+});
+
+test('retour à un fichier sans valeur refusé tant que le fournisseur est activé (RI17)', () => {
+  assert.equal(checkRevertToFile('googleClientId', false, true), 'providerEnabledValueMissingFromFile');
+  assert.equal(checkRevertToFile('microsoftClientSecret', false, true), 'providerEnabledValueMissingFromFile');
+  assert.equal(checkRevertToFile('googleClientId', false, false), null, 'fournisseur désactivé : il redevient non configuré');
+  assert.equal(checkRevertToFile('googleClientId', true, true), null);
+});
+
+test('remplacer un identifiant ou un secret d’un fournisseur activé demande confirmation, sans blocage (RI18)', () => {
+  assert.equal(needsReplaceConfirmation('googleClientSecret', true), true);
+  assert.equal(needsReplaceConfirmation('microsoftClientId', true), true);
+  assert.equal(needsReplaceConfirmation('googleClientId', false), false);
+  assert.equal(needsReplaceConfirmation('assistantUrl', true), false);
 });

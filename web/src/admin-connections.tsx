@@ -3,9 +3,17 @@
 // date de la dernière modification (CE21). Sans identifiants dans .env :
 // « non configuré », interrupteur grisé (CE22). La désactivation passe par une
 // confirmation chiffrée (CE25) ; l'activation, non. Les refus suivent
-// @app/shared (identity-providers.ts).
-import type { DeactivationImpactDto, IdentityProviderDto } from '@app/shared';
+// @app/shared (identity-providers.ts). Sous les interrupteurs, l'identifiant et le
+// secret de chaque fournisseur, Réglages d'installation (ADR-0029,
+// reglages-installation ticket 03), et leur historique.
+import {
+  type ConnectionsInstallationDto,
+  type DeactivationImpactDto,
+  type IdentityProviderDto,
+  settingProvider,
+} from '@app/shared';
 import { useCallback, useEffect, useState } from 'react';
+import { InstallationSettingForm, InstallationSettingHistory } from './admin-installation-settings';
 import { api } from './api';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
@@ -14,9 +22,21 @@ import { formatDateTime } from './team-section';
 export function ConnectionsSection() {
   const { t } = useI18n();
   const [providers, setProviders] = useState<IdentityProviderDto[] | null>(null);
+  const [installation, setInstallation] = useState<ConnectionsInstallationDto | null>(null);
   const [error, setError] = useState<UiError | null>(null);
 
-  const load = useCallback(() => api.listIdentityProviders().then(setProviders, (e: unknown) => setError(toUiError(e))), []);
+  // Un identifiant change l'état « configuré » (RI15) : interrupteurs et réglages relus ensemble.
+  const load = useCallback(
+    () =>
+      Promise.all([api.listIdentityProviders(), api.getConnectionsInstallation()]).then(
+        ([list, dto]) => {
+          setProviders(list);
+          setInstallation(dto);
+        },
+        (e: unknown) => setError(toUiError(e)),
+      ),
+    [],
+  );
   useEffect(() => {
     void load();
   }, [load]);
@@ -52,6 +72,30 @@ export function ConnectionsSection() {
             />
           ))}
         </ul>
+      )}
+      {providers && installation && (
+        <>
+          <h3>{t('admin.connections.credentialsTitle')}</h3>
+          {providers.map((provider) => {
+            return (
+              <div key={provider.alias}>
+                <h4>{t(`provider.${provider.alias}`)}</h4>
+                {installation.settings
+                  .filter((s) => settingProvider(s.setting) === provider.alias)
+                  .map((setting) => (
+                    // Valeur enregistrée : le champ repart de la valeur effective.
+                    <InstallationSettingForm
+                      key={`${setting.setting}:${setting.value}:${setting.replaced?.at ?? ''}`}
+                      setting={setting}
+                      providerEnabled={provider.enabled}
+                      onChanged={load}
+                    />
+                  ))}
+              </div>
+            );
+          })}
+          <InstallationSettingHistory history={installation.history} />
+        </>
       )}
     </section>
   );
