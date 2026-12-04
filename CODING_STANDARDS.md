@@ -40,6 +40,21 @@ et `pnpm test` n'est pas repris ici.
   données de validation de la responsable fonctionnelle : un contrôle sur toute
   une table (« aucune initiative n'a… ») échoue dès qu'elle s'en sert.
 
+## Documentation d'installation (`INSTALL.md`, `.env.example`)
+
+- **Exactitude** : chaque phrase qui décrit un comportement d'ACTA (ce qui
+  s'affiche, ce qui est refusé, ce qu'il faut relancer) se retrouve dans le
+  code ou dans `compose.yaml`. Une phrase écrite d'après une décision sans
+  vérification dans le code est à vérifier par la revue.
+- **Décidé seulement** : une règle ou une procédure se rattache à une source
+  (spécification, ADR, décision notée dans un ticket). Une procédure sans
+  source (conseil, conduite à tenir en cas d'incident) est une violation, à
+  retirer ou à soumettre à la responsable fonctionnelle.
+- **Même ticket** : un diff qui change un comportement décrit dans
+  `INSTALL.md` ou `.env.example` met ces fichiers à jour dans le même ticket.
+  Pour chaque comportement changé, la revue cherche dans ces deux fichiers les
+  procédures qu'il rend fausses.
+
 ## Langues
 
 - Identifiants de code en anglais ; commentaires, messages et libellés en
