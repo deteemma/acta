@@ -33,6 +33,13 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
 
 <!-- une ligne par ticket résolu : [titre](lien) : résumé -->
 
+- [Options pour installer ACTA mobile sans Expo Go](issues/03-options-d-installation.md) :
+  - Android peut se construire sous Windows sans compte, ou par EAS (15 constructions gratuites), puis se distribuer par APK ou par Google Play (25 $) ;
+  - l'iPhone exige un compte Apple à 99 $ par an et EAS ;
+  - EAS Update évite la plupart des réinstallations ;
+  - une construction vise un seul serveur ;
+  - vérification Android des APK installés hors magasin en 2027.
+
 ## Zones floues
 
 - **Permissions sur le téléphone** : le compte de réplication de PowerSync contourne la RLS, donc les règles de synchronisation doivent reproduire seules l'ADR-0006. Un ADR pourrait le justifier, et `scripts/tester-roles.sh` devrait peut-être le vérifier. À préciser après la recherche sur PowerSync.
