@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Réglages d'installation et adresse de l'assistant ; 03 — Identifiants Google et Microsoft ; 04 — Modèle de l'assistant (ou son abandon)
 
-**Status:** ready-for-human (à valider en production par la responsable fonctionnelle)
+**Status:** done (validé en production par la responsable fonctionnelle le 04.12.2026)
 
 Règles : [spécification](../spec.md) RI4, RI21 ; ADR-0029.
 
