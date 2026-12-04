@@ -1,7 +1,7 @@
 # PowerSync ou copie locale simple pour le premier lot
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 01
 
