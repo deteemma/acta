@@ -15,6 +15,8 @@ Comment l'utilisateur voit-il qu'il travaille hors ligne, et ce qui reste à rem
 - fonctions disponibles en ligne seulement (création d'initiative, filtre des initiatives archivées) : désactivées avec explication, ou masquées ;
 - première ouverture sans réseau, avant toute synchronisation ;
 - déconnexion avec des créations non remontées (avertissement, perte) ;
+- session expirée au retour du réseau : écran de connexion, données cachées en attendant, décidé dans [Garder la connexion sans réseau](10-connexion-sans-reseau.md) ;
+- connexion d'un autre utilisateur alors que des créations de l'utilisateur précédent attendent : avertissement avec leur nombre et confirmation, même ticket ;
 - emplacement de « version x » et message non bloquant « nouvelle version disponible » avec le lien de téléchargement, décidés dans [Comment ACTA mobile arrive sur les téléphones](04-distribution-de-l-application.md).
 
 Tous les textes sont fixés en français et en anglais.

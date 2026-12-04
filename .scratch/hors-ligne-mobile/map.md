@@ -64,10 +64,14 @@ Une `spec.md` du premier lot hors-ligne, prête à découper en tickets. Les deu
   - envoi dans l'ordre de saisie, sans doublon (identifiant donné par le téléphone) ; un 401 ou une panne du serveur n'est pas un refus ;
   - trois raisons de refus avec leurs textes ; l'avis rappelle le titre saisi ;
   - hors ligne, pas de tâche suggérée ; dates du serveur ; aucune alerte possible.
+- [Garder la connexion sans réseau](issues/10-connexion-sans-reseau.md) :
+  - la connexion survit à la relance grâce à un jeton hors ligne gardé sur le téléphone ; 30 jours au plus sans réseau, valeurs de Keycloak inchangées ;
+  - session expirée au retour du réseau : écran de connexion, données gardées mais cachées, envoi après la reconnexion du même utilisateur ;
+  - un autre utilisateur qui se connecte efface tout le contenu de l'utilisateur précédent, après avertissement s'il reste des créations en attente.
 
 ## Zones floues
 
-- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (téléchargement et installation de l'APK hors Play Store, garde de la clé de signature, perte des créations non remontées à la déconnexion). Ces points se préciseront après la maquette.
+- **Documentation** : ce que `INSTALL.md` et le guide des BA devront dire du hors-ligne (téléchargement et installation de l'APK hors Play Store, garde de la clé de signature, perte des créations non remontées à la déconnexion ou à la connexion d'un autre utilisateur, reconnexion après 30 jours sans réseau). Ces points se préciseront après la maquette.
 
 ## Hors périmètre
 
