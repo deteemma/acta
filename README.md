@@ -55,9 +55,11 @@ pnpm dev:mobile   # Expo
 ### Mobile
 
 - Copier `mobile/.env.example` en `mobile/.env`.
-- Fonctionne dans Expo Go. Le téléphone doit joindre l'adresse publique de
-  l'application : `*.localhost` n'est joignable que depuis le PC, donc il faut un
-  serveur réel ou un tunnel.
+- S'essaie dans l'application de développement « ACTA dev », construite sur le
+  poste (Expo Go ne ramène pas dans l'application après la connexion) : voir
+  [mobile/AGENTS.md](mobile/AGENTS.md). Le téléphone doit joindre l'adresse
+  publique de l'application : `*.localhost` n'est joignable que depuis le PC,
+  donc il faut un serveur réel ou un tunnel.
 
 ## Publier et déployer
 

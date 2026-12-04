@@ -64,7 +64,8 @@ pour un changement de code JavaScript) :
    branche le téléphone en USB, mode « Transfert de fichiers » (pas
    « Partage de connexion USB »). L'agent copie l'APK dans « Download »
    (outil PowerShell) :
-   `& scripts\copier-apk-telephone.ps1 -Apk <copie nommée acta-dev.apk>`.
+   `& scripts\copier-apk-telephone.ps1 -Apk mobile\android\app\build\outputs\apk\debug\app-debug.apk`
+   (il arrive sous le nom `acta-dev.apk`, et le script attend la fin de la copie).
    La responsable ouvre « Gestionnaire de fichiers » > Download >
    `acta-dev.apk`, autorise l'installation de cette source, installe.
    Autre voie, si le « Débogage USB » est actif (`adb devices` montre le
@@ -74,17 +75,18 @@ pour un changement de code JavaScript) :
 
 Au quotidien : `pnpm dev:mobile` (lancé par l'agent en arrière-plan), puis la
 responsable ouvre « ACTA dev », qui propose le serveur du PC
-`http://192.168.1.167:8081` (même Wi-Fi ; sinon « Enter URL manually »).
+`http://<adresse du PC sur le Wi-Fi>:8081` (192.168.1.167 le 04.12.2026, à
+revérifier avec `ipconfig` ; même Wi-Fi ; sinon « Enter URL manually »).
 `mobile/.env` choisit le serveur ACTA (`EXPO_PUBLIC_API_URL`). Les journaux
 de l'application (avertissements, erreurs JavaScript) s'affichent dans la
 sortie du serveur de développement.
 
 ## Building with EAS
 
-Not used in ACTA (no Expo account, HL30): build locally, see the section above.
+Pas utilisé dans ACTA (aucun compte Expo, HL30) : tout se construit sur le poste, voir la section précédente.
 
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: in ACTA, rebuild and reinstall « ACTA dev » locally (section « Lancer le mobile sur le téléphone »), never with EAS.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
