@@ -1,0 +1,24 @@
+# Fonctions communes à construire-apk.sh et publier-apk.sh (à inclure par « . »).
+
+# Identifiant définitif de l'APK des BA (HL32) ; ACTA dev finit par « .dev ».
+PACKAGE_BA='fr.socle_eagtasq.acta_mobile'
+
+# Chemin Windows pour les outils Java et Android, chemin inchangé ailleurs.
+chemin_natif() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
+
+# Outil des « build-tools » Android les plus récents (aapt2, apksigner…).
+outil_android() {
+  local dossier
+  dossier="$(ls -d "${ANDROID_HOME:?ANDROID_HOME absent (mobile/AGENTS.md)}"/build-tools/*/ | sort -V | tail -n1)"
+  for candidat in "$dossier$1.exe" "$dossier$1.bat" "$dossier$1"; do
+    [ -f "$candidat" ] && { echo "$candidat"; return; }
+  done
+  echo "Outil Android introuvable : $1" >&2
+  return 1
+}
+
+# « <identifiant> <numéro de version> » relus dans un APK.
+identite_apk() {
+  "$(outil_android aapt2)" dump badging "$(chemin_natif "$1")" |
+    sed -n "s/^package: name='\([^']*\)'.* versionName='\([^']*\)'.*/\1 \2/p" | tr -d '\r'
+}

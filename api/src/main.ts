@@ -1,10 +1,11 @@
 import 'reflect-metadata';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { ATTACHMENT_MAX_BYTES, PAGE_SAVE_WITH_IMAGES_TYPE } from '@app/shared';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import { AppConfig } from './config/app-config.js';
+import { APK_FILE, latestApkFile } from './health/latest-apk.js';
 import { SpaFallbackFilter } from './spa-fallback.filter.js';
 
 async function bootstrap(): Promise<void> {
@@ -24,6 +25,18 @@ async function bootstrap(): Promise<void> {
   // Page enregistrée avec ses images (ticket 26) : le flux lui-même, lu fichier par
   // fichier par l'API (PageSaveStream), qui en vérifie chaque taille.
   fastify.addContentTypeParser(PAGE_SAVE_WITH_IMAGES_TYPE, (_request, payload, done) => done(null, payload));
+  // Dernier APK publié, à une adresse publique fixe, sans connexion (HL30, ADR-0031,
+  // décision 4) ; lu à chaque demande : un APK déposé se télécharge sans redémarrer.
+  fastify.get(`/mobile/${APK_FILE}`, async (_request, reply) => {
+    const apk = await latestApkFile(config.apkDir);
+    if (!apk) return reply.status(404).type('text/plain; charset=utf-8').send('Aucun APK publié.');
+    return reply
+      .type('application/vnd.android.package-archive')
+      .header('content-length', apk.size)
+      .header('content-disposition', `attachment; filename="${APK_FILE}"`)
+      .header('cache-control', 'no-cache')
+      .send(createReadStream(apk.path));
+  });
 
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();

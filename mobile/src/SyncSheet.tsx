@@ -4,8 +4,8 @@
 // feuille ne change rien : un refus reste non lu jusqu'à « Compris » (HL23).
 import { type PendingCreation, type SyncIndicator, syncedToday } from '@app/shared';
 import { Cloud, CloudOff } from 'lucide-react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { APP_VERSION } from './config';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { APK_URL, APP_VERSION } from './config';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
 import { formatDateTime, formatTime, initiativeLabel, PendingMark, Text, useUiStyles } from './ui';
@@ -36,23 +36,44 @@ export function SyncPill({ indicator, onPress }: { indicator: SyncIndicator; onP
 }
 
 /**
+ * « Une nouvelle version d'ACTA est disponible ({v}). » et le lien
+ * « Télécharger » vers le dernier APK publié (HL33, ADR-0031, décision 5).
+ * Le message ne bloque rien.
+ */
+export function NewVersionNotice({ version }: { version: string }) {
+  const { t } = useI18n();
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.notice}>
+      <Text style={styles.shrink}>{t('app.newVersion', { version })}</Text>
+      <Pressable onPress={() => void Linking.openURL(APK_URL)} accessibilityRole="link" hitSlop={8}>
+        <Text style={styles.link}>{t('app.download')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
  * Feuille « Synchronisation » : l'état, la dernière synchronisation, les
- * créations en attente ou « Tout est envoyé. », puis la partie « Application »
- * (la nouvelle version s'y ajoutera au ticket 17).
+ * créations en attente ou « Tout est envoyé. », puis la partie « Application »,
+ * avec la nouvelle version s'il y en a une à annoncer.
  *
  * @param syncedAt date de la copie affichée ; null si rien n'est encore sur le téléphone
+ * @param newVersion numéro de la nouvelle version (`newMobileVersion`) ; null : rien à annoncer
  */
 export function SyncSheet({
   visible,
   online,
   syncedAt,
   pending,
+  newVersion,
   onClose,
 }: {
   visible: boolean;
   online: boolean;
   syncedAt: string | null;
   pending: readonly PendingCreation[];
+  newVersion: string | null;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -106,6 +127,7 @@ export function SyncSheet({
             <Text style={styles.label}>{t('offline.app')}</Text>
             <View style={ui.card}>
               <Text>{t('app.installedVersion', { number: APP_VERSION })}</Text>
+              {newVersion && <NewVersionNotice version={newVersion} />}
             </View>
           </ScrollView>
         </Pressable>
@@ -160,4 +182,5 @@ const makeStyles = ({ colors, space, radius, text, fonts }: AppTheme) =>
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
     itemTitle: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
     shrink: { flexShrink: 1 },
+    notice: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   });

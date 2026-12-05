@@ -11,6 +11,7 @@ import {
   buildOfflineCopy,
   deliveredTicketTypes,
   type MemberNameDto,
+  newMobileVersion,
   pendingActions,
   pluralForm,
   type PublicConfigDto,
@@ -33,7 +34,7 @@ import {
 import { ActionSheet } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
-import { fetchPublicConfig, readKeptConfig } from './src/config';
+import { APP_VERSION, fetchPublicConfig, readKeptConfig } from './src/config';
 import { describeError, I18nProvider, LanguageSelector, useI18n } from './src/i18n';
 import { Initiatives } from './src/Initiatives';
 import { MyActions } from './src/MyActions';
@@ -50,7 +51,7 @@ import {
 import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
 import { RefusalsDialog } from './src/RefusalsDialog';
-import { SyncPill, SyncSheet } from './src/SyncSheet';
+import { NewVersionNotice, SyncPill, SyncSheet } from './src/SyncSheet';
 import { getAccessToken, keepAdmission, renewAccessToken } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
 import { EmptyState, SheetModal, Text, useUiStyles } from './src/ui';
@@ -125,7 +126,8 @@ function Root() {
         )
       )}
       {!config && error == null && !(keptRead && online === false) && <ActivityIndicator />}
-      {config && <Main config={config} />}
+      {/* Le dernier APK publié n'est connu que lu au serveur : pas de comparaison sans réseau (HL33). */}
+      {config && <Main config={config} latestApkVersion={fetched ? config.latestApkVersion : null} />}
     </SafeAreaView>
   );
 }
@@ -134,13 +136,15 @@ type Tab = 'actions' | 'initiatives';
 /** Écran plein écran ouvert : création rapide, ou fiche d'une action. */
 type OpenSheet = { kind: 'create' } | { kind: 'action'; initiativeId: string; actionId: string };
 
-function Main({ config }: { config: PublicConfigDto }) {
+function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApkVersion: string | null }) {
   const { t, locale, linkAccount, unlinkAccount } = useI18n();
   const styles = useStyles(makeStyles);
   const ui = useUiStyles();
   const theme = useTheme();
   const online = useOnline();
   const isOnline = online === true;
+  // Nouvelle version à annoncer, sans rien bloquer (HL33, ADR-0031, décisions 5 et 6).
+  const newVersion = newMobileVersion({ installed: APP_VERSION, latest: latestApkVersion, online });
   // Créations en attente gardées sur le téléphone (HL15 à HL21), relues à l'ouverture.
   useEffect(() => {
     void loadPendingCreations();
@@ -283,6 +287,7 @@ function Main({ config }: { config: PublicConfigDto }) {
     online,
     pending: myPending?.pending.length ?? 0,
     unreadRefusals: myPending?.refused.length ?? 0,
+    newVersion: newVersion !== null,
   });
 
   // Relecture de la connexion gardée, puis renouvellement du jeton à la relance avec réseau.
@@ -429,15 +434,23 @@ function Main({ config }: { config: PublicConfigDto }) {
           )}
         </View>
       </FormScopeContext.Provider>
-      <Pressable
-        style={styles.fab}
-        onPress={() => setSheet({ kind: 'create' })}
-        accessibilityRole="button"
-        accessibilityLabel={t('actions.new')}
-      >
-        <Plus color={theme.colors.onAccent} size={22} strokeWidth={2} />
-        <Text style={styles.fabText}>{t('actions.fab')}</Text>
-      </Pressable>
+      {/* En bas de l'écran : la nouvelle version, au-dessus de « + Action » (maquette du ticket 06). */}
+      <View style={styles.bottom} pointerEvents="box-none">
+        {newVersion && (
+          <View style={[ui.card, styles.newVersion]}>
+            <NewVersionNotice version={newVersion} />
+          </View>
+        )}
+        <Pressable
+          style={styles.fab}
+          onPress={() => setSheet({ kind: 'create' })}
+          accessibilityRole="button"
+          accessibilityLabel={t('actions.new')}
+        >
+          <Plus color={theme.colors.onAccent} size={22} strokeWidth={2} />
+          <Text style={styles.fabText}>{t('actions.fab')}</Text>
+        </Pressable>
+      </View>
       <SheetModal visible={sheet != null} onClose={leaveSheet}>
         {sheet?.kind === 'create' && (
           <FormScopeContext.Provider value={sheetForms}>
@@ -480,6 +493,7 @@ function Main({ config }: { config: PublicConfigDto }) {
         online={online !== false}
         syncedAt={data?.syncedAt ?? null}
         pending={myPending?.pending ?? []}
+        newVersion={newVersion}
         onClose={() => setSyncOpen(false)}
       />
       {/* Refus non lus : affichés jusqu'à « Compris » (HL23). */}
@@ -514,14 +528,22 @@ function eraseContent() {
   }
 }
 
-/** Accueil hors connexion : logotype, contenu, puis la langue (ticket 05). */
+/**
+ * Accueil hors connexion : logotype, contenu, puis la langue (ticket 05), et
+ * « version x » en bas de l'écran (ADR-0031, décision 3).
+ */
 function Welcome({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const styles = useStyles(makeStyles);
+  const ui = useUiStyles();
   return (
-    <View style={styles.signedOut}>
-      <Logotype large />
-      {children}
-      <LanguageSelector />
+    <View style={styles.container}>
+      <View style={styles.signedOut}>
+        <Logotype large />
+        {children}
+        <LanguageSelector />
+      </View>
+      <Text style={[ui.muted, styles.version]}>{t('app.installedVersion', { number: APP_VERSION })}</Text>
     </View>
   );
 }
@@ -572,11 +594,18 @@ const makeStyles = ({ colors, space, radius, text, fonts, shadows }: AppTheme) =
   segmentTextSelected: { fontFamily: fonts.semibold, fontSize: text.body },
   signedOut: { flex: 1, justifyContent: 'center', gap: space[4], padding: space[6] },
   tagline: { color: colors.muted, fontSize: text.sectionTitle },
+  version: { textAlign: 'center', paddingBottom: space[4] },
   waitingTitle: { fontFamily: fonts.semibold, fontSize: text.sectionTitle },
-  fab: {
+  bottom: {
     position: 'absolute',
+    left: space[4],
     right: space[4],
     bottom: space[6],
+    alignItems: 'flex-end',
+    gap: space[3],
+  },
+  newVersion: { alignSelf: 'stretch', boxShadow: shadows.shadowPopover },
+  fab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],

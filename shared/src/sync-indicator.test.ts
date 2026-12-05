@@ -12,7 +12,22 @@ test('compteur : créations en attente plus refus non lus (HL22)', () => {
   assert.deepEqual(syncIndicator({ online: true, pending: 0, unreadRefusals: 1 }), { state: 'online', count: 1 });
 });
 
+test('nouvelle version : nuage et compteur à 1 si elle est seule à signaler (HL22)', () => {
+  assert.deepEqual(syncIndicator({ online: true, pending: 0, unreadRefusals: 0, newVersion: true }), {
+    state: 'online',
+    count: 1,
+  });
+});
+
+test('nouvelle version avec des créations en attente : elle compte 1 de plus (choix du 05.12.2026)', () => {
+  assert.deepEqual(syncIndicator({ online: true, pending: 2, unreadRefusals: 0, newVersion: true }), {
+    state: 'online',
+    count: 3,
+  });
+});
+
 test('en ligne, sans rien à signaler : pas de pastille (HL22)', () => {
+  assert.equal(syncIndicator({ online: true, pending: 0, unreadRefusals: 0, newVersion: false }), null);
   assert.equal(syncIndicator({ online: true, pending: 0, unreadRefusals: 0 }), null);
 });
 

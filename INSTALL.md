@@ -381,9 +381,87 @@ obtient une sauvegarde obtient aussi ces secrets : protégez les sauvegardes
 comme le fichier `.env`. Ce risque est
 accepté (ADR-0029).
 
+## 9. APK du mobile (Android)
+
+Les BA installent ACTA mobile à partir d'un APK Android, téléchargé à l'adresse
+publique fixe `https://monappli.exemple.ch/mobile/acta.apk`. Cet APK ne parle
+qu'au serveur de production. Il se construit sur le poste de développement
+Windows, sans compte Expo ni EAS. Outils du poste : `mobile/AGENTS.md`.
+
+**À faire seulement pour une version qui change le mobile** (code de `mobile/`,
+ou de `shared/` qu'il utilise). L'APK porte le numéro de la version déployée
+par `deployer.sh`. Le mobile annonce une nouvelle version quand l'APK publié a
+un numéro plus élevé que le sien (ADR-0031).
+
+### 9.1 Construire et déposer l'APK
+
+Sur le poste de développement, dans Git Bash, une fois la version validée :
+
+1. Construire l'APK, avec le numéro de la version à déployer (25 minutes la
+   première fois, quelques minutes ensuite) :
+
+   ```bash
+   bash scripts/construire-apk.sh 1.6.0
+   ```
+
+   Le script signe l'APK avec la clé de signature (9.2). Il s'arrête si
+   l'identifiant obtenu n'est pas `fr.socle_eagtasq.acta_mobile`, ou si la
+   signature n'est pas celle de la clé. L'APK sort dans
+   `mobile/android/app/build/outputs/apk/release/app-release.apk`.
+2. La responsable fonctionnelle installe cet APK sur un téléphone Android et le
+   valide avant le déploiement (copie sur le téléphone :
+   `scripts/copier-apk-telephone.ps1 -Name acta.apk`, voir `mobile/AGENTS.md`).
+3. Déployer la version (§ 4), puis déposer l'APK et son numéro sur le serveur :
+
+   ```bash
+   SSH=/c/Windows/System32/OpenSSH/ssh.exe bash scripts/publier-apk.sh <hôte ssh> monappli 1.6.0
+   ```
+
+   Le script relit dans l'APK son identifiant et son numéro, puis les dépose
+   dans `/opt/applications/monappli/apk/` : `acta.apk` et `version.txt`. Ce
+   dossier est hors de l'image et n'appartient pas au dépôt Git : il est
+   conservé d'un déploiement à l'autre. L'API le lit à chaque demande, sans
+   redémarrage. Si Docker a créé ce dossier avant le premier dépôt, il
+   appartient à `root` : `sudo chown "$USER" /opt/applications/monappli/apk`.
+4. Vérifier : `https://monappli.exemple.ch/mobile/acta.apk` se télécharge, et
+   `https://monappli.exemple.ch/api/config` donne `"latestApkVersion":"1.6.0"`.
+
+Après une construction de l'APK, `mobile/android/` est celui de l'APK. Pour
+revenir à l'application de développement « ACTA dev » :
+`cd mobile && npx expo prebuild --platform android --clean`.
+
+Redéployer une version plus ancienne du serveur ne touche pas à l'APK publié.
+Un APK défectueux se corrige par un nouvel APK, avec un numéro plus élevé.
+
+### 9.2 Clé de signature
+
+Android n'installe une nouvelle version par-dessus l'ancienne que si elle est
+signée par **la même clé**. Cette clé est créée une seule fois, sur le poste de
+développement, hors du dépôt :
+
+```bash
+bash scripts/construire-apk.sh --creer-cle
+```
+
+Elle est rangée dans `%USERPROFILE%\.acta-mobile\` (ou `$ACTA_CLE_DIR`) :
+- `acta-release.p12` : la clé ;
+- `signature.properties` : son mot de passe et son alias.
+
+**Sauvegarde, par la responsable fonctionnelle**, aussitôt après la création :
+dans son gestionnaire de mots de passe, une entrée « Clé de signature ACTA
+mobile » qui contient le mot de passe (ligne `storePassword`), l'alias (`acta`)
+et le fichier `acta-release.p12` en pièce jointe. Pour un nouveau poste,
+recopier les deux fichiers dans `%USERPROFILE%\.acta-mobile\`.
+
+Ne jamais relancer `--creer-cle` si la clé existe (le script refuse de la
+remplacer). **Une clé perdue** empêche de mettre à jour l'application : chaque
+BA devrait désinstaller ACTA mobile avant d'installer la nouvelle version, ce
+qui efface du téléphone ses créations en attente, non envoyées.
+
 ## Mettre à jour
 
 Pour chaque nouvelle version : `APPLICATIONS_DIR=/opt/applications ./deployer.sh monappli <version>`.
+Si la version change le mobile, construire et déposer aussi l'APK (§ 9).
 Si `keycloak/realm.json` a changé dans la version, recopiez-le dans le socle,
 réappliquez-le, puis redémarrez l'API (à la première application, le script
 ajoute aussi au `.env` le secret du compte technique `api-admin`, qui sert aux

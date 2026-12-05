@@ -38,6 +38,10 @@ développement « ACTA dev » (`fr.socle_eagtasq.acta_mobile.dev`, schéma
 `acta://`), qui charge le code depuis le serveur de développement du PC.
 Sans `APP_VARIANT=production`, `app.config.ts` produit cette application ;
 avec, l'APK des BA « ACTA » (`fr.socle_eagtasq.acta_mobile`, HL32).
+L'APK des BA se construit seulement par `bash scripts/construire-apk.sh <version>`
+(signature, numéro gravé, serveur de production) et se publie par
+`scripts/publier-apk.sh` : `INSTALL.md` § 9. Il régénère `android/` pour l'APK ;
+avant de reconstruire « ACTA dev », relancer `npx expo prebuild --platform android --clean`.
 
 Outils du poste (déjà installés le 04.12.2026, variables d'utilisateur) :
 JDK 17 Microsoft (`JAVA_HOME`), SDK Android en ligne de commande sans Android

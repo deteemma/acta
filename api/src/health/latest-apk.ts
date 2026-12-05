@@ -1,9 +1,24 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseApkVersion } from '@app/shared';
 
 /** Fichier qui porte le numéro, à côté de `acta.apk`, hors de l'image. */
 const APK_VERSION_FILE = 'version.txt';
+/** Dernier APK publié, servi à `/mobile/acta.apk` (HL30). */
+export const APK_FILE = 'acta.apk';
+
+/** Dernier APK publié, à télécharger (HL30) : son chemin et sa taille ; null si aucun n'est déposé. */
+export async function latestApkFile(apkDir: string | undefined): Promise<{ path: string; size: number } | null> {
+  if (!apkDir) return null;
+  const path = join(apkDir, APK_FILE);
+  try {
+    const file = await stat(path);
+    return file.isFile() ? { path, size: file.size } : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
 
 /**
  * Numéro du dernier APK publié (ADR-0031, décision 4), lu à chaque demande :

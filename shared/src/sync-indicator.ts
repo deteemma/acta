@@ -11,20 +11,24 @@ export interface SyncIndicator {
  * Pastille de l'en-tête, ou null s'il n'y a rien à signaler (HL22) :
  * - hors ligne : « Hors ligne » ;
  * - en ligne, avec des créations en attente ou un refus non lu : « En ligne » ;
- * - le compteur additionne créations en attente et refus non lus.
+ * - en ligne, avec une nouvelle version à annoncer (HL33) : « En ligne » ;
+ * - le compteur additionne créations en attente et refus non lus, et compte 1
+ *   pour une nouvelle version (choix de la responsable du 05.12.2026).
  * Tant que le réseau n'est pas connu (`null`), le téléphone n'est pas dit hors ligne.
- * La nouvelle version (ticket 17) s'y ajoutera.
  */
 export function syncIndicator({
   online,
   pending,
   unreadRefusals,
+  newVersion = false,
 }: {
   online: boolean | null;
   pending: number;
   unreadRefusals: number;
+  /** Une nouvelle version est à annoncer (`newMobileVersion`). */
+  newVersion?: boolean;
 }): SyncIndicator | null {
-  const count = pending + unreadRefusals;
+  const count = pending + unreadRefusals + (newVersion ? 1 : 0);
   if (online === false) return { state: 'offline', count };
   return count > 0 ? { state: 'online', count } : null;
 }

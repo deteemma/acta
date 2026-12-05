@@ -8,3 +8,35 @@ export function parseApkVersion(content: string): string | null {
   const version = content.trim();
   return /^\d+\.\d+\.\d+$/.test(version) ? version : null;
 }
+
+/**
+ * Numéro de la nouvelle version à annoncer sur le mobile (HL33, ADR-0031,
+ * décisions 5 et 6), ou null. Seulement avec du réseau, hors « version local »,
+ * et si le dernier APK publié a un numéro plus élevé que celui de l'application.
+ *
+ * @param installed numéro gravé dans l'application, ou « local »
+ * @param latest numéro du dernier APK publié, lu au serveur ; null si aucun
+ * @param online réseau présent ; null tant qu'il n'est pas connu
+ */
+export function newMobileVersion({
+  installed,
+  latest,
+  online,
+}: {
+  installed: string;
+  latest: string | null;
+  online: boolean | null;
+}): string | null {
+  if (online !== true || latest === null) return null;
+  const mine = versionParts(installed);
+  const published = versionParts(latest);
+  if (!mine || !published) return null;
+  const differs = published.findIndex((part, i) => part !== mine[i]);
+  return differs >= 0 && published[differs]! > mine[differs]! ? latest : null;
+}
+
+/** [majeur, mineur, correctif] d'un numéro X.Y.Z ; null pour « local » ou un numéro illisible. */
+function versionParts(version: string): number[] | null {
+  const parsed = parseApkVersion(version);
+  return parsed === null ? null : parsed.split('.').map(Number);
+}
