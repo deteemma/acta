@@ -6,11 +6,11 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import { type AdmissionDto, buildOfflineCopy, deliveredTicketTypes, type PublicConfigDto } from '@app/shared';
+import { buildOfflineCopy, deliveredTicketTypes, pluralForm, type PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { ActionSheet } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
@@ -19,9 +19,10 @@ import { describeError, I18nProvider, LanguageSelector, useI18n } from './src/i1
 import { Initiatives } from './src/Initiatives';
 import { MyActions } from './src/MyActions';
 import { useOnline } from './src/network';
+import { eraseStoredCopy } from './src/offline-store';
 import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
-import { getAccessToken, tokenSubject } from './src/session';
+import { getAccessToken, keepAdmission, renewAccessToken } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
 import { EmptyState, SheetModal, Text, useUiStyles } from './src/ui';
 import { FormScopeContext, useFormScope } from './src/unsaved-changes';
@@ -52,20 +53,41 @@ function Root() {
   const ui = useUiStyles();
   const [config, setConfig] = useState<PublicConfigDto | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const online = useOnline();
 
+  // Configuration lue à l'ouverture, ou la dernière gardée sur le téléphone ;
+  // si aucune ne l'est encore, relue au retour du réseau.
   useEffect(() => {
-    fetchPublicConfig().then(setConfig, setError);
-  }, []);
+    if (config || online === false) return;
+    fetchPublicConfig().then(
+      (c) => {
+        setError(null);
+        setConfig(c);
+      },
+      setError,
+    );
+  }, [config, online]);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
-      {error != null && (
-        <Text style={ui.error}>
-          {error instanceof ApiError ? t('app.configUnavailable', { status: error.status }) : String(error)}
-        </Text>
+      {!config && online === false ? (
+        // Première ouverture, sans connexion et sans réseau (HL27).
+        <View style={styles.signedOut}>
+          <Logotype large />
+          <Text style={styles.tagline}>{t('app.tagline')}</Text>
+          <Text style={ui.error}>{t('offline.signInNeedsNetwork')}</Text>
+          <LanguageSelector />
+        </View>
+      ) : (
+        error != null &&
+        !config && (
+          <Text style={ui.error}>
+            {error instanceof ApiError ? t('app.configUnavailable', { status: error.status }) : String(error)}
+          </Text>
+        )
       )}
-      {!config && error == null && <ActivityIndicator />}
+      {!config && error == null && online !== false && <ActivityIndicator />}
       {config && <Main config={config} />}
     </SafeAreaView>
   );
@@ -76,19 +98,24 @@ type Tab = 'actions' | 'initiatives';
 type OpenSheet = { kind: 'create' } | { kind: 'action'; initiativeId: string; actionId: string };
 
 function Main({ config }: { config: PublicConfigDto }) {
-  const { t, linkAccount, unlinkAccount } = useI18n();
+  const { t, locale, linkAccount, unlinkAccount } = useI18n();
   const styles = useStyles(makeStyles);
   const ui = useUiStyles();
   const theme = useTheme();
-  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId);
-  const api = useMemo(() => createApi(getAccessToken), []);
+  const online = useOnline();
+  const isOnline = online === true;
+  // Créations en attente gardées sur le téléphone : elles arrivent au ticket 15.
+  const pendingCount = 0;
+  // Contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12) ;
+  // les créations en attente s'y ajoutent au ticket 15.
+  const eraseContent = eraseStoredCopy;
+  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
+  const api = useMemo(() => createApi(getAccessToken, renewAccessToken), []);
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   // Échec de la lecture de l'admission.
   const [loadError, setLoadError] = useState<unknown>(null);
-  const online = useOnline();
-  const isOnline = online === true;
   const closeSheet = () => setSheet(null);
   // Modifications non enregistrées (ticket 15) : la feuille, et sous elle l'écran en cours.
   const screenForms = useFormScope();
@@ -106,14 +133,37 @@ function Main({ config }: { config: PublicConfigDto }) {
     return () => subscription.remove();
   }, [screenForms]);
 
-  // Admission lue à la connexion (ADR-0026) : sans elle, rien d'autre n'est demandé à l'API.
-  // Rattachée à sa session : après une reconnexion, l'ancienne ne vaut plus.
-  const [read, setRead] = useState<{ session: unknown; admission: AdmissionDto } | null>(null);
-  const session = auth.session;
+  // Un autre utilisateur se connecte alors que des créations attendent : avertissement (HL26).
+  const pendingSwitch = auth.pendingSwitch;
   useEffect(() => {
-    if (session) api.admission().then((admission) => setRead({ session, admission }), setLoadError);
-  }, [session, api]);
-  const admission = session && read?.session === session ? read.admission : null;
+    if (!pendingSwitch) return;
+    const { count, confirm, cancel } = pendingSwitch;
+    Alert.alert(
+      t('offline.eraseTitle'),
+      t(`offline.eraseMessage.${pluralForm(locale, count)}`, { count }),
+      [
+        { text: t('common.cancel'), style: 'cancel', onPress: cancel },
+        { text: t('offline.eraseConfirm'), style: 'destructive', onPress: confirm },
+      ],
+      // Toucher hors de la fenêtre ou le bouton retour valent « Annuler ».
+      { cancelable: true, onDismiss: cancel },
+    );
+    // La langue changée pendant l'avertissement ne le rouvre pas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSwitch]);
+
+  // Connecté : connexion gardée (HL8). Session expirée : son contenu est caché (HL10).
+  const owner = auth.state === 'signedIn' ? (auth.kept?.owner ?? null) : null;
+  // Admission (ADR-0026) relue à l'ouverture et au retour du réseau, et gardée
+  // pour rouvrir sans réseau ; sans elle, rien d'autre n'est demandé à l'API.
+  useEffect(() => {
+    if (!owner || !isOnline) return;
+    api.admission().then((admission) => {
+      setLoadError(null);
+      return keepAdmission(owner, admission);
+    }, setLoadError);
+  }, [owner, isOnline, api]);
+  const admission = owner ? (auth.kept?.admission ?? null) : null;
   const admitted = admission?.status === 'admitted';
 
   useEffect(() => {
@@ -123,7 +173,7 @@ function Main({ config }: { config: PublicConfigDto }) {
 
   // Données du téléphone (ADR-0030) : mes actions, les initiatives, le BABOK et
   // les types de tickets, lus à l'API et gardés en copie pour le hors-ligne.
-  const phone = usePhoneData(api, admitted && session ? tokenSubject(session.accessToken) : null, online);
+  const phone = usePhoneData(api, admitted ? owner : null, online);
   // Hors ligne, on montre ce que garde la copie, même si la réponse complète est encore en mémoire (HL3, HL7).
   const data = phone.data && !isOnline ? buildOfflineCopy(phone.data) : phone.data;
   const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
@@ -136,15 +186,34 @@ function Main({ config }: { config: PublicConfigDto }) {
     }
   };
 
-  if (!auth.session) {
-    // Accueil : logotype, accroche, connexion, langue (comme sur le web, ticket 05).
+  if (auth.loading) return <ActivityIndicator />;
+
+  if (!owner) {
+    // Accueil : logotype, accroche, connexion, langue (comme sur le web, ticket 05) ;
+    // après une session expirée, son message (HL28).
+    const expired = auth.state === 'expired';
+    const canSignIn = auth.ready && isOnline && !pendingSwitch;
     return (
       <View style={styles.signedOut}>
         <Logotype large />
-        <Text style={styles.tagline}>{t('app.tagline')}</Text>
+        {expired ? (
+          <>
+            <Text style={styles.waitingTitle} accessibilityRole="header">
+              {t('offline.sessionExpired')}
+            </Text>
+            <Text>{t('offline.sessionExpiredHint')}</Text>
+            {pendingCount > 0 && (
+              <Text>{t(`offline.pendingAfterSignIn.${pluralForm(locale, pendingCount)}`, { count: pendingCount })}</Text>
+            )}
+          </>
+        ) : (
+          <Text style={styles.tagline}>{t('app.tagline')}</Text>
+        )}
+        {/* Sans réseau, la connexion est impossible (HL27). */}
+        {online === false && <Text style={ui.error}>{t('offline.signInNeedsNetwork')}</Text>}
         <Pressable
-          style={[ui.primary, !auth.ready && ui.primaryDisabled]}
-          disabled={!auth.ready}
+          style={[ui.primary, !canSignIn && ui.primaryDisabled]}
+          disabled={!canSignIn}
           onPress={() => void auth.login()}
           accessibilityRole="button"
         >
@@ -157,6 +226,10 @@ function Main({ config }: { config: PublicConfigDto }) {
   }
 
   if (!admission) {
+    // Connecté, admission jamais lue, et pas de réseau : rien encore sur le téléphone (HL27).
+    if (online === false) {
+      return <EmptyState icon={CloudOff} title={t('offline.emptyTitle')} hint={t('offline.emptyHint')} />;
+    }
     return loadError != null ? (
       <Text style={[ui.error, styles.padded]}>{describeError(t, loadError)}</Text>
     ) : (

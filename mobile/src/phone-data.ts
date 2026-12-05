@@ -42,6 +42,9 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
   // État rattaché à son utilisateur : celui d'un autre ne s'affiche pas.
   const [state, setState] = useState<Shown & { sub: string | null }>({ ...NOTHING, sub: null });
   const owner = useRef<Owner | null>(null);
+  // Copie effacée par la déconnexion, jusqu'à la connexion suivante. Une session
+  // expirée cache la copie sans l'effacer (HL10).
+  const erased = useRef(false);
   // Réseau au dernier passage ; null : ouverture, ou nouvelle connexion.
   const wasOnline = useRef<boolean | null>(null);
 
@@ -59,6 +62,7 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
     owner.current = current;
     wasOnline.current = null;
     if (!current) return;
+    erased.current = false;
     loadStoredCopy(current.sub).then(
       // Un rafraîchissement a pu aboutir avant la lecture du fichier : il prime.
       (copy) => update(current, (shown) => ({ data: shown.data ?? copy, loaded: true })),
@@ -90,7 +94,7 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
       await storeCopy(buildOfflineCopy(response)).catch(() => undefined);
       // Déconnexion pendant l'écriture : la copie écrite ne doit pas rester. Après
       // une reconnexion, le rafraîchissement de la nouvelle connexion la remplace.
-      if (owner.current == null) eraseStoredCopy();
+      if (erased.current) eraseStoredCopy();
     } catch (e) {
       update(current, () => ({ error: e }));
     } finally {
@@ -107,6 +111,7 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
 
   const erase = useCallback(() => {
     owner.current = null;
+    erased.current = true;
     eraseStoredCopy();
     setState({ ...NOTHING, sub: null });
   }, []);

@@ -226,6 +226,18 @@ const fr = {
   'offline.initiativeForm': 'La création d’une initiative demande du réseau.',
   'offline.emptyTitle': 'Rien sur ce téléphone pour l’instant',
   'offline.emptyHint': 'Vos actions et vos initiatives se chargeront au retour du réseau.',
+  // Connexion gardée sur le mobile (HL26 à HL28), textes du ticket 06 du hors-ligne mobile.
+  'offline.signInNeedsNetwork': 'La connexion demande du réseau. Réessayez une fois connecté à Internet.',
+  'offline.sessionExpired': 'Votre session a expiré',
+  'offline.sessionExpiredHint': 'Reconnectez-vous pour retrouver vos actions.',
+  'offline.pendingAfterSignIn.one': '{count} action attend d’être envoyée : elle partira après votre reconnexion.',
+  'offline.pendingAfterSignIn.other': '{count} actions attendent d’être envoyées : elles partiront après votre reconnexion.',
+  'offline.eraseTitle': 'Effacer les données de l’utilisateur précédent ?',
+  'offline.eraseMessage.one':
+    'Ce téléphone garde {count} action d’un autre utilisateur, qui n’a pas été envoyée. Si vous continuez, elle sera effacée définitivement.',
+  'offline.eraseMessage.other':
+    'Ce téléphone garde {count} actions d’un autre utilisateur, qui n’ont pas été envoyées. Si vous continuez, elles seront effacées définitivement.',
+  'offline.eraseConfirm': 'Effacer et continuer',
   'actions.section': 'Actions',
   'actions.sectionEmpty': 'Aucune action dans cette initiative.',
   'actions.new': 'Nouvelle action',
@@ -1719,6 +1731,17 @@ const en: Record<MessageKey, string> = {
   'offline.initiativeForm': 'Creating an initiative requires a network connection.',
   'offline.emptyTitle': 'Nothing on this phone yet',
   'offline.emptyHint': 'Your actions and initiatives will load when the network is back.',
+  'offline.signInNeedsNetwork': 'Signing in requires a network connection. Try again once you are online.',
+  'offline.sessionExpired': 'Your session has expired',
+  'offline.sessionExpiredHint': 'Sign in again to get your actions back.',
+  'offline.pendingAfterSignIn.one': '{count} action is waiting to be sent: it will go after you sign in again.',
+  'offline.pendingAfterSignIn.other': '{count} actions are waiting to be sent: they will go after you sign in again.',
+  'offline.eraseTitle': 'Erase the previous user’s data?',
+  'offline.eraseMessage.one':
+    'This phone holds {count} action from another user that has not been sent. If you continue, it will be permanently erased.',
+  'offline.eraseMessage.other':
+    'This phone holds {count} actions from another user that have not been sent. If you continue, they will be permanently erased.',
+  'offline.eraseConfirm': 'Erase and continue',
   'actions.section': 'Actions',
   'actions.sectionEmpty': 'No actions in this initiative.',
   'actions.new': 'New action',
@@ -2984,6 +3007,15 @@ export function englishTermTooltip(locale: Locale, key: MessageKey): string | un
 }
 
 /** Libellé traduit ; les `{nom}` sont remplacés par les paramètres. */
+/**
+ * Forme d'un libellé qui donne un nombre (clés `….one` et `….other`) : en
+ * français, 0 et 1 s'écrivent au singulier ; en anglais, 1 seulement.
+ */
+export function pluralForm(locale: Locale, count: number): 'one' | 'other' {
+  if (locale === 'fr') return count < 2 ? 'one' : 'other';
+  return count === 1 ? 'one' : 'other';
+}
+
 export function translate(
   locale: Locale,
   key: MessageKey,

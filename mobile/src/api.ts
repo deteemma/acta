@@ -15,16 +15,24 @@ import { API_URL } from './config';
 
 export { ApiError };
 
-export function createApi(getToken: () => string) {
+/**
+ * @param getToken jeton d'accès valable, renouvelé au besoin
+ * @param renewToken renouvellement forcé, après un 401 ; il rejette si la session a expiré (HL10)
+ */
+export function createApi(getToken: () => Promise<string>, renewToken: () => Promise<string>) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const response = await fetch(`${API_URL}/api${path}`, {
-      ...init,
-      headers: {
-        // Fastify refuse un corps JSON vide (ex. DELETE) : en-tête seulement si corps.
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        Authorization: `Bearer ${getToken()}`,
-      },
-    });
+    const send = (token: string) =>
+      fetch(`${API_URL}/api${path}`, {
+        ...init,
+        headers: {
+          // Fastify refuse un corps JSON vide (ex. DELETE) : en-tête seulement si corps.
+          ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    let response = await send(await getToken());
+    // Jeton refusé avant son expiration : une seule nouvelle tentative, avec un jeton renouvelé.
+    if (response.status === 401) response = await send(await renewToken());
     if (!response.ok) throw new ApiError(response.status, await response.text());
     return (response.status === 204 ? undefined : await response.json()) as T;
   }

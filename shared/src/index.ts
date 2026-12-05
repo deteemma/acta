@@ -24,6 +24,7 @@ export * from './pages.js';
 export * from './page-revisions.js';
 export * from './mobile-release.js';
 export * from './offline-copy.js';
+export * from './offline-session.js';
 export * from './page-images.js';
 export * from './references.js';
 export * from './requirement-statuses.js';

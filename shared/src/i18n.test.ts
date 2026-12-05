@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { englishTermTooltip, pickLocale, translate } from './i18n.js';
+import { englishTermTooltip, pickLocale, pluralForm, translate } from './i18n.js';
+
+test('le pluriel s’accorde selon la langue : 0 et 1 au singulier en français, 1 seul en anglais', () => {
+  assert.deepEqual([0, 1, 2].map((n) => pluralForm('fr', n)), ['one', 'one', 'other']);
+  assert.deepEqual([0, 1, 2].map((n) => pluralForm('en', n)), ['other', 'one', 'other']);
+});
 
 test('la langue proposée est la première langue préférée disponible', () => {
   assert.equal(pickLocale(['de-CH', 'en-GB', 'fr-FR']), 'en');
