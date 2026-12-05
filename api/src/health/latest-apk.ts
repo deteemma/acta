@@ -4,7 +4,7 @@ import { parseApkVersion } from '@app/shared';
 
 /** Fichier qui porte le numéro, à côté de `acta.apk`, hors de l'image. */
 const APK_VERSION_FILE = 'version.txt';
-/** Dernier APK publié, servi à `/mobile/acta.apk` (HL30). */
+/** Dernier APK publié, servi à `LATEST_APK_PATH` (HL30). */
 export const APK_FILE = 'acta.apk';
 
 /** Dernier APK publié, à télécharger (HL30) : son chemin et sa taille ; null si aucun n'est déposé. */

@@ -1,3 +1,6 @@
+/** Adresse publique fixe du dernier APK publié, sur le serveur ACTA (HL30). */
+export const LATEST_APK_PATH = '/mobile/acta.apk';
+
 /**
  * Numéro du dernier APK publié (ADR-0031, décision 4), lu dans le fichier
  * déposé à côté de l'APK : celui d'une version de `deployer.sh`, sans le

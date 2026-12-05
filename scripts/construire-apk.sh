@@ -8,11 +8,12 @@
 #
 # Clé de signature hors du dépôt : $ACTA_CLE_DIR (par défaut ~/.acta-mobile),
 # fichiers acta-release.p12 et signature.properties (mot de passe et alias).
-# Serveur visé : $ACTA_API_URL (par défaut le serveur de production).
+# Serveur visé : le serveur de production seul (HL29).
 # L'APK sort dans mobile/android/app/build/outputs/apk/release/app-release.apk.
 set -euo pipefail
 
-API_URL="${ACTA_API_URL:-https://acta.socle-eagtasq.fr}"
+# Le seul serveur que vise l'APK des BA (HL29).
+API_URL='https://acta.socle-eagtasq.fr'
 CLE_DIR="${ACTA_CLE_DIR:-$HOME/.acta-mobile}"
 CLE="$CLE_DIR/acta-release.p12"
 PROPRIETES="$CLE_DIR/signature.properties"
@@ -47,7 +48,10 @@ VERSION="$1"
   echo "Clé de signature introuvable dans $CLE_DIR : la restaurer depuis la sauvegarde (INSTALL.md)." >&2
   exit 1
 }
-propriete() { grep -E "^$1=" "$PROPRIETES" | cut -d= -f2-; }
+propriete() {
+  grep -E "^$1=" "$PROPRIETES" | cut -d= -f2- | grep . ||
+    { echo "$1 manque dans $PROPRIETES : le restaurer depuis la sauvegarde (INSTALL.md)." >&2; return 1; }
+}
 MOT_DE_PASSE="$(propriete storePassword)"
 ALIAS="$(propriete keyAlias)"
 

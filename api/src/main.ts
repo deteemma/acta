@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { createReadStream, existsSync } from 'node:fs';
-import { ATTACHMENT_MAX_BYTES, PAGE_SAVE_WITH_IMAGES_TYPE } from '@app/shared';
+import { ATTACHMENT_MAX_BYTES, LATEST_APK_PATH, PAGE_SAVE_WITH_IMAGES_TYPE } from '@app/shared';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
   fastify.addContentTypeParser(PAGE_SAVE_WITH_IMAGES_TYPE, (_request, payload, done) => done(null, payload));
   // Dernier APK publié, à une adresse publique fixe, sans connexion (HL30, ADR-0031,
   // décision 4) ; lu à chaque demande : un APK déposé se télécharge sans redémarrer.
-  fastify.get(`/mobile/${APK_FILE}`, async (_request, reply) => {
+  fastify.get(LATEST_APK_PATH, async (_request, reply) => {
     const apk = await latestApkFile(config.apkDir);
     if (!apk) return reply.status(404).type('text/plain; charset=utf-8').send('Aucun APK publié.');
     return reply

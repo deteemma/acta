@@ -26,8 +26,10 @@ fichier, l'APK, à l'adresse que vous a transmise la responsable d'ACTA :
 5. Ouvrez « ACTA » et connectez-vous avec votre compte ACTA habituel. La
    connexion demande du réseau.
 
-Le numéro de la version installée s'affiche en bas de l'écran de connexion, et
-dans la feuille « Synchronisation » (pastille en haut de l'écran).
+Le numéro de la version installée s'affiche en bas de l'écran de connexion. Il
+figure aussi dans la feuille « Synchronisation », qui s'ouvre par la pastille
+en haut de l'écran quand celle-ci est affichée (sans réseau, avec des actions
+en attente d'envoi, ou quand une nouvelle version est disponible).
 
 ### Installer une nouvelle version
 
@@ -68,8 +70,9 @@ synchronisation, dont la date figure dans la feuille « Synchronisation ».
 - la mise à jour de la copie : les changements faits ailleurs n'apparaissent
   qu'au retour du réseau.
 
-Sans réseau, la pastille « Hors ligne » s'affiche en haut de l'écran, et les
-fonctions qui demandent du réseau restent visibles mais grisées.
+Sans réseau, la pastille « Hors ligne » s'affiche en haut de l'écran. La
+création d'une initiative et le filtre sur une initiative archivée restent
+visibles, mais grisés, avec une phrase d'explication.
 
 ## 3. Les créations en attente
 

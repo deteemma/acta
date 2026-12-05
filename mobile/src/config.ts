@@ -1,4 +1,4 @@
-import type { PublicConfigDto } from '@app/shared';
+import { LATEST_APK_PATH, type PublicConfigDto } from '@app/shared';
 import { File, Paths } from 'expo-file-system';
 import { ApiError } from './api-error';
 
@@ -13,7 +13,7 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://acta.localho
 export const APP_VERSION = process.env.EXPO_PUBLIC_APP_VERSION || 'local';
 
 /** Adresse publique fixe du dernier APK publié (HL30). */
-export const APK_URL = `${API_URL}/mobile/acta.apk`;
+export const APK_URL = `${API_URL}${LATEST_APK_PATH}`;
 
 /** Dernière configuration lue, pour rouvrir l'application sans réseau (HL8). */
 const KEPT = 'public-config.json';

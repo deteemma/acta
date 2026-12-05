@@ -8,8 +8,9 @@ chemin_natif() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else e
 
 # Outil des « build-tools » Android les plus récents (aapt2, apksigner…).
 outil_android() {
-  local dossier
-  dossier="$(ls -d "${ANDROID_HOME:?ANDROID_HOME absent (mobile/AGENTS.md)}"/build-tools/*/ | sort -V | tail -n1)"
+  local dossier candidat sdk="${ANDROID_HOME:?ANDROID_HOME absent (mobile/AGENTS.md)}"
+  if command -v cygpath > /dev/null; then sdk="$(cygpath -u "$sdk")"; fi
+  dossier="$(ls -d "$sdk"/build-tools/*/ | sort -V | tail -n1)"
   for candidat in "$dossier$1.exe" "$dossier$1.bat" "$dossier$1"; do
     [ -f "$candidat" ] && { echo "$candidat"; return; }
   done

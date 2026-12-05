@@ -397,8 +397,8 @@ un numéro plus élevé que le sien (ADR-0031).
 
 Sur le poste de développement, dans Git Bash, une fois la version validée :
 
-1. Construire l'APK, avec le numéro de la version à déployer (25 minutes la
-   première fois, quelques minutes ensuite) :
+1. Construire l'APK, avec le numéro de la version à déployer (environ un quart
+   d'heure) :
 
    ```bash
    bash scripts/construire-apk.sh 1.6.0
@@ -409,8 +409,9 @@ Sur le poste de développement, dans Git Bash, une fois la version validée :
    signature n'est pas celle de la clé. L'APK sort dans
    `mobile/android/app/build/outputs/apk/release/app-release.apk`.
 2. La responsable fonctionnelle installe cet APK sur un téléphone Android et le
-   valide avant le déploiement (copie sur le téléphone :
-   `scripts/copier-apk-telephone.ps1 -Name acta.apk`, voir `mobile/AGENTS.md`).
+   valide avant le déploiement. Copie sur le téléphone branché en USB (outil
+   PowerShell, voir `mobile/AGENTS.md`) :
+   `& scripts\copier-apk-telephone.ps1 -Apk mobile\android\app\build\outputs\apk\release\app-release.apk -Name acta.apk`.
 3. Déployer la version (§ 4), puis déposer l'APK et son numéro sur le serveur :
 
    ```bash
@@ -421,8 +422,7 @@ Sur le poste de développement, dans Git Bash, une fois la version validée :
    dans `/opt/applications/monappli/apk/` : `acta.apk` et `version.txt`. Ce
    dossier est hors de l'image et n'appartient pas au dépôt Git : il est
    conservé d'un déploiement à l'autre. L'API le lit à chaque demande, sans
-   redémarrage. Si Docker a créé ce dossier avant le premier dépôt, il
-   appartient à `root` : `sudo chown "$USER" /opt/applications/monappli/apk`.
+   redémarrage.
 4. Vérifier : `https://monappli.exemple.ch/mobile/acta.apk` se télécharge, et
    `https://monappli.exemple.ch/api/config` donne `"latestApkVersion":"1.6.0"`.
 

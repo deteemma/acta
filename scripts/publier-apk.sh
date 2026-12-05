@@ -12,7 +12,7 @@
 # $SSH choisit le client ssh (sur le poste Windows, celui de Windows, INSTALL.md).
 set -euo pipefail
 
-[ $# -eq 3 ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ $# -eq 3 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 HOTE="$1"
 APPLICATION="$2"
 VERSION="$3"
@@ -22,6 +22,8 @@ APK="$RACINE/mobile/android/app/build/outputs/apk/release/app-release.apk"
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version invalide : attendu X.Y.Z (ex. 1.6.0)." >&2; exit 1; }
 [[ "$APPLICATION" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Nom d'application invalide : $APPLICATION" >&2; exit 1; }
+# Un hôte qui commence par « - » serait lu par ssh comme une option.
+[[ "$HOTE" =~ ^[A-Za-z0-9_.@-]+$ && "$HOTE" != -* ]] || { echo "Hôte ssh invalide : $HOTE" >&2; exit 1; }
 [ -f "$APK" ] || { echo "APK introuvable : $APK (scripts/construire-apk.sh)." >&2; exit 1; }
 # L'APK doit être celui des BA, et de cette version : identifiant et numéro relus dans l'APK.
 # shellcheck source=apk-identite.sh
@@ -38,10 +40,11 @@ echo "== Dépôt de l'APK $VERSION sur $HOTE ($(du -h "$APK" | cut -f1))"
 # Base64 : l'entrée binaire de ssh.exe sous Git Bash corrompt les données.
 # L'APK remplace l'ancien d'un coup (mv), puis le numéro : jamais de numéro sans son APK.
 base64 -w0 "$APK" | "$SSH" -o BatchMode=yes "$HOTE" "set -e
-  mkdir -p $DOSSIER
-  base64 -d > $DOSSIER/acta.apk.part
-  [ \"\$(sha256sum $DOSSIER/acta.apk.part | cut -d' ' -f1)\" = $EMPREINTE ] || { echo 'APK altéré pendant le transfert.' >&2; exit 1; }
-  mv $DOSSIER/acta.apk.part $DOSSIER/acta.apk
-  echo $VERSION > $DOSSIER/version.txt.part
-  mv $DOSSIER/version.txt.part $DOSSIER/version.txt
-  echo \"• \$(cat $DOSSIER/version.txt) publié dans $DOSSIER\""
+  D=\"$DOSSIER\"
+  mkdir -p \"\$D\"
+  base64 -d > \"\$D/acta.apk.part\"
+  [ \"\$(sha256sum \"\$D/acta.apk.part\" | cut -d' ' -f1)\" = $EMPREINTE ] || { echo 'APK altéré pendant le transfert.' >&2; exit 1; }
+  mv \"\$D/acta.apk.part\" \"\$D/acta.apk\"
+  echo $VERSION > \"\$D/version.txt.part\"
+  mv \"\$D/version.txt.part\" \"\$D/version.txt\"
+  echo \"• \$(cat \"\$D/version.txt\") publié dans \$D\""

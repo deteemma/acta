@@ -44,3 +44,10 @@ Points d'interprétation, à confirmer :
 2. Le message en bas de l'écran ne se ferme pas : il reste tant que la nouvelle version n'est pas installée. Il n'apparaît que sur l'écran principal, pas sur l'écran de connexion.
 3. « Télécharger » ouvre l'adresse de l'APK dans le navigateur du téléphone.
 4. Numéro de la prochaine version : 1.6.0.
+5. Pastille avec une nouvelle version seule : nuage, « En ligne » et compteur à 1 (le libellé est celui des autres cas en ligne).
+
+### 05.12.2026 — Revue
+
+Corrigé : aide de `publier-apk.sh`, hôte ssh refusé s'il commence par « - », chemins distants entre guillemets, message si `signature.properties` est incomplet, adresse de l'APK partagée (`LATEST_APK_PATH`, `shared/`), plus de serveur au choix pour l'APK (HL29). `INSTALL.md` : commande de copie sur le téléphone complète, durée, phrase sans source retirée. Guide : la feuille « Synchronisation » ne s'ouvre que si la pastille est affichée ; seules deux fonctions sont grisées hors ligne (HL24).
+
+À trancher par la responsable : l'APK ne parle qu'à la production (HL29), encore en 1.5.0, sans l'API des tickets 12 à 16. Valider l'APK avant le déploiement (HL34) ne peut donc pas éprouver les créations en attente ni l'annonce de version.
