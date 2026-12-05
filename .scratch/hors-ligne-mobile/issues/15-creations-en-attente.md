@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — API : création sans doublon, raisons de refus et dernier APK publié ; 14 — Connexion gardée sans réseau
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 05.12.2026)
 
 Règles : [spécification](../spec.md) HL15 à HL21, HL23 ; [ticket 05](05-creation-rapide-hors-ligne.md), dont le point 8 est remplacé par HL20 ; maquette du [ticket 06](06-maquette-etat-hors-ligne.md) ; glossaire « Création en attente ».
 
@@ -22,7 +22,7 @@ Règles : [spécification](../spec.md) HL15 à HL21, HL23 ; [ticket 05](05-creat
 - [x] Fenêtre « {n} action non créée » (HL23) : chaque refus avec « « {titre} » · {initiative} » et sa raison, puis le nombre d'actions envoyées. Elle reste affichée jusqu'à « Compris ». Les refus non lus sont gardés pour le compteur de la pastille (ticket 16).
 - [x] Écran de session expirée et fenêtre d'un autre utilisateur : le nombre de créations en attente s'affiche (HL26, HL28).
 - [x] Textes en français et en anglais, pluriels accordés.
-- [ ] Validation dans l'application de développement (HL34) : plusieurs créations en mode avion, retour du réseau, puis un refus provoqué (initiative archivée sur le web entre-temps). Image Docker reconstruite si l'API est touchée.
+- [x] Validation dans l'application de développement (HL34) : plusieurs créations en mode avion, retour du réseau, puis un refus provoqué (initiative archivée sur le web entre-temps). Image Docker reconstruite si l'API est touchée.
 
 ## Commentaires
 
@@ -57,3 +57,9 @@ Corrigé :
 Laissé tel quel :
 - **403 sans motif** : il signifie « rôle passé à lecteur » (HL20). L'API répond aussi 403 sans motif à une personne qui n'est plus admise (ADR-0026), mais une admission accordée ne se retire pas aujourd'hui : ce cas ne peut pas toucher une création en attente. Si un retrait d'admission venait à exister, il faudrait le distinguer.
 - **Ordre d'envoi** : par l'heure de saisie, comme le ticket le demande, et non par l'ordre de la liste ; les deux ne diffèrent que si l'horloge du téléphone est reculée entre deux saisies.
+
+### 05.12.2026 — Validation par la responsable fonctionnelle
+
+- Les neuf points d'interprétation sont acceptés.
+- Validé dans la variante autonome d'« ACTA dev », construite avec ce code : créations en mode avion, retour du réseau, refus provoqué par l'archivage d'une initiative sur le web.
+- Ticket validé.
