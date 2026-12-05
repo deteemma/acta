@@ -1,7 +1,7 @@
 // Éléments d'interface communs aux écrans des actions. Couleurs, police et
 // espacements du thème (refonte du design, ticket 06).
 import { type BabokElementDto, babokEnglishName, babokSectionLabel, type Locale, type StatusTone } from '@app/shared';
-import { type LucideIcon, X } from 'lucide-react-native';
+import { Clock, type LucideIcon, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
 import { Modal, Pressable, Text as RNText, SafeAreaView, ScrollView, StyleSheet, type TextProps, View } from 'react-native';
 import { useI18n } from './i18n';
@@ -112,6 +112,19 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
     >
       <View style={[ui.badgeDot, { backgroundColor: colors.color }]} />
       <Text style={[ui.badgeText, { color: colors.color }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Marque « En attente d'envoi » d'une création en attente, à la place de la référence (HL17, maquette du ticket 06). */
+export function PendingMark() {
+  const { t } = useI18n();
+  const ui = useUiStyles();
+  const colors = useTheme().tone('attention');
+  return (
+    <View style={[ui.badge, { backgroundColor: colors.background }]}>
+      <Clock color={colors.color} size={12} strokeWidth={2} />
+      <Text style={[ui.badgeText, { color: colors.color }]}>{t('pending.mark')}</Text>
     </View>
   );
 }

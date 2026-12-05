@@ -1,12 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keptSessionAfterSignIn, keptSessionState, readKeptSession, signInOutcome } from './offline-session.js';
+import {
+  keptSessionAfterSignIn,
+  keptSessionState,
+  memberFromClaims,
+  readKeptSession,
+  signInOutcome,
+} from './offline-session.js';
 
 const kept = {
   owner: 'alice',
   refreshToken: 'jeton-hors-ligne',
   tokenEndpoint: 'https://auth.exemple.test/token',
   admission: null,
+  member: null,
 };
 
 test('jeton hors ligne gardé : ouverture directe, sans écran de connexion (HL8)', () => {
@@ -33,14 +40,32 @@ test('utilisateur précédent inconnu (téléphone vide, ou connexion gardée il
 test('reconnexion du même utilisateur : sa dernière admission reste gardée jusqu’à la relecture', () => {
   const admitted = { status: 'admitted' } as const;
   const previous = { ...kept, refreshToken: null, admission: admitted };
-  assert.deepEqual(keptSessionAfterSignIn(previous, 'alice', 'nouveau', 'https://t'), {
+  assert.deepEqual(keptSessionAfterSignIn(previous, 'alice', 'nouveau', 'https://t', null), {
     owner: 'alice',
     refreshToken: 'nouveau',
     tokenEndpoint: 'https://t',
     admission: admitted,
+    member: null,
   });
-  assert.equal(keptSessionAfterSignIn(previous, 'bob', 'nouveau', 'https://t').admission, null);
-  assert.equal(keptSessionAfterSignIn(null, 'bob', 'nouveau', 'https://t').admission, null);
+  assert.equal(keptSessionAfterSignIn(previous, 'bob', 'nouveau', 'https://t', null).admission, null);
+  assert.equal(keptSessionAfterSignIn(null, 'bob', 'nouveau', 'https://t', null).admission, null);
+});
+
+test('nom de l’utilisateur gardé avec la connexion, comme l’API le lit dans le jeton : responsable des créations en attente (HL17)', () => {
+  const member = memberFromClaims({ sub: 'alice', email: 'alice@exemple.test', name: 'Alice Martin', preferred_username: 'alice' });
+  assert.deepEqual(member, { userId: 'alice', email: 'alice@exemple.test', displayName: 'Alice Martin' });
+  assert.deepEqual(memberFromClaims({ sub: 'bob', preferred_username: 'bob.durand' }), {
+    userId: 'bob',
+    email: null,
+    displayName: 'bob.durand',
+  });
+  assert.equal(memberFromClaims({ name: 'Sans sub' }), null);
+  assert.deepEqual(keptSessionAfterSignIn(null, 'alice', 'nouveau', 'https://t', member).member, member);
+});
+
+test('connexion gardée avant que le nom ne le soit : relue sans nom', () => {
+  const beforeThisTicket = { owner: 'alice', refreshToken: 'jeton', tokenEndpoint: 'https://t', admission: null };
+  assert.equal(readKeptSession(JSON.stringify(beforeThisTicket))?.member, null);
 });
 
 test('reconnexion du même utilisateur : la copie et les créations en attente restent (HL10)', () => {

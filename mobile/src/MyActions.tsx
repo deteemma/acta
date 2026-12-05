@@ -22,10 +22,11 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles } from './theme';
-import { babokLabel, Chip, EmptyState, formatDate, StatusBadge, Text, useUiStyles } from './ui';
+import { babokLabel, Chip, EmptyState, formatDate, PendingMark, StatusBadge, Text, useUiStyles } from './ui';
 
 export function MyActions({
   actions,
+  pendingIds,
   initiatives,
   ticketTypes,
   babok,
@@ -34,7 +35,10 @@ export function MyActions({
   onRefresh,
   onOpen,
 }: {
+  /** Actions du téléphone, créations en attente comprises (HL17). */
   actions: ActionDto[];
+  /** Identifiants des créations en attente. */
+  pendingIds: ReadonlySet<string>;
   initiatives: InitiativeDto[];
   ticketTypes: TicketTypeDto[];
   babok: BabokDto | null;
@@ -101,9 +105,17 @@ export function MyActions({
             onPress={() => onOpen(item)}
             accessibilityRole="button"
           >
-            <Text style={styles.itemTitle}>
-              <Text style={ui.code}>{item.reference}</Text> {item.title}
-            </Text>
+            {pendingIds.has(item.id) ? (
+              // Création en attente : la marque à la place de la référence (HL17).
+              <View style={styles.pendingTitle}>
+                <PendingMark />
+                <Text style={[styles.itemTitle, styles.shrink]}>{item.title}</Text>
+              </View>
+            ) : (
+              <Text style={styles.itemTitle}>
+                <Text style={ui.code}>{item.reference}</Text> {item.title}
+              </Text>
+            )}
             <View style={styles.meta}>
               <Text style={ui.code}>{item.initiative.code}</Text>
               <Text style={ui.code}>{item.dueDate ? formatDate(locale, item.dueDate) : t('action.noDueDate')}</Text>
@@ -143,6 +155,8 @@ const makeStyles = ({ colors, space, radius, text, fonts }: AppTheme) =>
     first: { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
     last: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
     itemTitle: { fontFamily: fonts.medium, fontSize: text.sectionTitle },
+    pendingTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+    shrink: { flexShrink: 1 },
     meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
     footer: { marginTop: space[3] },
     list: { paddingBottom: 96 },

@@ -1,6 +1,8 @@
 // Création rapide d'une action (ticket 17) : initiative, titre, tâche BABOK.
 // Initiatives proposées, tâche présélectionnée et validation viennent de
 // @app/shared, comme sur le web ; le responsable est la personne qui crée.
+// Même formulaire hors ligne : l'action est alors gardée comme création en
+// attente, sans tâche suggérée (spécification hors-ligne HL15, HL16).
 import {
   ACTION_TITLE_MAX_LENGTH,
   type ActionDto,
@@ -10,13 +12,17 @@ import {
   createActionSchema,
   findBabokElement,
   type InitiativeDto,
+  type PendingCreation,
+  sendFailureOutcome,
   suggestTasks,
   tasksOfKnowledgeArea,
 } from '@app/shared';
+import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { type Api, ApiError } from './api';
 import { describeError, useI18n } from './i18n';
+import { sendFailure } from './pending-store';
 import { type AppTheme, useStyles, useTheme } from './theme';
 import { babokLabel, Chip, Sheet, Text, useUiStyles } from './ui';
 import { useUnsavedForm } from './unsaved-changes';
@@ -25,13 +31,20 @@ export function QuickActionSheet({
   api,
   babok,
   initiatives,
+  online,
   onCreated,
+  onPending,
   onClose,
 }: {
   api: Api;
   babok: BabokDto | null;
+  /** Initiatives des données du téléphone : hors ligne, celles de la copie (HL16). */
   initiatives: InitiativeDto[];
+  /** Réseau présent ; null tant qu'il n'est pas connu. */
+  online: boolean | null;
   onCreated: (action: ActionDto) => void;
+  /** Création gardée sur le téléphone, sans réseau ou faute de réseau (HL15) ; rejette si elle n'a pas pu l'être. */
+  onPending: (creation: PendingCreation) => Promise<void>;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -50,15 +63,17 @@ export function QuickActionSheet({
   // Erreur gardée telle quelle pour suivre un changement de langue.
   const [failure, setFailure] = useState<unknown>(null);
 
+  // Aucune tâche n'est suggérée hors ligne : elle se choisit dans le BABOK (HL16).
+  const suggesting = online === true;
   useEffect(() => {
-    if (!chosenInitiative) return;
+    if (!chosenInitiative || !suggesting) return;
     api.listActions(chosenInitiative).then(
       (actions) => setLoadedActions({ initiativeId: chosenInitiative, hasActions: actions.length > 0 }),
       setFailure,
     );
-  }, [api, chosenInitiative]);
+  }, [api, chosenInitiative, suggesting]);
 
-  const hasActions = loadedActions?.initiativeId === chosenInitiative ? loadedActions.hasActions : null;
+  const hasActions = suggesting && loadedActions?.initiativeId === chosenInitiative ? loadedActions.hasActions : null;
   const suggestions = hasActions == null ? [] : suggestTasks({ kind: 'initiative', hasActions });
   const taskId = chosenTask ?? suggestions[0]?.taskId ?? '';
   // L'initiative et la tâche proposées font partie des valeurs de départ, même si elles arrivent après l'ouverture.
@@ -74,16 +89,40 @@ export function QuickActionSheet({
   async function create(): Promise<boolean> {
     // Même schéma de validation que l'API (@app/shared).
     const parsed = createActionSchema.safeParse({ title, taskId });
-    if (!parsed.success || !chosenInitiative) {
+    const initiative = editable.find((i) => i.id === chosenInitiative);
+    if (!parsed.success || !initiative) {
       setFailure({ invalid: true });
       return false;
     }
     setSaving(true);
+    // Identifiant donné par le téléphone : un second envoi de la même création est reconnu (HL18).
+    const id = randomUUID();
+    // Avec du réseau, la création part aussitôt, et un refus s'affiche ici, comme avant (HL15).
+    if (online !== false) {
+      try {
+        onCreated(await api.createAction(initiative.id, { ...parsed.data, id }));
+        return true;
+      } catch (e) {
+        if (sendFailureOutcome(sendFailure(e)).kind === 'refused') {
+          setFailure(e instanceof ApiError && e.status === 400 && !e.refusal ? { invalid: true } : e);
+          setSaving(false);
+          return false;
+        }
+        // Échec faute de réseau (ou serveur indisponible, HL18) : l'action est gardée sur le téléphone.
+      }
+    }
     try {
-      onCreated(await api.createAction(chosenInitiative, parsed.data));
+      await onPending({
+        id,
+        // Code et nom au moment de la saisie (HL17).
+        initiative: { id: initiative.id, code: initiative.code, name: initiative.name },
+        title: parsed.data.title,
+        taskId: parsed.data.taskId,
+        savedAt: new Date().toISOString(),
+      });
       return true;
     } catch (e) {
-      setFailure(e instanceof ApiError && e.status === 400 && !e.refusal ? { invalid: true } : e);
+      setFailure(e);
       setSaving(false);
       return false;
     }

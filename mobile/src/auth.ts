@@ -19,6 +19,7 @@ import {
   renewAccessToken,
   startSession,
   subscribeSession,
+  tokenMember,
   tokenSubject,
 } from './session';
 
@@ -105,7 +106,13 @@ export function useLogin(
           return;
         }
         const previous = getSession().kept ?? null;
-        const next = keptSessionAfterSignIn(previous, sub, token.refreshToken, discovery.tokenEndpoint);
+        const next = keptSessionAfterSignIn(
+          previous,
+          sub,
+          token.refreshToken,
+          discovery.tokenEndpoint,
+          tokenMember(token.accessToken),
+        );
         const begin = (erase: boolean) => {
           try {
             // Le contenu du précédent est effacé avant tout chargement (HL12).

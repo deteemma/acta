@@ -1,6 +1,7 @@
 // Connexion gardée sur le mobile (spécification hors-ligne HL8 à HL14, HL26 à
 // HL28) : ce que devient le contenu du téléphone quand quelqu'un se connecte.
 import type { AdmissionDto } from './access-requests.js';
+import type { MemberNameDto } from './schemas.js';
 
 /** Connexion gardée sur le téléphone (HL8), d'une relance à l'autre. */
 export interface KeptSession {
@@ -12,6 +13,30 @@ export interface KeptSession {
   tokenEndpoint: string;
   /** Dernière admission lue (ADR-0026), pour rouvrir sans réseau ; null si pas encore lue. */
   admission: AdmissionDto | null;
+  /**
+   * Nom de l'utilisateur, lu dans son jeton : responsable des créations en
+   * attente (HL17) ; null s'il n'est pas encore connu (connexion gardée avant).
+   */
+  member: MemberNameDto | null;
+}
+
+/**
+ * Nom d'un utilisateur d'après les informations de son jeton, comme l'API les
+ * lit (oidc-verifier.service.ts) ; null sans `sub`.
+ */
+export function memberFromClaims(claims: {
+  sub?: unknown;
+  email?: unknown;
+  name?: unknown;
+  preferred_username?: unknown;
+}): MemberNameDto | null {
+  if (typeof claims.sub !== 'string') return null;
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  return {
+    userId: claims.sub,
+    email: text(claims.email),
+    displayName: text(claims.name) ?? text(claims.preferred_username),
+  };
 }
 
 /** Connexion gardée, relue ; null si rien n'est gardé ou si elle est illisible. */
@@ -28,7 +53,7 @@ export function readKeptSession(stored: string | null): KeptSession | null {
     typeof kept.owner === 'string' &&
     (kept.refreshToken === null || typeof kept.refreshToken === 'string') &&
     typeof kept.tokenEndpoint === 'string';
-  return valid ? { ...(kept as KeptSession), admission: kept!.admission ?? null } : null;
+  return valid ? { ...(kept as KeptSession), admission: kept!.admission ?? null, member: kept!.member ?? null } : null;
 }
 
 /**
@@ -73,6 +98,7 @@ export function keptSessionAfterSignIn(
   owner: string,
   refreshToken: string,
   tokenEndpoint: string,
+  member: MemberNameDto | null,
 ): KeptSession {
-  return { owner, refreshToken, tokenEndpoint, admission: previous?.owner === owner ? previous.admission : null };
+  return { owner, refreshToken, tokenEndpoint, admission: previous?.owner === owner ? previous.admission : null, member };
 }

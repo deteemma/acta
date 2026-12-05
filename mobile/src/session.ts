@@ -1,7 +1,7 @@
 // Connexion en cours, partagée par l'API et les écrans : la connexion gardée
 // sur le téléphone (HL8) et le jeton d'accès, renouvelé par le jeton hors ligne
 // quand il a expiré (5 min, ticket 09 du hors-ligne mobile).
-import type { AdmissionDto, KeptSession } from '@app/shared';
+import { type AdmissionDto, type KeptSession, memberFromClaims } from '@app/shared';
 import { refreshAsync, TokenError, type TokenResponse } from 'expo-auth-session';
 import { eraseKeptSession, loadKeptSession, storeKeptSession } from './kept-session-store';
 
@@ -129,9 +129,12 @@ async function renew(): Promise<string> {
     // Déconnexion ou autre connexion pendant le renouvellement : sa réponse ne sert plus.
     if (!sameSession()) throw new SessionExpiredError();
     access = { token: token.accessToken, expiresAt: accessExpiresAt(token) };
-    if (token.refreshToken && token.refreshToken !== current.refreshToken) {
-      await updateKept(current, { refreshToken: token.refreshToken });
-    }
+    // Nouveau jeton hors ligne, ou nom de l'utilisateur (pas encore gardé, ou changé).
+    const change: Partial<KeptSession> = {};
+    if (token.refreshToken && token.refreshToken !== current.refreshToken) change.refreshToken = token.refreshToken;
+    const member = tokenMember(token.accessToken);
+    if (member && JSON.stringify(member) !== JSON.stringify(current.member)) change.member = member;
+    if (Object.keys(change).length > 0) await updateKept(current, change);
     return access.token;
   } catch (e) {
     if (e instanceof TokenError && e.code === 'invalid_grant' && sameSession()) {
@@ -143,13 +146,22 @@ async function renew(): Promise<string> {
   }
 }
 
-/** Utilisateur d'un jeton (`sub`), lu sans réseau ; null si le jeton est illisible. */
-export function tokenSubject(token: string): string | null {
+/** Informations d'un jeton, lues sans réseau ; vide si le jeton est illisible. */
+function tokenClaims(token: string): Record<string, unknown> {
   try {
     const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { sub } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as { sub?: unknown };
-    return typeof sub === 'string' ? sub : null;
+    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as unknown;
+    return claims != null && typeof claims === 'object' ? (claims as Record<string, unknown>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
+
+/** Utilisateur d'un jeton (`sub`), lu sans réseau ; null si le jeton est illisible. */
+export function tokenSubject(token: string): string | null {
+  const { sub } = tokenClaims(token);
+  return typeof sub === 'string' ? sub : null;
+}
+
+/** Nom de l'utilisateur d'un jeton, responsable des créations en attente (HL17). */
+export const tokenMember = (token: string) => memberFromClaims(tokenClaims(token));

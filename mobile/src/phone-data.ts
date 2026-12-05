@@ -1,7 +1,8 @@
 // Données présentées par le mobile : la dernière réponse de l'API, ou à défaut
 // la copie locale (ADR-0030, HL2 à HL7). La copie est remplacée en entier à
 // l'ouverture si le réseau est là, au retour du réseau, en tirant l'écran et
-// après chaque création réussie, jamais à intervalle régulier (HL4).
+// après chaque création réussie, jamais à intervalle régulier (HL4) ; les
+// créations en attente partent avant chaque remplacement.
 import { buildOfflineCopy, type OfflineCopy } from '@app/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from './api';
@@ -37,8 +38,16 @@ interface Owner {
 /**
  * @param sub utilisateur connecté et admis (`sub` du jeton), null sinon
  * @param online réseau présent ; null tant qu'il n'est pas connu
+ * @param sendPending envoie les créations en attente de cet utilisateur, avant chaque remplacement de la copie (HL4)
  */
-export function usePhoneData(api: Api, sub: string | null, online: boolean | null): PhoneData {
+export function usePhoneData(
+  api: Api,
+  sub: string | null,
+  online: boolean | null,
+  sendPending: (sub: string) => Promise<void>,
+): PhoneData {
+  const sendPendingRef = useRef(sendPending);
+  sendPendingRef.current = sendPending;
   // État rattaché à son utilisateur : celui d'un autre ne s'affiche pas.
   const [state, setState] = useState<Shown & { sub: string | null }>({ ...NOTHING, sub: null });
   const owner = useRef<Owner | null>(null);
@@ -71,6 +80,9 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
     if (!current) return;
     update(current, () => ({ refreshing: true }));
     try {
+      // Les créations en attente partent d'abord, pour que la copie les contienne (HL4, HL19).
+      await sendPendingRef.current(current.sub);
+      if (owner.current !== current) return;
       const [actions, initiatives, babok, ticketTypes] = await Promise.all([
         api.listMyActions(),
         api.listInitiatives(),

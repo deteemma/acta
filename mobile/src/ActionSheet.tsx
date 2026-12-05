@@ -18,11 +18,12 @@ import type { Api } from './api';
 import { describeError, useI18n } from './i18n';
 import { RichText } from './RichText';
 import { type AppTheme, useStyles } from './theme';
-import { babokLabel, formatDate, formatDateTime, Sheet, StatusBadge, Text, useUiStyles } from './ui';
+import { babokLabel, formatDate, formatDateTime, PendingMark, Sheet, StatusBadge, Text, useUiStyles } from './ui';
 
 export function ActionSheet({
   api,
   actions,
+  pendingIds,
   babok,
   ticketTypes,
   online,
@@ -31,8 +32,10 @@ export function ActionSheet({
   onClose,
 }: {
   api: Api;
-  /** Actions des données du téléphone, où la fiche est cherchée d'abord. */
+  /** Actions des données du téléphone, créations en attente comprises, où la fiche est cherchée d'abord. */
   actions: ActionDto[];
+  /** Identifiants des créations en attente. */
+  pendingIds: ReadonlySet<string>;
   babok: BabokDto | null;
   ticketTypes: TicketTypeDto[];
   online: boolean;
@@ -53,31 +56,56 @@ export function ActionSheet({
   }, [api, missing, initiativeId, actionId]);
 
   const action = known ?? (fetched?.id === actionId ? fetched : null);
+  const pending = action != null && pendingIds.has(action.id);
 
   return (
     <Sheet
       kicker={
-        action && (
+        action &&
+        (pending ? (
+          t('action.kicker')
+        ) : (
           <>
             {t('action.kicker')} <Text style={ui.code}>{action.reference}</Text>
           </>
-        )
+        ))
       }
       title={action ? action.title : t('common.loading')}
       badges={
         action && (
-          <StatusBadge
-            tone={ticketStatusTone(ticketTypes, 'action', action.status)}
-            label={ticketStatusLabel(ticketTypes, 'action', action.status, locale)}
-          />
+          <>
+            {pending && <PendingMark />}
+            <StatusBadge
+              tone={ticketStatusTone(ticketTypes, 'action', action.status)}
+              label={ticketStatusLabel(ticketTypes, 'action', action.status, locale)}
+            />
+          </>
         )
       }
       onClose={onClose}
     >
       {!action && error != null && <Text style={ui.error}>{describeError(t, error)}</Text>}
       {!action && missing && error == null && <ActivityIndicator />}
-      {action && <ActionDetails action={action} babok={babok} />}
+      {action && (pending ? <PendingDetails action={action} babok={babok} /> : <ActionDetails action={action} babok={babok} />)}
     </Sheet>
+  );
+}
+
+/**
+ * Fiche d'une création en attente : ce qui a été saisi (HL17). L'initiative
+ * garde le code et le nom du moment de la saisie ; le statut de départ est
+ * dans les badges. Rien ne s'y modifie.
+ */
+function PendingDetails({ action, babok }: { action: ActionDto; babok: BabokDto | null }) {
+  const { t, locale } = useI18n();
+  const ui = useUiStyles();
+  const task = babok && findBabokElement(babok, action.taskId);
+  return (
+    <View style={ui.card}>
+      <Field label={t('action.initiative')} value={`${action.initiative.code} · ${action.initiative.name}`} />
+      <Field label={t('action.task')} value={task ? babokLabel(task, locale) : action.taskId} />
+      <Field label={t('action.assignee')} value={memberName(action.assignee)} />
+    </View>
   );
 }
 

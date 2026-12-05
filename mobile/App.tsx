@@ -6,11 +6,21 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import { buildOfflineCopy, deliveredTicketTypes, pluralForm, type PublicConfigDto } from '@app/shared';
+import { buildOfflineCopy, deliveredTicketTypes, pendingActions, pluralForm, type PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  ToastAndroid,
+  View,
+} from 'react-native';
 import { ActionSheet } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
@@ -20,8 +30,17 @@ import { Initiatives } from './src/Initiatives';
 import { MyActions } from './src/MyActions';
 import { useOnline } from './src/network';
 import { eraseStoredCopy } from './src/offline-store';
+import {
+  acknowledgePendingRefusals,
+  erasePendingCreations,
+  keepPendingCreation,
+  loadPendingCreations,
+  sendPendingCreations,
+  usePendingCreations,
+} from './src/pending-store';
 import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
+import { RefusalsDialog } from './src/RefusalsDialog';
 import { getAccessToken, keepAdmission, renewAccessToken } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
 import { EmptyState, SheetModal, Text, useUiStyles } from './src/ui';
@@ -112,12 +131,26 @@ function Main({ config }: { config: PublicConfigDto }) {
   const theme = useTheme();
   const online = useOnline();
   const isOnline = online === true;
-  // Créations en attente gardées sur le téléphone : elles arrivent au ticket 15.
-  const pendingCount = 0;
-  // Le contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12),
-  // est la copie ; les créations en attente s'y ajoutent au ticket 15.
-  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseStoredCopy);
+  // Créations en attente gardées sur le téléphone (HL15 à HL21), relues à l'ouverture.
+  useEffect(() => {
+    void loadPendingCreations();
+  }, []);
+  const stored = usePendingCreations();
+  // Celles de l'utilisateur dont le téléphone garde le contenu : annoncées sur l'écran
+  // de session expirée (HL28) et avant la connexion d'un autre utilisateur (HL26).
+  const pendingCount = stored?.pending.length ?? 0;
+  // Le contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12) :
+  // la copie et les créations en attente.
+  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
   const api = useMemo(() => createApi(getAccessToken, renewAccessToken), []);
+  // Envoi des créations en attente, avant chaque remplacement de la copie (HL4, HL19).
+  const sendPending = useCallback(
+    (sub: string) =>
+      sendPendingCreations(sub, (creation) =>
+        api.createAction(creation.initiative.id, { id: creation.id, title: creation.title, taskId: creation.taskId }),
+      ),
+    [api],
+  );
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
@@ -181,14 +214,29 @@ function Main({ config }: { config: PublicConfigDto }) {
 
   // Données du téléphone (ADR-0030) : mes actions, les initiatives, le BABOK et
   // les types de tickets, lus à l'API et gardés en copie pour le hors-ligne.
-  const phone = usePhoneData(api, admitted ? owner : null, online);
+  const phone = usePhoneData(api, admitted ? owner : null, online, sendPending);
   // Hors ligne, on montre ce que garde la copie, même si la réponse complète est encore en mémoire (HL3, HL7).
   const data = phone.data && !isOnline ? buildOfflineCopy(phone.data) : phone.data;
   const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
-  // Déconnexion : la copie est effacée avec la connexion (HL11).
+  // Mes créations en attente, dans « Mes actions » à leur place habituelle, avec moi comme responsable (HL17).
+  const mine = owner && stored?.owner === owner ? stored : null;
+  const myActions = useMemo(() => {
+    if (!data || !owner) return [];
+    const me =
+      auth.kept?.member ??
+      data.actions.find((a) => a.assignee.userId === owner)?.assignee ?? { userId: owner, email: null, displayName: null };
+    const { userId, email, displayName } = me;
+    return [...data.actions, ...pendingActions(mine, data.actions, { userId, email, displayName })];
+  }, [data, owner, mine, auth.kept?.member]);
+  const pendingIds = useMemo(() => new Set(mine?.pending.map((p) => p.id)), [mine]);
+  // Déconnexion : la copie et les créations en attente sont effacées avec la connexion (HL11).
   const logout = () => {
     try {
-      phone.erase();
+      try {
+        erasePendingCreations();
+      } finally {
+        phone.erase();
+      }
     } finally {
       auth.logout();
     }
@@ -312,7 +360,8 @@ function Main({ config }: { config: PublicConfigDto }) {
             )
           ) : tab === 'actions' ? (
             <MyActions
-              actions={data.actions}
+              actions={myActions}
+              pendingIds={pendingIds}
               initiatives={data.initiatives}
               ticketTypes={ticketTypes}
               babok={data.babok}
@@ -352,10 +401,17 @@ function Main({ config }: { config: PublicConfigDto }) {
               api={api}
               babok={data?.babok ?? null}
               initiatives={data?.initiatives ?? []}
+              online={online}
               onCreated={(action) => {
                 // Création réussie : la copie est remplacée (HL4).
                 void phone.refresh();
                 setSheet({ kind: 'action', initiativeId: action.initiative.id, actionId: action.id });
+              }}
+              onPending={async (creation) => {
+                // Gardée sur le téléphone, puis retour à « Mes actions », où elle figure (HL15, HL17).
+                await keepPendingCreation(owner, creation);
+                closeSheet();
+                showMessage(t('pending.saved'));
               }}
               onClose={leaveSheet}
             />
@@ -364,7 +420,8 @@ function Main({ config }: { config: PublicConfigDto }) {
         {sheet?.kind === 'action' && (
           <ActionSheet
             api={api}
-            actions={data?.actions ?? []}
+            actions={myActions}
+            pendingIds={pendingIds}
             babok={data?.babok ?? null}
             ticketTypes={ticketTypes}
             online={isOnline}
@@ -374,8 +431,27 @@ function Main({ config }: { config: PublicConfigDto }) {
           />
         )}
       </SheetModal>
+      {/* Refus non lus : affichés jusqu'à « Compris » (HL23). */}
+      {mine && mine.refused.length > 0 && (
+        <RefusalsDialog refused={mine.refused} sent={mine.sent} onAcknowledge={acknowledgePendingRefusals} />
+      )}
     </View>
   );
+}
+
+/** Message bref en bas de l'écran (Android, HL29), comme dans la maquette du ticket 06. */
+function showMessage(message: string) {
+  if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.LONG);
+  else Alert.alert(message);
+}
+
+/** Efface tout le contenu du téléphone : les créations en attente et la copie (autre utilisateur, HL12). */
+function eraseContent() {
+  try {
+    erasePendingCreations();
+  } finally {
+    eraseStoredCopy();
+  }
 }
 
 /** Accueil hors connexion : logotype, contenu, puis la langue (ticket 05). */
