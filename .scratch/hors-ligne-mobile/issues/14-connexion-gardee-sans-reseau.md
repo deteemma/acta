@@ -4,7 +4,7 @@
 
 **Blocked by:** 13 — Copie locale et consultation hors ligne
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 05.12.2026)
 
 Règles : [spécification](../spec.md) HL8 à HL14, HL26, HL27 (connexion sans réseau), HL28 ; [ticket 09](09-sessions-keycloak-hors-ligne.md) ; [ticket 10](10-connexion-sans-reseau.md) ; maquette du [ticket 06](06-maquette-etat-hors-ligne.md).
 
@@ -18,7 +18,7 @@ Règles : [spécification](../spec.md) HL8 à HL14, HL26, HL27 (connexion sans r
 - [x] Connexion d'un autre utilisateur (`sub` différent) : effacement du contenu du précédent avant tout chargement (HL12). La fenêtre d'avertissement HL26 s'affiche s'il reste des créations en attente, et « Annuler » ramène à l'écran de connexion sans connecter personne.
 - [x] Déconnexion volontaire : jeton, copie et créations en attente effacés (HL11).
 - [x] Textes en français et en anglais, tels que fixés au ticket 06.
-- [ ] Validation dans l'application de développement (HL34) : relance en mode avion, session expirée (forcée depuis Keycloak), changement d'utilisateur.
+- [x] Validation dans l'application de développement (HL34) : relance en mode avion, session expirée (forcée depuis Keycloak), changement d'utilisateur.
 
 ## Commentaires
 
@@ -54,3 +54,11 @@ Corrigé :
 Laissé tel quel :
 - le nom `owner` de la connexion gardée reprend celui de la copie (ticket 13), pour l'utilisateur à qui appartient le contenu du téléphone, et non le rôle Propriétaire d'une initiative ;
 - configuration illisible au serveur avec du réseau, sans configuration gardée : nouvel essai au prochain retour du réseau seulement.
+
+### 05.12.2026 — Validation par la responsable fonctionnelle
+
+- Les six points d'interprétation sont acceptés.
+- « ACTA dev » charge son code depuis le PC : en mode avion, elle ne démarre pas (« failed to connect »). La relance sans réseau ne se valide donc pas avec elle. Une variante autonome d'« ACTA dev » a été construite pour l'occasion (`./gradlew assembleRelease`, même paquet et même clé de débogage, code intégré), puis installée par-dessus.
+- Un premier essai avait ramené l'écran d'accueil : le téléphone chargeait le code d'un ancien serveur de développement, lancé dans une session précédente. Avec la variante autonome, qui contient le code de ce ticket, tout fonctionne.
+- Validés : connexion, relance avec réseau, relance en mode avion, retour du réseau, session expirée forcée depuis Keycloak, reconnexion, autre utilisateur, déconnexion volontaire.
+- Ticket validé.
