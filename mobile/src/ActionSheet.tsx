@@ -18,7 +18,7 @@ import type { Api } from './api';
 import { describeError, useI18n } from './i18n';
 import { RichText } from './RichText';
 import { type AppTheme, useStyles } from './theme';
-import { babokLabel, formatDate, formatDateTime, PendingMark, Sheet, StatusBadge, Text, useUiStyles } from './ui';
+import { babokLabel, formatDate, formatDateTime, initiativeLabel, PendingMark, Sheet, StatusBadge, Text, useUiStyles } from './ui';
 
 export function ActionSheet({
   api,
@@ -102,7 +102,7 @@ function PendingDetails({ action, babok }: { action: ActionDto; babok: BabokDto 
   const task = babok && findBabokElement(babok, action.taskId);
   return (
     <View style={ui.card}>
-      <Field label={t('action.initiative')} value={`${action.initiative.code} · ${action.initiative.name}`} />
+      <Field label={t('action.initiative')} value={initiativeLabel(action.initiative)} />
       <Field label={t('action.task')} value={task ? babokLabel(task, locale) : action.taskId} />
       <Field label={t('action.assignee')} value={memberName(action.assignee)} />
     </View>

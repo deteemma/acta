@@ -21,10 +21,10 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { type Api, ApiError } from './api';
+import { sendFailure } from './api-error';
 import { describeError, useI18n } from './i18n';
-import { sendFailure } from './pending-store';
 import { type AppTheme, useStyles, useTheme } from './theme';
-import { babokLabel, Chip, Sheet, Text, useUiStyles } from './ui';
+import { babokLabel, Chip, initiativeLabel, Sheet, Text, useUiStyles } from './ui';
 import { useUnsavedForm } from './unsaved-changes';
 
 export function QuickActionSheet({
@@ -139,7 +139,7 @@ export function QuickActionSheet({
             {editable.map((i) => (
               <Chip
                 key={i.id}
-                label={`${i.code} · ${i.name}`}
+                label={initiativeLabel(i)}
                 selected={chosenInitiative === i.id}
                 onPress={() => setChosenInitiative(i.id)}
               />

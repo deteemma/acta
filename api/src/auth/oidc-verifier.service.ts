@@ -1,3 +1,4 @@
+import { memberFromClaims } from '@app/shared';
 import { Injectable } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { AppConfig } from '../config/app-config.js';
@@ -24,11 +25,13 @@ export class OidcVerifier {
       issuer: this.config.oidcIssuerUrl,
       audience: this.config.oidcAudience,
     });
-    if (!payload.sub) throw new Error('Jeton sans « sub »');
+    // Nom lu comme sur le mobile, qui le garde pour ses créations en attente (HL17).
+    const member = memberFromClaims(payload);
+    if (!member) throw new Error('Jeton sans « sub »');
     return {
-      id: payload.sub,
-      email: payload.email ?? null,
-      displayName: payload.name ?? payload.preferred_username ?? null,
+      id: member.userId,
+      email: member.email,
+      displayName: member.displayName,
       appRoles: payload.realm_access?.roles ?? [],
     };
   }

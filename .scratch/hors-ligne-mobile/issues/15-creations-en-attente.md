@@ -31,7 +31,7 @@ Règles : [spécification](../spec.md) HL15 à HL21, HL23 ; [ticket 05](05-creat
 - Règles dans `shared/src/pending-creations.ts` (testées) : ajout, ordre d'envoi, envoyée ou refusée, « Compris », relecture du fichier, classement d'un échec (`sendFailureOutcome` : refus HL20, ou création gardée pour un 401, un 408, un 429, une erreur 5xx ou une absence de réponse), présentation dans « Mes actions » (`pendingActions`).
 - Créations gardées dans un fichier à côté de la copie (`mobile/src/pending-store.ts`), envoyées avant chaque remplacement de la copie (`phone-data.ts`) : ouverture, retour du réseau, écran tiré, après une création, et reconnexion du même utilisateur.
 - Fenêtre des refus : `mobile/src/RefusalsDialog.tsx`.
-- L'API n'est pas touchée, et aucun module natif n'est ajouté (`expo-crypto` est déjà dans « ACTA dev ») : ni image Docker ni « ACTA dev » à reconstruire. Pour un essai en mode avion, la variante autonome d'« ACTA dev » est à reconstruire avec ce code.
+- Aucun module natif n'est ajouté (`expo-crypto` est déjà dans « ACTA dev ») : « ACTA dev » n'est pas à reconstruire. Pour un essai en mode avion, la variante autonome d'« ACTA dev » est à reconstruire avec ce code. L'API ne change que dans la lecture du nom du jeton, désormais écrite une seule fois dans `shared/` (revue) ; l'image Docker est reconstruite.
 
 Points d'interprétation, à confirmer par la responsable :
 
@@ -44,3 +44,16 @@ Points d'interprétation, à confirmer par la responsable :
 7. **Fiche d'une création en attente** : la marque « En attente d'envoi » et le statut de départ « À faire » (statut d'une action à sa création) figurent sous le titre ; la carte donne l'initiative, la tâche et le responsable.
 8. **Nouvelle création avec du réseau alors que d'autres attendent encore** (après une panne du serveur) : elle part aussitôt, sans attendre les précédentes, qui partiront au prochain rafraîchissement.
 9. **Fenêtre des refus** : le bouton retour d'Android ne la ferme pas ; seul « Compris » la ferme.
+
+### 05.12.2026 — Revue
+
+Corrigé :
+- une action déjà dans la copie et encore gardée (envoyée, réponse perdue) portait la marque « En attente d'envoi » au lieu de sa référence ;
+- un effacement (déconnexion, autre utilisateur) pendant l'enregistrement d'une création pouvait afficher une erreur dans le formulaire ;
+- un envoi en cours pour l'utilisateur précédent retardait celui du nouvel utilisateur jusqu'au rafraîchissement suivant ;
+- la lecture du nom dans le jeton est écrite une seule fois, dans `shared/` (`memberFromClaims`), et l'API l'utilise ;
+- libellé « code · nom » d'une initiative mis en commun sur le mobile, et quelques noms clarifiés.
+
+Laissé tel quel :
+- **403 sans motif** : il signifie « rôle passé à lecteur » (HL20). L'API répond aussi 403 sans motif à une personne qui n'est plus admise (ADR-0026), mais une admission accordée ne se retire pas aujourd'hui : ce cas ne peut pas toucher une création en attente. Si un retrait d'admission venait à exister, il faudrait le distinguer.
+- **Ordre d'envoi** : par l'heure de saisie, comme le ticket le demande, et non par l'ordre de la liste ; les deux ne diffèrent que si l'horloge du téléphone est reculée entre deux saisies.

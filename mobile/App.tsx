@@ -6,7 +6,15 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import { buildOfflineCopy, deliveredTicketTypes, pendingActions, pluralForm, type PublicConfigDto } from '@app/shared';
+import {
+  type ActionDto,
+  buildOfflineCopy,
+  deliveredTicketTypes,
+  type MemberNameDto,
+  pendingActions,
+  pluralForm,
+  type PublicConfigDto,
+} from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -135,10 +143,10 @@ function Main({ config }: { config: PublicConfigDto }) {
   useEffect(() => {
     void loadPendingCreations();
   }, []);
-  const stored = usePendingCreations();
+  const pendingStore = usePendingCreations();
   // Celles de l'utilisateur dont le téléphone garde le contenu : annoncées sur l'écran
   // de session expirée (HL28) et avant la connexion d'un autre utilisateur (HL26).
-  const pendingCount = stored?.pending.length ?? 0;
+  const pendingCount = pendingStore?.pending.length ?? 0;
   // Le contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12) :
   // la copie et les créations en attente.
   const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
@@ -219,16 +227,15 @@ function Main({ config }: { config: PublicConfigDto }) {
   const data = phone.data && !isOnline ? buildOfflineCopy(phone.data) : phone.data;
   const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
   // Mes créations en attente, dans « Mes actions » à leur place habituelle, avec moi comme responsable (HL17).
-  const mine = owner && stored?.owner === owner ? stored : null;
-  const myActions = useMemo(() => {
-    if (!data || !owner) return [];
-    const me =
-      auth.kept?.member ??
-      data.actions.find((a) => a.assignee.userId === owner)?.assignee ?? { userId: owner, email: null, displayName: null };
-    const { userId, email, displayName } = me;
-    return [...data.actions, ...pendingActions(mine, data.actions, { userId, email, displayName })];
-  }, [data, owner, mine, auth.kept?.member]);
-  const pendingIds = useMemo(() => new Set(mine?.pending.map((p) => p.id)), [mine]);
+  const myPending = owner && pendingStore?.owner === owner ? pendingStore : null;
+  const { myActions, pendingIds } = useMemo(() => {
+    if (!data || !owner) return { myActions: [], pendingIds: new Set<string>() };
+    const me = auth.kept?.member ?? memberIn(data.actions, owner);
+    const pending = pendingActions(myPending, data.actions, me);
+    // Seules les créations montrées comme telles portent la marque : une création
+    // déjà dans la copie (envoyée, réponse perdue) s'y montre avec sa référence.
+    return { myActions: [...data.actions, ...pending], pendingIds: new Set(pending.map((p) => p.id)) };
+  }, [data, owner, myPending, auth.kept?.member]);
   // Déconnexion : la copie et les créations en attente sont effacées avec la connexion (HL11).
   const logout = () => {
     try {
@@ -432,8 +439,8 @@ function Main({ config }: { config: PublicConfigDto }) {
         )}
       </SheetModal>
       {/* Refus non lus : affichés jusqu'à « Compris » (HL23). */}
-      {mine && mine.refused.length > 0 && (
-        <RefusalsDialog refused={mine.refused} sent={mine.sent} onAcknowledge={acknowledgePendingRefusals} />
+      {myPending && myPending.refused.length > 0 && (
+        <RefusalsDialog refused={myPending.refused} sent={myPending.sent} onAcknowledge={acknowledgePendingRefusals} />
       )}
     </View>
   );
@@ -443,6 +450,15 @@ function Main({ config }: { config: PublicConfigDto }) {
 function showMessage(message: string) {
   if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.LONG);
   else Alert.alert(message);
+}
+
+/**
+ * Nom de l'utilisateur d'après ses actions de la copie, quand la connexion
+ * gardée ne le donne pas encore (gardée avant le ticket 15) ; à défaut, son identifiant.
+ */
+function memberIn(actions: readonly ActionDto[], userId: string): MemberNameDto {
+  const assignee = actions.find((a) => a.assignee.userId === userId)?.assignee;
+  return { userId, email: assignee?.email ?? null, displayName: assignee?.displayName ?? null };
 }
 
 /** Efface tout le contenu du téléphone : les créations en attente et la copie (autre utilisateur, HL12). */

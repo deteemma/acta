@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles } from './theme';
-import { babokLabel, Chip, EmptyState, formatDate, PendingMark, StatusBadge, Text, useUiStyles } from './ui';
+import { babokLabel, Chip, EmptyState, formatDate, initiativeLabel, PendingMark, StatusBadge, Text, useUiStyles } from './ui';
 
 export function MyActions({
   actions,
@@ -87,7 +87,7 @@ export function MyActions({
             {initiatives.map((i) => (
               <Chip
                 key={i.id}
-                label={`${i.code} · ${i.name}${i.archivedAt ? ` (${t('initiative.archived')})` : ''}`}
+                label={`${initiativeLabel(i)}${i.archivedAt ? ` (${t('initiative.archived')})` : ''}`}
                 selected={initiativeId === i.id}
                 disabled={needsNetwork(i)}
                 onPress={() => setChosenInitiative(i.id)}

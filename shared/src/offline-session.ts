@@ -21,8 +21,9 @@ export interface KeptSession {
 }
 
 /**
- * Nom d'un utilisateur d'après les informations de son jeton, comme l'API les
- * lit (oidc-verifier.service.ts) ; null sans `sub`.
+ * Nom d'un utilisateur d'après les informations de son jeton : nom, à défaut
+ * identifiant de connexion, et courriel. Lu ainsi par l'API (oidc-verifier.service.ts)
+ * et par le mobile, qui le garde (HL17) ; null sans `sub`.
  */
 export function memberFromClaims(claims: {
   sub?: unknown;

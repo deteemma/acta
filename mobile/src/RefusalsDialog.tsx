@@ -7,7 +7,7 @@ import { pluralForm, type RefusedCreation } from '@app/shared';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
-import { Text, useUiStyles } from './ui';
+import { initiativeLabel, Text, useUiStyles } from './ui';
 
 export function RefusalsDialog({
   refused,
@@ -31,7 +31,7 @@ export function RefusalsDialog({
           </Text>
           <ScrollView contentContainerStyle={styles.list}>
             {refused.map((r) => {
-              const initiative = `${r.initiative.code} · ${r.initiative.name}`;
+              const initiative = initiativeLabel(r.initiative);
               return (
                 <View key={r.id} style={[styles.refusal, { backgroundColor: negative.background }]}>
                   <Text style={[styles.recall, { color: negative.color }]}>

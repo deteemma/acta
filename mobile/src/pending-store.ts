@@ -11,13 +11,12 @@ import {
   type PendingCreation,
   type PendingCreations,
   readPendingCreations,
-  type SendFailure,
   sendFailureOutcome,
   startSending,
 } from '@app/shared';
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
-import { ApiError } from './api-error';
+import { sendFailure } from './api-error';
 
 const STORED = 'pending-creations.json';
 /** Écrit à côté, puis mis à la place : une écriture interrompue laisse l'ancien intact. */
@@ -28,7 +27,8 @@ let state: PendingCreations | null | undefined;
 let loading: Promise<void> | null = null;
 /** Écritures à la suite : chacune enregistre l'état du moment, la dernière l'emporte. */
 let writing: Promise<void> = Promise.resolve();
-let sending: Promise<void> | null = null;
+/** Envoi en cours, et l'utilisateur dont il envoie les créations. */
+let sending: { owner: string; done: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -50,10 +50,15 @@ async function persist(): Promise<void> {
     deleteFiles();
     return;
   }
-  const next = new File(Paths.document, NEXT);
-  next.create({ overwrite: true });
-  await next.write(JSON.stringify(state));
-  next.move(new File(Paths.document, STORED), { overwrite: true });
+  try {
+    const next = new File(Paths.document, NEXT);
+    next.create({ overwrite: true });
+    await next.write(JSON.stringify(state));
+    next.move(new File(Paths.document, STORED), { overwrite: true });
+  } catch (e) {
+    // Effacement pendant l'écriture : le fichier à écrire a disparu, ce n'est pas un échec.
+    if (state) throw e;
+  }
   // Effacement pendant l'écriture (déconnexion, autre utilisateur) : le fichier écrit ne reste pas.
   if (!state) deleteFiles();
 }
@@ -108,11 +113,6 @@ export function erasePendingCreations(): void {
   writing = writing.then(persist).catch(() => undefined);
 }
 
-/** Échec d'un appel à l'API : sa réponse, ou aucune (pas de réseau, session expirée). */
-export function sendFailure(error: unknown): SendFailure {
-  return error instanceof ApiError ? { status: error.status, refusal: error.refusal } : 'noResponse';
-}
-
 /**
  * Envoie les créations en attente de cet utilisateur, une à la fois, dans
  * l'ordre de saisie (HL19). Un refus n'arrête pas les suivantes ; une
@@ -123,10 +123,17 @@ export function sendFailure(error: unknown): SendFailure {
  * @param send envoi d'une création à l'API ; rejette en cas d'échec
  */
 export function sendPendingCreations(owner: string, send: (creation: PendingCreation) => Promise<unknown>): Promise<void> {
-  sending ??= sendAll(owner, send).finally(() => {
-    sending = null;
-  });
-  return sending;
+  if (sending?.owner === owner) return sending.done;
+  // Envoi d'un autre utilisateur en cours (il s'arrête, ses créations effacées) : celui-ci part ensuite.
+  const before = sending?.done ?? Promise.resolve();
+  const current = {
+    owner,
+    done: before.then(() => sendAll(owner, send)).finally(() => {
+      if (sending === current) sending = null;
+    }),
+  };
+  sending = current;
+  return current.done;
 }
 
 async function sendAll(owner: string, send: (creation: PendingCreation) => Promise<unknown>): Promise<void> {

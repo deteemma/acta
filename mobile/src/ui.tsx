@@ -116,6 +116,9 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
   );
 }
 
+/** Initiative désignée par son code et son nom, comme dans les listes et les refus (HL20). */
+export const initiativeLabel = (initiative: { code: string; name: string }) => `${initiative.code} · ${initiative.name}`;
+
 /** Marque « En attente d'envoi » d'une création en attente, à la place de la référence (HL17, maquette du ticket 06). */
 export function PendingMark() {
   const { t } = useI18n();
