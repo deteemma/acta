@@ -9,12 +9,12 @@ import {
 import { buildOfflineCopy, deliveredTicketTypes, pluralForm, type PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { ActionSheet } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
-import { fetchPublicConfig } from './src/config';
+import { fetchPublicConfig, readKeptConfig } from './src/config';
 import { describeError, I18nProvider, LanguageSelector, useI18n } from './src/i18n';
 import { Initiatives } from './src/Initiatives';
 import { MyActions } from './src/MyActions';
@@ -53,32 +53,40 @@ function Root() {
   const ui = useUiStyles();
   const [config, setConfig] = useState<PublicConfigDto | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [keptRead, setKeptRead] = useState(false);
+  const [fetched, setFetched] = useState(false);
   const online = useOnline();
 
-  // Configuration lue à l'ouverture, ou la dernière gardée sur le téléphone ;
-  // si aucune ne l'est encore, relue au retour du réseau.
+  // La dernière configuration gardée sur le téléphone ouvre l'application sans
+  // attendre le réseau (HL8) ; celle du serveur la remplace dès qu'elle arrive.
   useEffect(() => {
-    if (config || online === false) return;
+    void readKeptConfig().then((kept) => {
+      if (kept) setConfig((current) => current ?? kept);
+      setKeptRead(true);
+    });
+  }, []);
+  // Lue au serveur à l'ouverture ; en cas d'échec, de nouveau au retour du réseau.
+  useEffect(() => {
+    if (fetched || online === false) return;
     fetchPublicConfig().then(
-      (c) => {
+      (fresh) => {
+        setFetched(true);
         setError(null);
-        setConfig(c);
+        setConfig((current) => (current && JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh));
       },
       setError,
     );
-  }, [config, online]);
+  }, [fetched, online]);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
-      {!config && online === false ? (
+      {!config && keptRead && online === false ? (
         // Première ouverture, sans connexion et sans réseau (HL27).
-        <View style={styles.signedOut}>
-          <Logotype large />
+        <Welcome>
           <Text style={styles.tagline}>{t('app.tagline')}</Text>
           <Text style={ui.error}>{t('offline.signInNeedsNetwork')}</Text>
-          <LanguageSelector />
-        </View>
+        </Welcome>
       ) : (
         error != null &&
         !config && (
@@ -87,7 +95,7 @@ function Root() {
           </Text>
         )
       )}
-      {!config && error == null && online !== false && <ActivityIndicator />}
+      {!config && error == null && !(keptRead && online === false) && <ActivityIndicator />}
       {config && <Main config={config} />}
     </SafeAreaView>
   );
@@ -106,10 +114,9 @@ function Main({ config }: { config: PublicConfigDto }) {
   const isOnline = online === true;
   // Créations en attente gardées sur le téléphone : elles arrivent au ticket 15.
   const pendingCount = 0;
-  // Contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12) ;
-  // les créations en attente s'y ajoutent au ticket 15.
-  const eraseContent = eraseStoredCopy;
-  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
+  // Le contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12),
+  // est la copie ; les créations en attente s'y ajoutent au ticket 15.
+  const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseStoredCopy);
   const api = useMemo(() => createApi(getAccessToken, renewAccessToken), []);
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
@@ -152,8 +159,9 @@ function Main({ config }: { config: PublicConfigDto }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingSwitch]);
 
-  // Connecté : connexion gardée (HL8). Session expirée : son contenu est caché (HL10).
-  const owner = auth.state === 'signedIn' ? (auth.kept?.owner ?? null) : null;
+  // Connecté : connexion gardée (HL8), une fois le jeton éprouvé. Session expirée : son contenu est caché (HL10).
+  const signedIn = auth.state === 'signedIn';
+  const owner = signedIn && auth.checked ? (auth.kept?.owner ?? null) : null;
   // Admission (ADR-0026) relue à l'ouverture et au retour du réseau, et gardée
   // pour rouvrir sans réseau ; sans elle, rien d'autre n'est demandé à l'API.
   useEffect(() => {
@@ -186,7 +194,8 @@ function Main({ config }: { config: PublicConfigDto }) {
     }
   };
 
-  if (auth.loading) return <ActivityIndicator />;
+  // Relecture de la connexion gardée, puis renouvellement du jeton à la relance avec réseau.
+  if (auth.loading || (signedIn && !owner)) return <ActivityIndicator />;
 
   if (!owner) {
     // Accueil : logotype, accroche, connexion, langue (comme sur le web, ticket 05) ;
@@ -194,8 +203,7 @@ function Main({ config }: { config: PublicConfigDto }) {
     const expired = auth.state === 'expired';
     const canSignIn = auth.ready && isOnline && !pendingSwitch;
     return (
-      <View style={styles.signedOut}>
-        <Logotype large />
+      <Welcome>
         {expired ? (
           <>
             <Text style={styles.waitingTitle} accessibilityRole="header">
@@ -219,9 +227,8 @@ function Main({ config }: { config: PublicConfigDto }) {
         >
           <Text style={ui.primaryText}>{t('auth.login')}</Text>
         </Pressable>
-        <LanguageSelector />
-        {auth.error && <Text style={ui.error}>{auth.error}</Text>}
-      </View>
+        {auth.error && <Text style={ui.error}>{t('auth.loginFailed', { error: auth.error })}</Text>}
+      </Welcome>
     );
   }
 
@@ -367,6 +374,18 @@ function Main({ config }: { config: PublicConfigDto }) {
           />
         )}
       </SheetModal>
+    </View>
+  );
+}
+
+/** Accueil hors connexion : logotype, contenu, puis la langue (ticket 05). */
+function Welcome({ children }: { children: ReactNode }) {
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.signedOut}>
+      <Logotype large />
+      {children}
+      <LanguageSelector />
     </View>
   );
 }

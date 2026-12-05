@@ -19,16 +19,30 @@ export async function loadStoredCopy(owner: string): Promise<OfflineCopy | null>
   }
 }
 
+/** Nombre d'effacements : une écriture commencée avant un effacement ne doit pas lui survivre. */
+let erasures = 0;
+
 /** Remplace la copie en entier (HL4). */
 export async function storeCopy(copy: OfflineCopy): Promise<void> {
-  const next = new File(Paths.document, NEXT);
-  next.create({ overwrite: true });
-  await next.write(JSON.stringify(copy));
-  next.move(new File(Paths.document, COPY), { overwrite: true });
+  const started = erasures;
+  try {
+    const next = new File(Paths.document, NEXT);
+    next.create({ overwrite: true });
+    await next.write(JSON.stringify(copy));
+    next.move(new File(Paths.document, COPY), { overwrite: true });
+  } finally {
+    // Effacement pendant l'écriture (déconnexion, autre utilisateur) : la copie écrite ne reste pas.
+    if (erasures !== started) deleteFiles();
+  }
 }
 
-/** Efface toute la copie (déconnexion, HL11). */
+/** Efface toute la copie (déconnexion, HL11 ; autre utilisateur, HL12). */
 export function eraseStoredCopy(): void {
+  erasures += 1;
+  deleteFiles();
+}
+
+function deleteFiles(): void {
   for (const name of [COPY, NEXT]) {
     const file = new File(Paths.document, name);
     if (file.exists) file.delete();

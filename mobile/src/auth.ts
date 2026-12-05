@@ -1,6 +1,6 @@
 // Connexion OIDC (code + PKCE) dans le navigateur du système (ADR-0005), avec
 // un jeton hors ligne de Keycloak gardé sur le téléphone (HL8).
-import { keptSessionState, signInOutcome } from '@app/shared';
+import { keptSessionAfterSignIn, keptSessionState, signInOutcome } from '@app/shared';
 import {
   type DiscoveryDocument,
   exchangeCodeAsync,
@@ -11,9 +11,21 @@ import {
 } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { endSession, getKeptSession, loadSession, startSession, subscribeSession, tokenSubject } from './session';
+import {
+  endSession,
+  getSession,
+  loadSession,
+  markChecked,
+  renewAccessToken,
+  startSession,
+  subscribeSession,
+  tokenSubject,
+} from './session';
 
 WebBrowser.maybeCompleteAuthSession();
+
+/** Portée qui demande à Keycloak un jeton hors ligne (HL8). */
+const OFFLINE_ACCESS = 'offline_access';
 
 /** Connexion d'un autre utilisateur, en attente de confirmation (HL26). */
 interface PendingSwitch {
@@ -34,10 +46,19 @@ export function useLogin(
   pendingCount: number,
   eraseContent: () => void,
 ) {
-  const kept = useSyncExternalStore(subscribeSession, getKeptSession);
+  const { kept, checked } = useSyncExternalStore(subscribeSession, getSession);
   useEffect(() => {
     void loadSession(clientId);
   }, [clientId]);
+
+  // Relance : avec du réseau, le jeton gardé est renouvelé avant de montrer la
+  // copie (un refus la cache, HL10) ; sans réseau, la copie s'ouvre directement (HL8).
+  const signedIn = keptSessionState(kept ?? null) === 'signedIn';
+  useEffect(() => {
+    if (!signedIn || checked || online == null) return;
+    if (online) renewAccessToken().catch(() => undefined);
+    else markChecked();
+  }, [signedIn, checked, online]);
 
   // Configuration de Keycloak : lue dès que le réseau est là, relue à son retour.
   const [discovery, setDiscovery] = useState<DiscoveryDocument | null>(null);
@@ -56,9 +77,10 @@ export function useLogin(
   // Schéma lu dans app.json (« scheme »).
   const redirectUri = makeRedirectUri({ path: 'auth' });
   const [request, response, promptAsync] = useAuthRequest(
-    { clientId, redirectUri, scopes: ['openid', 'profile', 'email', 'offline_access'], usePKCE: true },
+    { clientId, redirectUri, scopes: ['openid', 'profile', 'email', OFFLINE_ACCESS], usePKCE: true },
     discovery,
   );
+  /** Détail technique d'un échec, affiché dans « Connexion impossible : {error} ». */
   const [error, setError] = useState<string | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch | null>(null);
 
@@ -75,45 +97,45 @@ export function useLogin(
     ).then(
       (token) => {
         const sub = tokenSubject(token.accessToken);
-        if (!sub || !token.refreshToken || !discovery.tokenEndpoint) {
-          setError('jeton hors ligne absent de la réponse de Keycloak');
+        const offline = token.scope?.split(' ').includes(OFFLINE_ACCESS);
+        if (!sub || !token.refreshToken || !offline || !discovery.tokenEndpoint) {
+          // Sans jeton hors ligne, la connexion ne survivrait pas à la relance (HL8).
+          setError(OFFLINE_ACCESS);
+          if (token.refreshToken) revoke(clientId, token.refreshToken, discovery);
           return;
         }
-        const refreshToken = token.refreshToken;
-        const previous = getKeptSession() ?? null;
-        const begin = () =>
-          startSession(
-            {
-              owner: sub,
-              refreshToken,
-              tokenEndpoint: discovery.tokenEndpoint!,
-              // Même utilisateur : sa dernière admission reste valable jusqu'à la relecture.
-              admission: previous?.owner === sub ? previous.admission : null,
-            },
-            token.accessToken,
-            Date.now() + (token.expiresIn ?? 300) * 1000,
-          ).catch((e: unknown) => setError(String(e)));
+        const previous = getSession().kept ?? null;
+        const next = keptSessionAfterSignIn(previous, sub, token.refreshToken, discovery.tokenEndpoint);
+        const begin = (erase: boolean) => {
+          try {
+            // Le contenu du précédent est effacé avant tout chargement (HL12).
+            if (erase) eraseContent();
+          } catch (e) {
+            // Contenu du précédent impossible à effacer : personne n'est connecté.
+            setError(String(e));
+            revoke(clientId, next.refreshToken!, discovery);
+            return;
+          }
+          startSession(next, token).catch((e: unknown) => setError(String(e)));
+        };
         switch (signInOutcome(previous?.owner ?? null, sub, pendingCount)) {
           case 'keep':
-            void begin();
+            begin(false);
             break;
           case 'erase':
-            // Le contenu du précédent est effacé avant tout chargement (HL12).
-            eraseContent();
-            void begin();
+            begin(true);
             break;
           case 'confirmErase':
             setPendingSwitch({
               count: pendingCount,
               confirm: () => {
                 setPendingSwitch(null);
-                eraseContent();
-                void begin();
+                begin(true);
               },
               // Retour à l'écran de connexion, sans connecter personne : le jeton obtenu est abandonné.
               cancel: () => {
                 setPendingSwitch(null);
-                revoke(clientId, refreshToken, discovery);
+                revoke(clientId, next.refreshToken!, discovery);
               },
             });
             break;
@@ -129,14 +151,16 @@ export function useLogin(
     /** Connexion gardée pas encore relue sur le téléphone. */
     loading: kept === undefined,
     state: keptSessionState(kept ?? null),
-    /** Utilisateur connecté, ou dont le contenu est caché après une session expirée. */
+    /** Connexion gardée : l'utilisateur connecté, ou celui dont le contenu est caché après une session expirée. */
     kept: kept ?? null,
+    /** Le contenu peut être montré : jeton renouvelé, ou pas de réseau pour l'éprouver. */
+    checked,
     ready: !!request,
     login: () => {
       setError(null);
       return promptAsync();
     },
-    /** Déconnexion volontaire : la connexion est effacée et le jeton révoqué si le réseau est là (HL11). */
+    /** Déconnexion volontaire : la connexion est effacée, et le jeton révoqué si le réseau est là (HL11). */
     logout: () => {
       const refreshToken = kept?.refreshToken;
       if (refreshToken && discovery) revoke(clientId, refreshToken, discovery);

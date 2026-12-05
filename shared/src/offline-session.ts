@@ -43,9 +43,10 @@ export function keptSessionState(kept: KeptSession | null): 'signedIn' | 'expire
 
 /**
  * Suite d'une connexion réussie :
- * - `keep` : téléphone vide, ou même utilisateur (même `sub`) ; sa copie et
- *   ses créations en attente restent (HL10) ;
- * - `erase` : un autre utilisateur ; le contenu du précédent est effacé avant
+ * - `keep` : même utilisateur (même `sub`) ; sa copie et ses créations en
+ *   attente restent (HL10) ;
+ * - `erase` : un autre utilisateur, ou un précédent inconnu (téléphone vide,
+ *   connexion gardée illisible) ; le contenu du précédent est effacé avant
  *   tout chargement (HL12) ;
  * - `confirmErase` : idem, mais des créations en attente du précédent seraient
  *   perdues ; un avertissement demande d'abord confirmation (HL26).
@@ -58,6 +59,20 @@ export function signInOutcome(
   sub: string,
   pendingCount: number,
 ): 'keep' | 'erase' | 'confirmErase' {
-  if (previousOwner == null || previousOwner === sub) return 'keep';
+  if (previousOwner === sub) return 'keep';
   return pendingCount > 0 ? 'confirmErase' : 'erase';
+}
+
+/**
+ * Connexion à garder après une connexion réussie. Pour le même utilisateur,
+ * sa dernière admission reste valable jusqu'à sa relecture ; pour un autre,
+ * elle reste à lire.
+ */
+export function keptSessionAfterSignIn(
+  previous: KeptSession | null,
+  owner: string,
+  refreshToken: string,
+  tokenEndpoint: string,
+): KeptSession {
+  return { owner, refreshToken, tokenEndpoint, admission: previous?.owner === owner ? previous.admission : null };
 }

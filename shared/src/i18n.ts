@@ -3006,7 +3006,6 @@ export function englishTermTooltip(locale: Locale, key: MessageKey): string | un
   return locale === 'en' ? undefined : MESSAGES.en[key];
 }
 
-/** Libellé traduit ; les `{nom}` sont remplacés par les paramètres. */
 /**
  * Forme d'un libellé qui donne un nombre (clés `….one` et `….other`) : en
  * français, 0 et 1 s'écrivent au singulier ; en anglais, 1 seulement.
@@ -3016,6 +3015,7 @@ export function pluralForm(locale: Locale, count: number): 'one' | 'other' {
   return count === 1 ? 'one' : 'other';
 }
 
+/** Libellé traduit ; les `{nom}` sont remplacés par les paramètres. */
 export function translate(
   locale: Locale,
   key: MessageKey,

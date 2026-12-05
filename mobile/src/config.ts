@@ -7,22 +7,13 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://acta.localho
 /** Dernière configuration lue, pour rouvrir l'application sans réseau (HL8). */
 const KEPT = 'public-config.json';
 
-/**
- * Configuration publique de l'installation ; sans réponse du serveur, la
- * dernière lue sur ce téléphone. Rejette si aucune n'a encore été lue.
- */
+/** Configuration publique de l'installation, lue au serveur et gardée sur le téléphone. */
 export async function fetchPublicConfig(): Promise<PublicConfigDto> {
-  try {
-    const response = await fetch(`${API_URL}/api/config`);
-    if (!response.ok) throw new ApiError(response.status, await response.text());
-    const config = (await response.json()) as PublicConfigDto;
-    await keepConfig(config);
-    return config;
-  } catch (e) {
-    const kept = await readKeptConfig();
-    if (kept) return kept;
-    throw e;
-  }
+  const response = await fetch(`${API_URL}/api/config`);
+  if (!response.ok) throw new ApiError(response.status, await response.text());
+  const config = (await response.json()) as PublicConfigDto;
+  await keepConfig(config);
+  return config;
 }
 
 async function keepConfig(config: PublicConfigDto) {
@@ -35,7 +26,8 @@ async function keepConfig(config: PublicConfigDto) {
   }
 }
 
-async function readKeptConfig(): Promise<PublicConfigDto | null> {
+/** Dernière configuration gardée sur le téléphone ; null si aucune, ou illisible. */
+export async function readKeptConfig(): Promise<PublicConfigDto | null> {
   try {
     const file = new File(Paths.document, KEPT);
     if (!file.exists) return null;

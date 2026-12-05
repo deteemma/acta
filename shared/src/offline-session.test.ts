@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keptSessionState, readKeptSession, signInOutcome } from './offline-session.js';
+import { keptSessionAfterSignIn, keptSessionState, readKeptSession, signInOutcome } from './offline-session.js';
 
 const kept = {
   owner: 'alice',
@@ -25,8 +25,22 @@ test('rien de gardé, ou illisible : déconnecté', () => {
   assert.equal(keptSessionState(readKeptSession(JSON.stringify({ refreshToken: 'x' }))), 'signedOut');
 });
 
-test('connexion sur un téléphone vide : rien à effacer', () => {
-  assert.equal(signInOutcome(null, 'alice', 0), 'keep');
+test('utilisateur précédent inconnu (téléphone vide, ou connexion gardée illisible) : effacement par précaution (HL12)', () => {
+  assert.equal(signInOutcome(null, 'alice', 0), 'erase');
+  assert.equal(signInOutcome(null, 'alice', 1), 'confirmErase');
+});
+
+test('reconnexion du même utilisateur : sa dernière admission reste gardée jusqu’à la relecture', () => {
+  const admitted = { status: 'admitted' } as const;
+  const previous = { ...kept, refreshToken: null, admission: admitted };
+  assert.deepEqual(keptSessionAfterSignIn(previous, 'alice', 'nouveau', 'https://t'), {
+    owner: 'alice',
+    refreshToken: 'nouveau',
+    tokenEndpoint: 'https://t',
+    admission: admitted,
+  });
+  assert.equal(keptSessionAfterSignIn(previous, 'bob', 'nouveau', 'https://t').admission, null);
+  assert.equal(keptSessionAfterSignIn(null, 'bob', 'nouveau', 'https://t').admission, null);
 });
 
 test('reconnexion du même utilisateur : la copie et les créations en attente restent (HL10)', () => {

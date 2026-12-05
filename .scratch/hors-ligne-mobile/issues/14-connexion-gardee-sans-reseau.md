@@ -38,3 +38,19 @@ Points d'interprétation, à confirmer par la responsable :
 4. **Écran de connexion sans réseau** : la phrase « La connexion demande du réseau… » s'affiche aussi sur l'écran « Votre session a expiré » si le réseau retombe, et le bouton « Se connecter » est grisé tant qu'il n'y a pas de réseau.
 5. **Singulier des textes à compteur**, déduit des textes au pluriel du ticket 06 : « 1 action attend d'être envoyée : elle partira après votre reconnexion. » et « Ce téléphone garde 1 action d'un autre utilisateur, qui n'a pas été envoyée. Si vous continuez, elle sera effacée définitivement. » (anglais : *"1 action is waiting to be sent: it will go after you sign in again."*, *"This phone holds 1 action from another user that has not been sent. If you continue, it will be permanently erased."*).
 6. **Fenêtre HL26** : toucher hors de la fenêtre ou le bouton retour d'Android valent « Annuler ».
+
+### 05.12.2026 — Revue
+
+Corrigé :
+- relance sans réseau : la configuration gardée est lue d'abord, sans attendre l'échec de l'appel au serveur ; l'écran « La connexion demande du réseau » ne s'affiche plus pour une personne connectée ;
+- relance avec réseau : le jeton est renouvelé avant de montrer la copie, pour qu'une session expirée ne la laisse pas apparaître un instant (HL10) ;
+- connexion refusée si Keycloak n'accorde pas le jeton hors ligne, avec « Connexion impossible : offline_access » ;
+- connexion gardée illisible : le contenu du téléphone est effacé par précaution à la connexion suivante, comme pour un autre utilisateur (HL12) ;
+- effacement impossible au changement d'utilisateur : personne n'est connecté, et l'erreur s'affiche ;
+- une écriture de la copie en cours pendant un effacement ne lui survit plus ;
+- renouvellement du jeton qui croise la mise à jour de l'admission : il n'est plus pris pour une session expirée ;
+- règle de l'admission gardée à la reconnexion du même utilisateur déplacée dans `shared/` (`keptSessionAfterSignIn`, testée).
+
+Laissé tel quel :
+- le nom `owner` de la connexion gardée reprend celui de la copie (ticket 13), pour l'utilisateur à qui appartient le contenu du téléphone, et non le rôle Propriétaire d'une initiative ;
+- configuration illisible au serveur avec du réseau, sans configuration gardée : nouvel essai au prochain retour du réseau seulement.
