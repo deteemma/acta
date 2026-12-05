@@ -33,7 +33,7 @@ Règles : [spécification](../spec.md) HL15 à HL21, HL23 ; [ticket 05](05-creat
 - Fenêtre des refus : `mobile/src/RefusalsDialog.tsx`.
 - Aucun module natif n'est ajouté (`expo-crypto` est déjà dans « ACTA dev ») : « ACTA dev » n'est pas à reconstruire. Pour un essai en mode avion, la variante autonome d'« ACTA dev » est à reconstruire avec ce code. L'API ne change que dans la lecture du nom du jeton, désormais écrite une seule fois dans `shared/` (revue) ; l'image Docker est reconstruite.
 
-Points d'interprétation, à confirmer par la responsable :
+Points d'interprétation, confirmés par la responsable le 05.12.2026 :
 
 1. **Ordre d'envoi et panne** : un refus n'arrête pas les suivantes (HL19), mais une création qui reste en attente (serveur en panne, session expirée, réseau perdu en cours d'envoi) arrête l'envoi. Les suivantes attendent avec elle, pour garder l'ordre de saisie.
 2. **Formulaire avec du réseau, serveur en panne** (erreur 5xx) : l'action est gardée sur le téléphone, comme un échec faute de réseau (HL18), avec le même message.
