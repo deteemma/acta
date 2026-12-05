@@ -30,7 +30,7 @@ Règles : [spécification](../spec.md) HL8 à HL14, HL26, HL27 (connexion sans r
 - Le jeton d'accès (5 min) se renouvelle seul par le jeton hors ligne (`mobile/src/session.ts`), avant un appel s'il a expiré, ou après un 401. Un refus de Keycloak (`invalid_grant` : session expirée ou compte désactivé) cache la copie sans l'effacer et affiche « Votre session a expiré ».
 - Le nombre de créations en attente vaut 0 jusqu'au ticket 15 : la ligne « {n} actions attendent d'être envoyées… » et la fenêtre « Effacer les données de l'utilisateur précédent ? » sont en place, mais ne peuvent pas encore s'afficher.
 
-Points d'interprétation, à confirmer par la responsable :
+Points d'interprétation, confirmés par la responsable le 05.12.2026 :
 
 1. **Configuration de l'installation gardée sur le téléphone** : l'adresse de Keycloak et l'identifiant du client `mobile` (`/api/config`) sont gardés avec la copie. Sans eux, l'application ne pourrait pas s'ouvrir sans réseau (HL8).
 2. **Dernière admission gardée** : relancée sans réseau, l'application reprend la dernière admission lue (admis, en attente, refusé), relue dès que le réseau revient.
