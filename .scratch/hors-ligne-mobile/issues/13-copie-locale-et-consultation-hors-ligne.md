@@ -4,7 +4,7 @@
 
 **Blocked by:** 11 — Retrait de l'ébauche PowerSync ; 19 — Development build Android
 
-**Status:** ready-for-human (réalisé le 05.12.2026, validation de la responsable à faire)
+**Status:** done (validé par la responsable fonctionnelle le 05.12.2026)
 
 Règles : [spécification](../spec.md) HL1 à HL7, HL11 (effacement du contenu), HL24, HL27 (copie vide) ; [ADR-0030](../../../docs/adr/0030-hors-ligne-mobile-par-copie-locale.md) ; maquette du [ticket 06](06-maquette-etat-hors-ligne.md).
 
@@ -22,7 +22,7 @@ Règles : [spécification](../spec.md) HL1 à HL7, HL11 (effacement du contenu),
   - le filtre sur une initiative archivée.
 - [x] Connecté avec une copie vide et sans réseau : « Rien sur ce téléphone pour l'instant » et « Vos actions et vos initiatives se chargeront au retour du réseau. » (HL27).
 - [x] La déconnexion efface toute la copie (HL11). L'avertissement de déconnexion viendra au ticket 16.
-- [ ] Validation dans l'application de développement (HL34), en mode avion : ouverture, consultation, puis retour du réseau et rafraîchissement.
+- [x] Validation dans l'application de développement (HL34), en mode avion : ouverture, consultation, puis retour du réseau et rafraîchissement.
 
 ## Commentaires
 
@@ -35,7 +35,7 @@ Règles : [spécification](../spec.md) HL1 à HL7, HL11 (effacement du contenu),
 - La fiche d'une action vient de ces données ; juste après une création, avant la fin du rafraîchissement, elle est lue à l'API.
 - Limite connue jusqu'au ticket 14 : la connexion ne survit pas à une relance de l'application. Une relance sans réseau ramène donc à l'écran de connexion ; la consultation hors ligne se valide en coupant le réseau application ouverte.
 
-Points d'interprétation, à confirmer par la responsable :
+Points d'interprétation, confirmés par la responsable le 05.12.2026 :
 
 1. **« Après chaque création réussie »** (HL4) : compris pour une action **et** pour une initiative créée en ligne.
 2. **Liste des initiatives** : une initiative archivée y porte désormais la marque « Archivée » à côté du rôle (HL3), en ligne comme hors ligne.
@@ -54,3 +54,10 @@ Corrigé :
 Laissé pour la suite :
 - au retour du réseau, le rafraîchissement part tout de suite ; l'envoi préalable des créations en attente (HL4) se branche au ticket 15 ;
 - fiche d'une action tout juste créée, ouverte au moment où le réseau tombe, avant le rafraîchissement : elle reste vide. Le ticket 15 change ce parcours (création gardée sur le téléphone).
+
+### 05.12.2026 — Validation par la responsable fonctionnelle
+
+- « ACTA dev » reconstruite (module `expo-network`) et réinstallée sur le téléphone de la responsable.
+- En mode avion, application ouverte : « Mes actions » et ses filtres, la fiche, la liste des initiatives et les fonctions grisées fonctionnent. Au retour du réseau, la liste se rafraîchit seule, puis en tirant l'écran.
+- Les cinq points d'interprétation ci-dessus sont acceptés.
+- Ticket validé.
