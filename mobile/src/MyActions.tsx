@@ -1,6 +1,7 @@
 // Écran d'accueil « Mes actions » (ticket 17) : mêmes filtres que sur le web,
-// filtrage et tri par @app/shared (selectMyActions). Mode connecté seulement.
-// Présentation : refonte du design, ticket 06.
+// filtrage et tri par @app/shared (selectMyActions). Présentation : refonte du
+// design, ticket 06. Hors ligne, la liste vient de la copie du téléphone, et le
+// filtre sur une initiative archivée est grisé (HL24).
 import {
   type ActionDto,
   type ActionStatus,
@@ -9,50 +10,52 @@ import {
   defaultMyActionsStatuses,
   findBabokElement,
   type InitiativeDto,
+  initiativeFilterNeedsNetwork,
   selectMyActions,
+  type TicketTypeDto,
   ticketStatusLabel,
   ticketStatusTone,
   toggleActionStatus,
 } from '@app/shared';
 import { ListChecks } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { Api } from './api';
-import { describeError, useI18n } from './i18n';
-import { useTicketTypes } from './ticket-types';
+import { useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useI18n } from './i18n';
 import { type AppTheme, useStyles } from './theme';
 import { babokLabel, Chip, EmptyState, formatDate, StatusBadge, Text, useUiStyles } from './ui';
 
 export function MyActions({
-  api,
+  actions,
   initiatives,
+  ticketTypes,
   babok,
-  version,
+  online,
+  refreshing,
+  onRefresh,
   onOpen,
 }: {
-  api: Api;
+  actions: ActionDto[];
   initiatives: InitiativeDto[];
+  ticketTypes: TicketTypeDto[];
   babok: BabokDto | null;
-  /** Change à chaque création d'une action : la liste se recharge. */
-  version: number;
+  online: boolean;
+  refreshing: boolean;
+  /** Écran tiré vers le bas : tout est relu et la copie remplacée (HL4). */
+  onRefresh: () => void;
   onOpen: (action: ActionDto) => void;
 }) {
   const { t, locale } = useI18n();
   const ui = useUiStyles();
   const styles = useStyles(makeStyles);
-  const [actions, setActions] = useState<ActionDto[]>([]);
-  const ticketTypes = useTicketTypes(api);
   // null : statuts par défaut (non fermés), y compris ceux qu'ajoute l'administration.
   const [chosen, setChosen] = useState<readonly ActionStatus[] | null>(null);
   const statuses = chosen ?? defaultMyActionsStatuses(ticketTypes);
   const statusLabel = (status: ActionStatus) => ticketStatusLabel(ticketTypes, 'action', status, locale);
   const statusTone = (status: ActionStatus) => ticketStatusTone(ticketTypes, 'action', status);
-  const [initiativeId, setInitiativeId] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    api.listMyActions().then(setActions, setError);
-  }, [api, version]);
+  const [chosenInitiative, setInitiativeId] = useState<string | null>(null);
+  const needsNetwork = (initiative: InitiativeDto) => !online && initiativeFilterNeedsNetwork(initiative);
+  // Filtre posé en ligne sur une initiative archivée : hors ligne, retour à toutes les initiatives.
+  const initiativeId = initiatives.some((i) => i.id === chosenInitiative && !needsNetwork(i)) ? chosenInitiative : null;
 
   const shown = selectMyActions(ticketTypes, actions, { statuses, initiativeId });
 
@@ -60,6 +63,7 @@ export function MyActions({
     <FlatList
       data={shown}
       keyExtractor={(a) => a.id}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <View style={styles.filters}>
           <Text style={ui.label}>{t('actions.filterStatuses')}</Text>
@@ -81,11 +85,12 @@ export function MyActions({
                 key={i.id}
                 label={`${i.code} · ${i.name}${i.archivedAt ? ` (${t('initiative.archived')})` : ''}`}
                 selected={initiativeId === i.id}
+                disabled={needsNetwork(i)}
                 onPress={() => setInitiativeId(i.id)}
               />
             ))}
           </ScrollView>
-          {error != null && <Text style={ui.error}>{describeError(t, error)}</Text>}
+          {initiatives.some(needsNetwork) && <Text style={ui.muted}>{t('offline.archivedFilter')}</Text>}
         </View>
       }
       renderItem={({ item, index }) => {
@@ -111,7 +116,7 @@ export function MyActions({
       }}
       ListEmptyComponent={<EmptyState icon={ListChecks} title={t('actions.empty')} hint={t('empty.actionsHint')} />}
       ListFooterComponent={
-        !initiativeId && actions.some((a) => a.initiative.archived) ? (
+        online && !initiativeId && actions.some((a) => a.initiative.archived) ? (
           <Text style={[ui.muted, styles.footer]}>{t('actions.archivedHidden')}</Text>
         ) : undefined
       }

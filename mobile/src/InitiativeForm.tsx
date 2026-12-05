@@ -6,8 +6,17 @@ import { type AppTheme, useStyles, useTheme } from './theme';
 import { Text, useUiStyles } from './ui';
 import { useUnsavedForm } from './unsaved-changes';
 
-/** Saisie d'une nouvelle initiative, validée avec le schéma partagé (@app/shared). */
-export function InitiativeForm({ onCreate }: { onCreate: (code: string, name: string) => Promise<void> }) {
+/**
+ * Saisie d'une nouvelle initiative, validée avec le schéma partagé (@app/shared).
+ * `disabled` : hors ligne, visible mais grisée, avec sa phrase (HL24).
+ */
+export function InitiativeForm({
+  onCreate,
+  disabled = false,
+}: {
+  onCreate: (code: string, name: string) => Promise<void>;
+  disabled?: boolean;
+}) {
   const { t } = useI18n();
   const ui = useUiStyles();
   const styles = useInitiativeStyles();
@@ -39,9 +48,11 @@ export function InitiativeForm({ onCreate }: { onCreate: (code: string, name: st
 
   return (
     <View>
-      <View style={styles.row}>
+      {disabled && <Text style={[ui.muted, styles.offline]}>{t('offline.initiativeForm')}</Text>}
+      <View style={[styles.row, disabled && ui.disabled]}>
         <TextInput
           style={[ui.input, styles.code]}
+          editable={!disabled}
           value={code}
           onChangeText={(text) => setCode(text.toUpperCase())}
           autoCapitalize="characters"
@@ -50,12 +61,19 @@ export function InitiativeForm({ onCreate }: { onCreate: (code: string, name: st
         />
         <TextInput
           style={[ui.input, styles.input]}
+          editable={!disabled}
           value={name}
           onChangeText={setName}
           placeholder={t('initiatives.namePlaceholder')}
           placeholderTextColor={theme.colors.muted}
         />
-        <Pressable style={styles.create} onPress={() => void submit()} accessibilityRole="button">
+        <Pressable
+          style={styles.create}
+          disabled={disabled}
+          onPress={() => void submit()}
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+        >
           <Text style={styles.createText}>{t('initiatives.create')}</Text>
         </Pressable>
       </View>
@@ -98,6 +116,7 @@ export const useInitiativeStyles = () => useStyles(makeStyles);
 const makeStyles = ({ colors, space, radius, fonts }: AppTheme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', gap: space[2], marginBottom: space[4] },
+    offline: { marginBottom: space[2] },
     code: { width: 80 },
     input: { flex: 1 },
     create: {

@@ -1,12 +1,14 @@
 // Fiche d'une action (ticket 17) : plein écran, glissée depuis le bas, en
 // consultation. Libellés et règles de @app/shared, comme sur le web. En-tête
-// et carte des informations : refonte du design, ticket 06.
+// et carte des informations : refonte du design, ticket 06. La fiche vient des
+// données du téléphone : la réponse de « Mes actions », ou sa copie hors ligne.
 import {
   type ActionDto,
   type BabokDto,
   findBabokElement,
   offersAgileTechnique,
   memberName,
+  type TicketTypeDto,
   ticketStatusLabel,
   ticketStatusTone,
 } from '@app/shared';
@@ -15,32 +17,42 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { Api } from './api';
 import { describeError, useI18n } from './i18n';
 import { RichText } from './RichText';
-import { useTicketTypes } from './ticket-types';
 import { type AppTheme, useStyles } from './theme';
 import { babokLabel, formatDate, formatDateTime, Sheet, StatusBadge, Text, useUiStyles } from './ui';
 
 export function ActionSheet({
   api,
+  actions,
   babok,
+  ticketTypes,
+  online,
   initiativeId,
   actionId,
   onClose,
 }: {
   api: Api;
+  /** Actions des données du téléphone, où la fiche est cherchée d'abord. */
+  actions: ActionDto[];
   babok: BabokDto | null;
+  ticketTypes: TicketTypeDto[];
+  online: boolean;
   initiativeId: string;
   actionId: string;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  const ticketTypes = useTicketTypes(api);
   const ui = useUiStyles();
-  const [action, setAction] = useState<ActionDto | null>(null);
+  const known = actions.find((a) => a.id === actionId);
+  // Absente des données (action tout juste créée, avant le rafraîchissement) : lue à l'API.
+  const [fetched, setFetched] = useState<ActionDto | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const missing = !known && online;
 
   useEffect(() => {
-    api.getAction(initiativeId, actionId).then(setAction, setError);
-  }, [api, initiativeId, actionId]);
+    if (missing) api.getAction(initiativeId, actionId).then(setFetched, setError);
+  }, [api, missing, initiativeId, actionId]);
+
+  const action = known ?? (fetched?.id === actionId ? fetched : null);
 
   return (
     <Sheet
@@ -62,8 +74,8 @@ export function ActionSheet({
       }
       onClose={onClose}
     >
-      {error != null && <Text style={ui.error}>{describeError(t, error)}</Text>}
-      {!action && error == null && <ActivityIndicator />}
+      {!action && error != null && <Text style={ui.error}>{describeError(t, error)}</Text>}
+      {!action && missing && error == null && <ActivityIndicator />}
       {action && <ActionDetails action={action} babok={babok} />}
     </Sheet>
   );

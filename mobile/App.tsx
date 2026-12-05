@@ -6,9 +6,9 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import type { AdmissionDto, BabokDto, InitiativeDto, PublicConfigDto } from '@app/shared';
+import { type AdmissionDto, deliveredTicketTypes, type PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
-import { LogOut, Plus } from 'lucide-react-native';
+import { CloudOff, LogOut, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { ActionSheet } from './src/ActionSheet';
@@ -16,13 +16,18 @@ import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
 import { fetchPublicConfig } from './src/config';
 import { describeError, I18nProvider, LanguageSelector, useI18n } from './src/i18n';
+import { Initiatives } from './src/Initiatives';
 import { MyActions } from './src/MyActions';
-import { OnlineInitiatives } from './src/OnlineInitiatives';
+import { useOnline } from './src/network';
+import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
-import { getAccessToken } from './src/session';
+import { getAccessToken, tokenSubject } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
-import { SheetModal, Text, useUiStyles } from './src/ui';
+import { EmptyState, SheetModal, Text, useUiStyles } from './src/ui';
 import { FormScopeContext, useFormScope } from './src/unsaved-changes';
+
+/** Avant la première lecture : les types de ticket livrés, dont les libellés sont connus. */
+const DELIVERED_TICKET_TYPES = deliveredTicketTypes();
 
 export default function App() {
   // Polices d'ACTA (refonte du design, ticket 06) ; en cas d'échec, celles du téléphone.
@@ -79,13 +84,11 @@ function Main({ config }: { config: PublicConfigDto }) {
   const api = useMemo(() => createApi(getAccessToken), []);
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
-  const [babok, setBabok] = useState<BabokDto | null>(null);
-  const [initiatives, setInitiatives] = useState<InitiativeDto[]>([]);
-  // Change à chaque action créée : « Mes actions » se recharge.
-  const [actionsVersion, setActionsVersion] = useState(0);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  // Échec du chargement du référentiel BABOK ou des initiatives.
+  // Échec de la lecture de l'admission.
   const [loadError, setLoadError] = useState<unknown>(null);
+  const online = useOnline();
+  const isOnline = online === true;
   const closeSheet = () => setSheet(null);
   // Modifications non enregistrées (ticket 15) : la feuille, et sous elle l'écran en cours.
   const screenForms = useFormScope();
@@ -118,14 +121,16 @@ function Main({ config }: { config: PublicConfigDto }) {
     else unlinkAccount();
   }, [admitted, api, linkAccount, unlinkAccount]);
 
-  useEffect(() => {
-    if (admitted) api.babok().then(setBabok, setLoadError);
-  }, [admitted, api]);
-
-  // Rechargées au retour sur l'onglet : une initiative a pu y être créée.
-  useEffect(() => {
-    if (admitted) api.listInitiatives().then(setInitiatives, setLoadError);
-  }, [admitted, api, tab]);
+  // Données du téléphone (ADR-0030) : mes actions, les initiatives, le BABOK et
+  // les types de tickets, lus à l'API et gardés en copie pour le hors-ligne.
+  const phone = usePhoneData(api, admitted && session ? tokenSubject(session.accessToken) : null, online);
+  const data = phone.data;
+  const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
+  // Déconnexion : la copie est effacée avec la connexion (HL11).
+  const logout = () => {
+    phone.erase();
+    auth.logout();
+  };
 
   if (!auth.session) {
     // Accueil : logotype, accroche, connexion, langue (comme sur le web, ticket 05).
@@ -165,7 +170,7 @@ function Main({ config }: { config: PublicConfigDto }) {
         </Text>
         <Text>{t(`admission.${admission.status}.message`)}</Text>
         {admission.email && <Text style={styles.tagline}>{t('admission.email', { email: admission.email })}</Text>}
-        <Pressable style={ui.primary} onPress={() => void auth.logout()} accessibilityRole="button">
+        <Pressable style={ui.primary} onPress={logout} accessibilityRole="button">
           <Text style={ui.primaryText}>{t('auth.logout')}</Text>
         </Pressable>
         <LanguageSelector />
@@ -181,7 +186,7 @@ function Main({ config }: { config: PublicConfigDto }) {
           <Logotype />
           <LanguageSelector />
           <Pressable
-            onPress={() => screenForms.leave(() => void auth.logout())}
+            onPress={() => screenForms.leave(logout)}
             accessibilityRole="button"
             accessibilityLabel={t('auth.logout')}
             style={ui.iconButton}
@@ -207,19 +212,42 @@ function Main({ config }: { config: PublicConfigDto }) {
           ))}
         </View>
       </View>
-      {loadError != null && <Text style={[ui.error, styles.padded]}>{describeError(t, loadError)}</Text>}
+      {/* Sans réseau, un rafraîchissement manqué n'est pas une erreur : la copie reste affichée. */}
+      {isOnline && phone.error != null && (
+        <Text style={[ui.error, styles.padded]}>{describeError(t, phone.error)}</Text>
+      )}
       <FormScopeContext.Provider value={screenForms}>
         <View style={styles.body}>
-          {tab === 'actions' ? (
+          {!data ? (
+            // Connecté, rien encore sur le téléphone, et pas de réseau (HL27).
+            phone.loaded && online === false ? (
+              <EmptyState icon={CloudOff} title={t('offline.emptyTitle')} hint={t('offline.emptyHint')} />
+            ) : (
+              <ActivityIndicator />
+            )
+          ) : tab === 'actions' ? (
             <MyActions
-              api={api}
-              initiatives={initiatives}
-              babok={babok}
-              version={actionsVersion}
+              actions={data.actions}
+              initiatives={data.initiatives}
+              ticketTypes={ticketTypes}
+              babok={data.babok}
+              online={isOnline}
+              refreshing={phone.refreshing}
+              onRefresh={() => void phone.refresh()}
               onOpen={(a) => setSheet({ kind: 'action', initiativeId: a.initiative.id, actionId: a.id })}
             />
           ) : (
-            <OnlineInitiatives api={api} />
+            <Initiatives
+              initiatives={data.initiatives}
+              online={isOnline}
+              refreshing={phone.refreshing}
+              onRefresh={() => void phone.refresh()}
+              onCreate={async (code, name) => {
+                await api.createInitiative({ code, name });
+                // Création réussie : la copie est remplacée (HL4).
+                await phone.refresh();
+              }}
+            />
           )}
         </View>
       </FormScopeContext.Provider>
@@ -237,10 +265,11 @@ function Main({ config }: { config: PublicConfigDto }) {
           <FormScopeContext.Provider value={sheetForms}>
             <QuickActionSheet
               api={api}
-              babok={babok}
-              initiatives={initiatives}
+              babok={data?.babok ?? null}
+              initiatives={data?.initiatives ?? []}
               onCreated={(action) => {
-                setActionsVersion((v) => v + 1);
+                // Création réussie : la copie est remplacée (HL4).
+                void phone.refresh();
                 setSheet({ kind: 'action', initiativeId: action.initiative.id, actionId: action.id });
               }}
               onClose={leaveSheet}
@@ -250,7 +279,10 @@ function Main({ config }: { config: PublicConfigDto }) {
         {sheet?.kind === 'action' && (
           <ActionSheet
             api={api}
-            babok={babok}
+            actions={data?.actions ?? []}
+            babok={data?.babok ?? null}
+            ticketTypes={ticketTypes}
+            online={isOnline}
             initiativeId={sheet.initiativeId}
             actionId={sheet.actionId}
             onClose={closeSheet}

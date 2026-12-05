@@ -76,14 +76,26 @@ export function Sheet({
 }
 
 /** Choix à cocher (filtre, initiative, tâche). */
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  selected,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  /** Grisé : visible, mais sans effet (fonction disponible en ligne seulement, HL24). */
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   const ui = useUiStyles();
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[ui.chip, selected && ui.chipSelected]}
+      accessibilityState={{ selected, disabled }}
+      style={[ui.chip, selected && ui.chipSelected, disabled && ui.disabled]}
     >
       <Text style={selected ? ui.chipTextSelected : ui.chipText}>{label}</Text>
     </Pressable>
@@ -212,6 +224,8 @@ export function useUiStyles() {
       backgroundColor: colors.accent,
     },
     primaryDisabled: { opacity: 0.5 },
+    /** Fonction disponible en ligne seulement, hors ligne (HL24). */
+    disabled: { opacity: 0.4 },
     primaryText: { color: colors.onAccent, fontFamily: fonts.semibold, fontSize: text.sectionTitle },
     badge: {
       flexDirection: 'row',
