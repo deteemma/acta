@@ -88,8 +88,9 @@ export function usePhoneData(api: Api, sub: string | null, online: boolean | nul
       };
       update(current, () => ({ data: response, error: null }));
       await storeCopy(buildOfflineCopy(response)).catch(() => undefined);
-      // Déconnexion pendant l'écriture : la copie écrite ne doit pas rester.
-      if (owner.current !== current) eraseStoredCopy();
+      // Déconnexion pendant l'écriture : la copie écrite ne doit pas rester. Après
+      // une reconnexion, le rafraîchissement de la nouvelle connexion la remplace.
+      if (owner.current == null) eraseStoredCopy();
     } catch (e) {
       update(current, () => ({ error: e }));
     } finally {

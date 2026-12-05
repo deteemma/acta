@@ -52,7 +52,7 @@ export function MyActions({
   const statuses = chosen ?? defaultMyActionsStatuses(ticketTypes);
   const statusLabel = (status: ActionStatus) => ticketStatusLabel(ticketTypes, 'action', status, locale);
   const statusTone = (status: ActionStatus) => ticketStatusTone(ticketTypes, 'action', status);
-  const [chosenInitiative, setInitiativeId] = useState<string | null>(null);
+  const [chosenInitiative, setChosenInitiative] = useState<string | null>(null);
   const needsNetwork = (initiative: InitiativeDto) => !online && initiativeFilterNeedsNetwork(initiative);
   // Filtre posé en ligne sur une initiative archivée : hors ligne, retour à toutes les initiatives.
   const initiativeId = initiatives.some((i) => i.id === chosenInitiative && !needsNetwork(i)) ? chosenInitiative : null;
@@ -79,14 +79,14 @@ export function MyActions({
           </View>
           <Text style={ui.label}>{t('actions.filterInitiative')}</Text>
           <ScrollView horizontal contentContainerStyle={styles.row} showsHorizontalScrollIndicator={false}>
-            <Chip label={t('actions.allInitiatives')} selected={!initiativeId} onPress={() => setInitiativeId(null)} />
+            <Chip label={t('actions.allInitiatives')} selected={!initiativeId} onPress={() => setChosenInitiative(null)} />
             {initiatives.map((i) => (
               <Chip
                 key={i.id}
                 label={`${i.code} · ${i.name}${i.archivedAt ? ` (${t('initiative.archived')})` : ''}`}
                 selected={initiativeId === i.id}
                 disabled={needsNetwork(i)}
-                onPress={() => setInitiativeId(i.id)}
+                onPress={() => setChosenInitiative(i.id)}
               />
             ))}
           </ScrollView>

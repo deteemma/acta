@@ -6,7 +6,7 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
-import { type AdmissionDto, deliveredTicketTypes, type PublicConfigDto } from '@app/shared';
+import { type AdmissionDto, buildOfflineCopy, deliveredTicketTypes, type PublicConfigDto } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -124,12 +124,16 @@ function Main({ config }: { config: PublicConfigDto }) {
   // Données du téléphone (ADR-0030) : mes actions, les initiatives, le BABOK et
   // les types de tickets, lus à l'API et gardés en copie pour le hors-ligne.
   const phone = usePhoneData(api, admitted && session ? tokenSubject(session.accessToken) : null, online);
-  const data = phone.data;
+  // Hors ligne, on montre ce que garde la copie, même si la réponse complète est encore en mémoire (HL3, HL7).
+  const data = phone.data && !isOnline ? buildOfflineCopy(phone.data) : phone.data;
   const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
   // Déconnexion : la copie est effacée avec la connexion (HL11).
   const logout = () => {
-    phone.erase();
-    auth.logout();
+    try {
+      phone.erase();
+    } finally {
+      auth.logout();
+    }
   };
 
   if (!auth.session) {
@@ -223,7 +227,8 @@ function Main({ config }: { config: PublicConfigDto }) {
             phone.loaded && online === false ? (
               <EmptyState icon={CloudOff} title={t('offline.emptyTitle')} hint={t('offline.emptyHint')} />
             ) : (
-              <ActivityIndicator />
+              // Premier chargement en cours ; en cas d'échec, le message d'erreur est affiché au-dessus.
+              phone.error == null && <ActivityIndicator />
             )
           ) : tab === 'actions' ? (
             <MyActions

@@ -42,3 +42,15 @@ Points d'interprétation, à confirmer par la responsable :
 3. **Relecture des initiatives au changement d'onglet** : retirée, puisqu'elle n'est pas l'un des quatre moments de HL4.
 4. **Filtre sur une initiative archivée posé en ligne**, puis perte du réseau : le filtre revient à « Toutes les initiatives ».
 5. **Échec d'un rafraîchissement** : le message d'erreur ne s'affiche qu'avec du réseau ; sans réseau, la copie reste affichée sans message (la pastille du ticket 16 signalera l'état hors ligne).
+
+### 05.12.2026 — Revue
+
+Corrigé :
+- hors ligne, l'écran montre exactement le contenu de la copie, même si la réponse complète est encore en mémoire (HL3, HL7) ;
+- une déconnexion pendant l'écriture d'une copie l'efface, sans effacer celle d'une reconnexion du même utilisateur ;
+- la déconnexion a lieu même si l'effacement du fichier échoue ;
+- premier chargement en échec avec du réseau : le message d'erreur s'affiche, sans roue de chargement sans fin.
+
+Laissé pour la suite :
+- au retour du réseau, le rafraîchissement part tout de suite ; l'envoi préalable des créations en attente (HL4) se branche au ticket 15 ;
+- fiche d'une action tout juste créée, ouverte au moment où le réseau tombe, avant le rafraîchissement : elle reste vide. Le ticket 15 change ce parcours (création gardée sur le téléphone).
