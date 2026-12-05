@@ -14,6 +14,7 @@ import {
   pendingActions,
   pluralForm,
   type PublicConfigDto,
+  syncIndicator,
 } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
@@ -49,6 +50,7 @@ import {
 import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
 import { RefusalsDialog } from './src/RefusalsDialog';
+import { SyncPill, SyncSheet } from './src/SyncSheet';
 import { getAccessToken, keepAdmission, renewAccessToken } from './src/session';
 import { type AppTheme, useStyles, useTheme } from './src/theme';
 import { EmptyState, SheetModal, Text, useUiStyles } from './src/ui';
@@ -162,6 +164,8 @@ function Main({ config }: { config: PublicConfigDto }) {
   // « Mes actions » est l'écran d'accueil (ticket 17).
   const [tab, setTab] = useState<Tab>('actions');
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  // Feuille « Synchronisation », ouverte par la pastille (HL22).
+  const [syncOpen, setSyncOpen] = useState(false);
   // Échec de la lecture de l'admission.
   const [loadError, setLoadError] = useState<unknown>(null);
   const closeSheet = () => setSheet(null);
@@ -245,9 +249,34 @@ function Main({ config }: { config: PublicConfigDto }) {
         phone.erase();
       }
     } finally {
+      setSyncOpen(false);
       auth.logout();
     }
   };
+  // Avertissement seulement s'il reste des créations en attente, qui seraient perdues (HL25).
+  const confirmLogout = () => {
+    if (pendingCount === 0) {
+      logout();
+      return;
+    }
+    const form = pluralForm(locale, pendingCount);
+    Alert.alert(
+      t('offline.logoutTitle'),
+      t(`offline.logoutMessage.${form}`, { count: pendingCount }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t(`offline.logoutConfirm.${form}`), style: 'destructive', onPress: logout },
+      ],
+      // Toucher hors de la fenêtre ou le bouton retour valent « Annuler ».
+      { cancelable: true },
+    );
+  };
+  // Pastille de l'en-tête, s'il y a quelque chose à signaler (HL22).
+  const indicator = syncIndicator({
+    online,
+    pending: myPending?.pending.length ?? 0,
+    unreadRefusals: myPending?.refused.length ?? 0,
+  });
 
   // Relecture de la connexion gardée, puis renouvellement du jeton à la relance avec réseau.
   if (auth.loading || (signedIn && !owner)) return <ActivityIndicator />;
@@ -309,7 +338,7 @@ function Main({ config }: { config: PublicConfigDto }) {
         </Text>
         <Text>{t(`admission.${admission.status}.message`)}</Text>
         {admission.email && <Text style={styles.tagline}>{t('admission.email', { email: admission.email })}</Text>}
-        <Pressable style={ui.primary} onPress={logout} accessibilityRole="button">
+        <Pressable style={ui.primary} onPress={confirmLogout} accessibilityRole="button">
           <Text style={ui.primaryText}>{t('auth.logout')}</Text>
         </Pressable>
         <LanguageSelector />
@@ -323,9 +352,10 @@ function Main({ config }: { config: PublicConfigDto }) {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Logotype />
+          {indicator && <SyncPill indicator={indicator} onPress={() => setSyncOpen(true)} />}
           <LanguageSelector />
           <Pressable
-            onPress={() => screenForms.leave(logout)}
+            onPress={() => screenForms.leave(confirmLogout)}
             accessibilityRole="button"
             accessibilityLabel={t('auth.logout')}
             style={ui.iconButton}
@@ -438,6 +468,13 @@ function Main({ config }: { config: PublicConfigDto }) {
           />
         )}
       </SheetModal>
+      <SyncSheet
+        visible={syncOpen}
+        online={online !== false}
+        syncedAt={data?.syncedAt ?? null}
+        pending={myPending?.pending ?? []}
+        onClose={() => setSyncOpen(false)}
+      />
       {/* Refus non lus : affichés jusqu'à « Compris » (HL23). */}
       {myPending && myPending.refused.length > 0 && (
         <RefusalsDialog refused={myPending.refused} sent={myPending.sent} onAcknowledge={acknowledgePendingRefusals} />

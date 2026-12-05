@@ -4,6 +4,13 @@ import { ApiError } from './api-error';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://acta.localhost').replace(/\/$/, '');
 
+/**
+ * Numéro affiché dans la feuille « Synchronisation » (HL33, ADR-0031) :
+ * « local » dans l'application de développement. Celui de l'APK y sera gravé
+ * à sa construction (ticket 17).
+ */
+export const APP_VERSION = process.env.EXPO_PUBLIC_APP_VERSION || 'local';
+
 /** Dernière configuration lue, pour rouvrir l'application sans réseau (HL8). */
 const KEPT = 'public-config.json';
 

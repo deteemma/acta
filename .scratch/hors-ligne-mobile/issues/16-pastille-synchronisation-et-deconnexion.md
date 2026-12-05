@@ -23,3 +23,24 @@ Règles : [spécification](../spec.md) HL22, HL25 ; maquette du [ticket 06](06-m
 - [ ] Déconnexion avec des créations en attente : « Se déconnecter ? », avec leur nombre, et les boutons « Annuler » et « Se déconnecter et les perdre ». Sans création en attente, pas de confirmation (HL25).
 - [ ] Textes en français et en anglais, tels que fixés au ticket 06, pluriels accordés.
 - [ ] Validation dans l'application de développement (HL34), en ligne et en mode avion, en suivant les situations de la maquette.
+
+## Commentaires
+
+### 05.12.2026 — Réalisation
+
+- Règle de la pastille dans `shared/src/sync-indicator.ts` (testée) : état, compteur, absence de pastille.
+- Pastille et feuille : `mobile/src/SyncSheet.tsx` ; confirmation de déconnexion dans `mobile/App.tsx`.
+- « version local » : `APP_VERSION` dans `mobile/src/config.ts`, lu dans `EXPO_PUBLIC_APP_VERSION` que la construction de l'APK posera au ticket 17.
+- Aucun module natif ajouté, API inchangée : ni « ACTA dev » ni l'image Docker ne sont à reconstruire. Pour l'essai en mode avion, la variante autonome d'« ACTA dev » est à reconstruire avec ce code.
+
+Points d'interprétation, à confirmer par la responsable :
+
+1. **Dernière synchronisation un autre jour** : la maquette ne montre que « aujourd'hui à 09:12 ». Un autre jour, la date et l'heure s'écrivent comme sur la fiche d'une action : « Dernière synchronisation : 4 décembre 2026 à 18:30 ».
+2. **Jamais synchronisé** (connecté, rien encore sur le téléphone) : la ligne « Dernière synchronisation » n'apparaît pas.
+3. **Pluriel du bouton de déconnexion** : pour une seule création, « Se déconnecter et la perdre » (*Sign out and lose it*), déduit de « les perdre ».
+4. **Titre de la liste** dans la feuille : « En attente d'envoi (2) », comme dans la maquette. Chaque création y figure avec la marque, son titre et son initiative (code · nom).
+5. **Refus dans la feuille** : la maquette les listait sous « Refusées par le serveur », mais la fenêtre des refus (ticket 15) reste au-dessus de tout jusqu'à « Compris » : la feuille ne les montre pas, seul le compteur de la pastille les compte.
+6. **« Tout est envoyé. »** s'affiche dès qu'aucune création n'attend.
+7. **Fermer la feuille** : « Fermer », mais aussi le bouton retour d'Android ou un appui au-dessus de la feuille.
+8. **Réseau pas encore connu** à l'ouverture : pas de pastille « Hors ligne » tant que le téléphone ne sait pas s'il a du réseau.
+9. **Confirmation de déconnexion** : toucher hors de la fenêtre ou le bouton retour valent « Annuler », comme pour la fenêtre d'un autre utilisateur. Elle s'applique aussi au bouton « Se déconnecter » de la page d'attente d'admission.
