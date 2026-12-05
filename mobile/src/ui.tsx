@@ -160,6 +160,10 @@ export function babokLabel(element: BabokElementDto, locale: Locale): string {
 export const formatDateTime = (locale: Locale, date: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(date));
 
+/** Heure seule (dernière synchronisation du jour), dans la langue de l'interface. */
+export const formatTime = (locale: Locale, date: string) =>
+  new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(new Date(date));
+
 /** Date AAAA-MM-JJ ou horodatage, dans la langue de l'interface. */
 export function formatDate(locale: Locale, date: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: date.length === 10 ? 'UTC' : undefined }).format(

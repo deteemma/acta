@@ -8,7 +8,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { APP_VERSION } from './config';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
-import { formatDateTime, initiativeLabel, PendingMark, Text, useUiStyles } from './ui';
+import { formatDateTime, formatTime, initiativeLabel, PendingMark, Text, useUiStyles } from './ui';
 
 /** Pastille : nuage barré et « Hors ligne », ou nuage et « En ligne », et le compteur. */
 export function SyncPill({ indicator, onPress }: { indicator: SyncIndicator; onPress: () => void }) {
@@ -63,9 +63,7 @@ export function SyncSheet({
   const when =
     syncedAt &&
     (syncedToday(syncedAt, new Date())
-      ? t('offline.today', {
-          time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(new Date(syncedAt)),
-        })
+      ? t('offline.today', { time: formatTime(locale, syncedAt) })
       : formatDateTime(locale, syncedAt));
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -130,12 +128,12 @@ const makeStyles = ({ colors, space, radius, text, fonts }: AppTheme) =>
     pillText: { fontFamily: fonts.semibold, fontSize: text.small },
     counter: {
       position: 'absolute',
-      top: -4,
-      right: -4,
+      top: -space[1],
+      right: -space[1],
       minWidth: 18,
       height: 18,
-      paddingHorizontal: 4,
-      borderRadius: 9,
+      paddingHorizontal: space[1],
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.toneAttentionFg,

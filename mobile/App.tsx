@@ -216,6 +216,13 @@ function Main({ config }: { config: PublicConfigDto }) {
       return keepAdmission(owner, admission);
     }, setLoadError);
   }, [owner, isOnline, api]);
+  // La feuille « Synchronisation » se ferme quand la connexion change (déconnexion,
+  // session expirée) : elle ne se rouvre pas d'elle-même après la reconnexion.
+  const [syncOwner, setSyncOwner] = useState(owner);
+  if (syncOwner !== owner) {
+    setSyncOwner(owner);
+    setSyncOpen(false);
+  }
   const admission = owner ? (auth.kept?.admission ?? null) : null;
   const admitted = admission?.status === 'admitted';
 
@@ -249,11 +256,11 @@ function Main({ config }: { config: PublicConfigDto }) {
         phone.erase();
       }
     } finally {
-      setSyncOpen(false);
       auth.logout();
     }
   };
   // Avertissement seulement s'il reste des créations en attente, qui seraient perdues (HL25).
+  // Il compte toutes celles du téléphone (`pendingCount`), puisque la déconnexion les efface toutes.
   const confirmLogout = () => {
     if (pendingCount === 0) {
       logout();

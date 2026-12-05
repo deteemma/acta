@@ -43,4 +43,15 @@ Points d'interprétation, à confirmer par la responsable :
 6. **« Tout est envoyé. »** s'affiche dès qu'aucune création n'attend.
 7. **Fermer la feuille** : « Fermer », mais aussi le bouton retour d'Android ou un appui au-dessus de la feuille.
 8. **Réseau pas encore connu** à l'ouverture : pas de pastille « Hors ligne » tant que le téléphone ne sait pas s'il a du réseau.
-9. **Confirmation de déconnexion** : toucher hors de la fenêtre ou le bouton retour valent « Annuler », comme pour la fenêtre d'un autre utilisateur. Elle s'applique aussi au bouton « Se déconnecter » de la page d'attente d'admission.
+9. **Confirmation de déconnexion** : elle donne le nombre de toutes les créations gardées sur le téléphone, puisque la déconnexion les efface toutes. Toucher hors de la fenêtre ou le bouton retour valent « Annuler », comme pour la fenêtre d'un autre utilisateur. Elle s'applique aussi au bouton « Se déconnecter » de la page d'attente d'admission.
+
+### 05.12.2026 — Revue
+
+Corrigé :
+- la feuille restée ouverte pendant une session expirée se rouvrait d'elle-même après la reconnexion : elle se ferme désormais à chaque changement de connexion ;
+- le compteur de la pastille utilise les jetons de design (ADR-0018) ;
+- l'heure de la dernière synchronisation se formate à côté des autres dates (`formatTime`).
+
+Laissé tel quel :
+- la feuille n'est pas tirée d'un composant commun : c'est la seule feuille du bas d'écran du mobile ;
+- les refus non lus comptent dans la pastille, mais la fenêtre des refus les couvre jusqu'à « Compris » : en pratique, ce compteur ne montre que les créations en attente (point 5).
