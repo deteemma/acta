@@ -96,12 +96,11 @@ Non compris (voir « Hors périmètre » de la [carte](map.md)) :
 
 Les textes, en français et en anglais, sont ceux du [ticket 06](issues/06-maquette-etat-hors-ligne.md). Les pluriels s'accordent dans les deux langues.
 
-- **HL22** — **Pastille** dans l'en-tête, à gauche de la langue, seulement s'il y a quelque chose à signaler :
+- **HL22** — **Pastille** dans l'en-tête, à gauche de la langue, toujours affichée (choix de la responsable du 06.12.2026, ticket 17 : « version x » reste accessible une fois connecté) :
   - hors ligne : nuage barré et « Hors ligne » ;
-  - en ligne, avec des créations en attente ou un refus non lu : nuage et « En ligne » ;
-  - un compteur donne le nombre de créations en attente et de refus non lus ;
-  - s'il n'y a qu'une nouvelle version à signaler : nuage et compteur à 1 ;
-  - en ligne, sans rien à signaler : pas de pastille.
+  - en ligne : nuage et « En ligne » ;
+  - un compteur donne le nombre de créations en attente et de refus non lus ; une nouvelle version compte 1 (choix du 05.12.2026) ;
+  - rien à signaler : pas de compteur.
 
   Un appui ouvre la feuille « Synchronisation ». Elle montre l'état, la date de la dernière synchronisation et les créations en attente (ou « Tout est envoyé. »). Une partie « Application » donne « version x » et, s'il y a lieu, la nouvelle version avec son lien « Télécharger ». La feuille se ferme par « Fermer ».
 - **HL23** — **Retour du réseau avec refus** : une fenêtre « {n} action non créée » liste chaque refus (« « {titre} » · {initiative} » et sa raison, HL20). Elle indique aussi le nombre d'actions envoyées. Elle reste affichée jusqu'à « Compris ».

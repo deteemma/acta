@@ -1,5 +1,5 @@
 // Pastille de l'en-tête du mobile (spécification hors-ligne HL22, maquette du
-// ticket 06, variante B) : elle n'apparaît que s'il y a quelque chose à signaler.
+// ticket 06, variante B), toujours affichée depuis le 06.12.2026.
 
 /** Pastille affichée : l'état du réseau et le compteur (0 : pas de compteur). */
 export interface SyncIndicator {
@@ -8,12 +8,13 @@ export interface SyncIndicator {
 }
 
 /**
- * Pastille de l'en-tête, ou null s'il n'y a rien à signaler (HL22) :
+ * Pastille de l'en-tête, toujours affichée (HL22, choix de la responsable du
+ * 06.12.2026 : la feuille « Synchronisation », avec « version x », reste
+ * accessible une fois connecté) :
  * - hors ligne : « Hors ligne » ;
- * - en ligne, avec des créations en attente ou un refus non lu : « En ligne » ;
- * - en ligne, avec une nouvelle version à annoncer (HL33) : « En ligne » ;
+ * - en ligne : « En ligne » ;
  * - le compteur additionne créations en attente et refus non lus, et compte 1
- *   pour une nouvelle version (choix de la responsable du 05.12.2026).
+ *   pour une nouvelle version (choix de la responsable du 05.12.2026) ; 0 : pas de compteur.
  * Tant que le réseau n'est pas connu (`null`), le téléphone n'est pas dit hors ligne.
  */
 export function syncIndicator({
@@ -27,10 +28,9 @@ export function syncIndicator({
   unreadRefusals: number;
   /** Une nouvelle version est à annoncer (`newMobileVersion`). */
   newVersion?: boolean;
-}): SyncIndicator | null {
+}): SyncIndicator {
   const count = pending + unreadRefusals + (newVersion ? 1 : 0);
-  if (online === false) return { state: 'offline', count };
-  return count > 0 ? { state: 'online', count } : null;
+  return { state: online === false ? 'offline' : 'online', count };
 }
 
 /** La dernière synchronisation a eu lieu aujourd'hui, à l'heure du téléphone. */

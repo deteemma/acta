@@ -1,7 +1,7 @@
 // Pastille de l'en-tête et feuille « Synchronisation » (spécification
-// hors-ligne HL22, maquette du ticket 06, variante B). La pastille n'apparaît
-// que s'il y a quelque chose à signaler ; un appui ouvre la feuille. Ouvrir la
-// feuille ne change rien : un refus reste non lu jusqu'à « Compris » (HL23).
+// hors-ligne HL22, maquette du ticket 06, variante B). La pastille est toujours
+// affichée ; un appui ouvre la feuille. Ouvrir la feuille ne change rien : un
+// refus reste non lu jusqu'à « Compris » (HL23).
 import { type PendingCreation, type SyncIndicator, syncedToday } from '@app/shared';
 import { Cloud, CloudOff } from 'lucide-react-native';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';

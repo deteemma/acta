@@ -28,8 +28,7 @@ fichier, l'APK, à l'adresse que vous a transmise la responsable d'ACTA :
 
 Le numéro de la version installée s'affiche en bas de l'écran de connexion. Il
 figure aussi dans la feuille « Synchronisation », qui s'ouvre par la pastille
-en haut de l'écran quand celle-ci est affichée (sans réseau, avec des actions
-en attente d'envoi, ou quand une nouvelle version est disponible).
+« En ligne » ou « Hors ligne », en haut de l'écran.
 
 ### Installer une nouvelle version
 

@@ -287,7 +287,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
       { cancelable: true },
     );
   };
-  // Pastille de l'en-tête, s'il y a quelque chose à signaler (HL22).
+  // Pastille de l'en-tête, toujours affichée (HL22).
   const indicator = syncIndicator({
     online,
     pending: myPending?.pending.length ?? 0,
@@ -369,7 +369,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Logotype />
-          {indicator && <SyncPill indicator={indicator} onPress={() => setSyncOpen(true)} />}
+          <SyncPill indicator={indicator} onPress={() => setSyncOpen(true)} />
           <LanguageSelector />
           <Pressable
             onPress={() => screenForms.leave(confirmLogout)}

@@ -26,13 +26,15 @@ test('nouvelle version avec des créations en attente : elle compte 1 de plus (c
   });
 });
 
-test('en ligne, sans rien à signaler : pas de pastille (HL22)', () => {
-  assert.equal(syncIndicator({ online: true, pending: 0, unreadRefusals: 0, newVersion: false }), null);
-  assert.equal(syncIndicator({ online: true, pending: 0, unreadRefusals: 0 }), null);
+test('en ligne, sans rien à signaler : pastille « En ligne » sans compteur (HL22, choix du 06.12.2026)', () => {
+  assert.deepEqual(syncIndicator({ online: true, pending: 0, unreadRefusals: 0, newVersion: false }), {
+    state: 'online',
+    count: 0,
+  });
 });
 
 test('réseau pas encore connu : traité comme en ligne, pas de pastille « Hors ligne » trompeuse', () => {
-  assert.equal(syncIndicator({ online: null, pending: 0, unreadRefusals: 0 }), null);
+  assert.deepEqual(syncIndicator({ online: null, pending: 0, unreadRefusals: 0 }), { state: 'online', count: 0 });
   assert.deepEqual(syncIndicator({ online: null, pending: 1, unreadRefusals: 0 }), { state: 'online', count: 1 });
 });
 
