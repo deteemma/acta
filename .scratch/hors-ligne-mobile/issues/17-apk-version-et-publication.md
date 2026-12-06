@@ -62,4 +62,11 @@ Sur le téléphone (Android 16, bord à bord), l'en-tête passait sous la barre 
 
 - **Version une fois connecté** : la pastille est toujours affichée (« En ligne » sans compteur quand il n'y a rien à signaler), et ouvre la feuille « Synchronisation » avec « version x ». HL22 modifié en ce sens ; l'ADR-0031 (décision 3) est inchangé.
 
-À trancher par la responsable : l'APK ne parle qu'à la production (HL29), encore en 1.5.0, sans l'API des tickets 12 à 16. Valider l'APK avant le déploiement (HL34) ne peut donc pas éprouver les créations en attente ni l'annonce de version.
+### 06.12.2026 — Validation, déploiement et publication
+
+- Décisions de la responsable : version 1.6.0 ; serveur déployé avant la validation complète de l'APK (la production 1.5.0 n'avait pas l'API des tickets 12 à 16), l'APK n'étant publié qu'une fois validé.
+- Clé de signature sauvegardée par la responsable dans son gestionnaire de mots de passe.
+- 1.6.0 déployée en production (`deployer.sh`, migration 0056). APK validé sur le téléphone contre la production 1.6.0 : création hors ligne, relance sans réseau, envoi au retour du réseau, feuille « Synchronisation » et version.
+- APK publié (`publier-apk.sh`) : `https://acta.socle-eagtasq.fr/mobile/acta.apk` identique à l'APK validé, `latestApkVersion` à 1.6.0.
+- Non éprouvé sur téléphone : l'annonce d'une nouvelle version (couverte par les tests), à voir à la prochaine version du mobile.
+- `react-native-safe-area-context` est un module natif : « ACTA dev » est à reconstruire avant la prochaine validation de ticket.
