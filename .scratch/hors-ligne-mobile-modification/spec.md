@@ -186,4 +186,17 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 ## Notes
 
 - Interprétations confirmées le 06.12.2026 : la liste des statuts suit le type Action comme sur le web, y compris ceux qu'ajoute l'administration (HL37) ; une modification garde la place de sa première saisie dans la file (HL46) ; l'initiative d'une création à corriger reste proposée même si elle a quitté la copie (HL50).
-- Suite : découpage en tickets (`/to-tickets`) et nouvel APK.
+
+## Tickets
+
+Découpage validé par la responsable le 06.12.2026. Les tickets 03 et 04 sont indépendants ; puis 05 et 06, puis 07 et 08, puis 09.
+
+| Ticket | Règles | Bloqué par |
+|---|---|---|
+| [03 — File des envois en attente (préparation)](issues/03-file-des-envois-en-attente.md) | HL46, HL52 à HL55 | — |
+| [04 — API : statut de départ et refus « action supprimée »](issues/04-api-statut-de-depart-et-action-supprimee.md) | HL47, HL51, HL56 | — |
+| [05 — « Statut de départ » dans la création rapide](issues/05-statut-de-depart-dans-la-creation-rapide.md) | HL51 | 03, 04 |
+| [06 — Modifier une action avec du réseau](issues/06-modifier-une-action-avec-du-reseau.md) | HL36 à HL40, HL47 | 04 |
+| [07 — Modification en attente hors ligne](issues/07-modification-en-attente-hors-ligne.md) | HL41 à HL49, HL52 à HL54 | 03, 06 |
+| [08 — Corriger une création en attente](issues/08-corriger-une-creation-en-attente.md) | HL50 | 05 |
+| [09 — Guide mobile, APK et déploiement](issues/09-guide-mobile-apk-et-deploiement.md) | HL56 | 07, 08 |

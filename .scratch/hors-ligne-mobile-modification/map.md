@@ -29,7 +29,7 @@ Une `spec.md` du second lot hors-ligne (règles HL36 et suivantes, à la suite d
 
 ## Zones floues
 
-- Aucune. [Spécification](spec.md) écrite le 06.12.2026 (HL36 à HL56), relue par la responsable ; ADR-0032 accepté le 06.12.2026.
+- Aucune. [Spécification](spec.md) écrite le 06.12.2026 (HL36 à HL56), relue par la responsable ; ADR-0032 accepté et tickets 03 à 09 créés le 06.12.2026.
 
 ## Hors périmètre
 
