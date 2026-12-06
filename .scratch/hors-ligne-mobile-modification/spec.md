@@ -186,6 +186,7 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 ## Notes
 
 - Interprétations confirmées le 06.12.2026 : la liste des statuts suit le type Action comme sur le web, y compris ceux qu'ajoute l'administration (HL37) ; une modification garde la place de sa première saisie dans la file (HL46) ; l'initiative d'une création à corriger reste proposée même si elle a quitté la copie (HL50).
+- Décision du 06.12.2026 (ticket 04) : la base crée tout ticket dans son statut initial ; sans migration, l'API crée l'action « À faire » puis lui donne aussitôt son statut de départ, dans la même transaction. L'historique, écrit en fin de transaction, ne retient que la création : l'action paraît née dans son statut de départ.
 
 ## Tickets
 

@@ -66,6 +66,11 @@ export const createActionSchema = z
     assigneeId: z.string().min(1).optional(),
     dueDate: z.iso.date().nullable().optional(),
     epicId: z.uuid().nullable().optional(),
+    /**
+     * Statut de départ (HL51) : statut actif du type Action, vérifié comme à la
+     * modification. Absent (web, APK 1.6.0), l'action part « À faire ».
+     */
+    status: actionStatusSchema.optional(),
     description: actionDescriptionSchema.optional(),
     stakeholderIds: stakeholderIdsSchema.optional(),
     needIds: needIdsSchema.optional(),
@@ -272,3 +277,10 @@ export const ACTION_REFUSALS = [
 ] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 export const isActionRefusal = (value: unknown): value is ActionRefusal => ACTION_REFUSALS.some((r) => r === value);
+
+/**
+ * Code du 404 d'une modification quand l'initiative m'est accessible mais que
+ * l'action n'y est pas (HL47 : « action supprimée »). Il ne dit pas que l'action
+ * a existé ; une initiative introuvable garde son 404 sans code.
+ */
+export const ACTION_NOT_FOUND_REFUSAL = 'actionNotFound';

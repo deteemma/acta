@@ -4,7 +4,7 @@
 // l'API au retour du réseau, un à la fois, dans l'ordre de saisie. Pour
 // l'instant, la file ne compte que des créations en attente ; les modifications
 // en attente s'y ajouteront.
-import { ACTION_STATUSES, type ActionDto } from './actions.js';
+import { ACTION_NOT_FOUND_REFUSAL, ACTION_STATUSES, type ActionDto } from './actions.js';
 import type { MemberNameDto } from './schemas.js';
 
 /**
@@ -206,4 +206,29 @@ export function creationFailureOutcome(
   if (status === 403) return { kind: 'refused', reason: refusal === 'initiativeArchived' ? 'archived' : 'noLongerAllowed' };
   if (status === 401 || status === 408 || status === 429 || status >= 500) return { kind: 'keep' };
   return status >= 400 ? { kind: 'refused', reason: 'refused' } : { kind: 'keep' };
+}
+
+/**
+ * Raisons du refus d'une modification, chacune avec son texte (HL47) :
+ * - `noAccess` : initiative introuvable, accès retiré ou initiative supprimée (404 sans code) ;
+ * - `actionDeleted` : action introuvable dans une initiative dont je suis membre (404 avec le code `actionNotFound`) ;
+ * - `noLongerAllowed` : rôle passé à lecteur (403) ;
+ * - `archived` : initiative archivée (403 avec le code `initiativeArchived`) ;
+ * - `refused` : tout autre refus (par exemple un statut désactivé entre-temps).
+ */
+export const MODIFICATION_REFUSAL_REASONS = ['noAccess', 'actionDeleted', 'noLongerAllowed', 'archived', 'refused'] as const;
+export type ModificationRefusalReason = (typeof MODIFICATION_REFUSAL_REASONS)[number];
+
+/**
+ * Suite de l'envoi échoué d'une modification : un refus, ou elle reste en
+ * attente. Comme pour une création, une connexion expirée, un serveur
+ * indisponible ou une erreur interne ne sont pas des refus (HL47).
+ */
+export function modificationFailureOutcome(
+  failure: SendFailure,
+): { kind: 'refused'; reason: ModificationRefusalReason } | { kind: 'keep' } {
+  if (failure !== 'noResponse' && failure.status === 404 && failure.refusal === ACTION_NOT_FOUND_REFUSAL) {
+    return { kind: 'refused', reason: 'actionDeleted' };
+  }
+  return creationFailureOutcome(failure);
 }

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  ACTION_NOT_FOUND_REFUSAL,
+  ACTION_STATUSES,
   type ActionDto,
   type ActionStatus,
   canBeAssignee,
@@ -90,6 +92,11 @@ export class ActionsService {
       }
       if (input.epicId) await checkEpic(tx, initiativeId, input.epicId);
       if (input.agileTechniqueId) await checkAgileExtension(tx, initiativeId);
+      // Statut de départ (HL51) : du type Action et actif, comme à la modification.
+      if (input.status !== undefined) {
+        const refusal = checkTicketFields(await loadTicketTypes(tx), 'action', { status: input.status }, null);
+        if (refusal) throw ticketRefusal(refusal);
+      }
       if (input.stakeholderIds) await this.checkStakeholders(tx, initiativeId, input.stakeholderIds);
       if (input.needIds) await this.checkNeeds(tx, initiativeId, input.needIds);
       if (input.requirementIds) await this.checkRequirements(tx, initiativeId, input.requirementIds);
@@ -112,6 +119,21 @@ export class ActionsService {
           })
           .execute(),
       );
+      // La base crée tout ticket dans son statut initial (« À faire ») ; le
+      // statut de départ est un changement aussitôt après, dans la même
+      // transaction, que l'historique garde (décision du 06.12.2026).
+      if (input.status !== undefined && input.status !== ACTION_STATUSES[0]) {
+        const status = input.status;
+        await write(() =>
+          tx
+            .updateTable('ticket')
+            .set({ status })
+            .where('id', '=', id)
+            .where('initiative_id', '=', initiativeId)
+            .where('type', '=', 'action')
+            .execute(),
+        );
+      }
       if (input.stakeholderIds) await this.linkStakeholders(tx, initiativeId, id, input.stakeholderIds);
       if (input.needIds) await this.linkNeeds(tx, initiativeId, id, input.needIds);
       if (input.requirementIds) await this.linkRequirements(tx, initiativeId, id, input.requirementIds);
@@ -120,10 +142,15 @@ export class ActionsService {
     });
   }
 
-  /** Seuls les champs fournis changent ; tout statut peut passer à tout autre. */
+  /**
+   * Seuls les champs fournis changent ; tout statut peut passer à tout autre.
+   * Action introuvable : 404 avec le code « action supprimée » (HL47). Le garde
+   * a déjà répondu 404 sans code à un non-membre ; le code n'est donc donné
+   * qu'à un membre, et ne dit pas que l'action a existé.
+   */
   update(userId: string, initiativeId: string, actionId: string, input: UpdateActionInput): Promise<ActionDto> {
     return this.database.asUser(userId, async (tx) => {
-      const current = await this.loadAction(tx, userId, initiativeId, actionId);
+      const current = await this.loadAction(tx, userId, initiativeId, actionId, actionNotFoundRefusal);
       const { stakeholderIds, needIds, requirementIds, ...fields } = input;
       const fieldsChange = Object.values(fields).some((value) => value !== undefined);
       const stakeholdersChange =
@@ -344,12 +371,18 @@ export class ActionsService {
     });
   }
 
-  private async loadAction(tx: Tx, userId: string, initiativeId: string, actionId: string): Promise<ActionDto> {
+  private async loadAction(
+    tx: Tx,
+    userId: string,
+    initiativeId: string,
+    actionId: string,
+    notFound: () => NotFoundException = () => new NotFoundException(),
+  ): Promise<ActionDto> {
     const row = await this.selectActions(tx, userId)
       .where('a.id', '=', actionId)
       .where('a.initiative_id', '=', initiativeId)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException();
+    if (!row) throw notFound();
     const [dto] = await this.toDtos(tx, [row]);
     return dto!;
   }
@@ -465,6 +498,9 @@ function toDto(
  * générique, sans motif ni rien de cet objet (HL20).
  */
 const idTakenRefusal = () => new ConflictException();
+
+/** Action absente de l'initiative, pour un membre : code reconnu par le téléphone (HL47). */
+const actionNotFoundRefusal = () => new NotFoundException({ statusCode: 404, refusal: ACTION_NOT_FOUND_REFUSAL });
 
 /** Écriture refusée par la base (seconde barrière) : motif lisible par le client. */
 async function write(run: () => Promise<unknown>): Promise<void> {

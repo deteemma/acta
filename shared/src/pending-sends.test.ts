@@ -10,6 +10,7 @@ import {
   readPendingSends,
   markRefused,
   markSent,
+  modificationFailureOutcome,
   startSending,
 } from './pending-sends.js';
 import { selectMyActions } from './actions.js';
@@ -171,6 +172,27 @@ test('tout autre refus de création (titre ou tâche invalide, identifiant déj�
     reason: 'refused',
   });
   assert.deepEqual(creationFailureOutcome({ status: 409 }), { kind: 'refused', reason: 'refused' });
+});
+
+test('refus de modification distingués par l’API : initiative introuvable, action supprimée, rôle lecteur, archivée, autre (HL47)', () => {
+  assert.deepEqual(modificationFailureOutcome({ status: 404 }), { kind: 'refused', reason: 'noAccess' });
+  assert.deepEqual(modificationFailureOutcome({ status: 404, refusal: 'actionNotFound' }), {
+    kind: 'refused',
+    reason: 'actionDeleted',
+  });
+  assert.deepEqual(modificationFailureOutcome({ status: 403 }), { kind: 'refused', reason: 'noLongerAllowed' });
+  assert.deepEqual(modificationFailureOutcome({ status: 403, refusal: 'initiativeArchived' }), {
+    kind: 'refused',
+    reason: 'archived',
+  });
+  assert.deepEqual(modificationFailureOutcome({ status: 400, refusal: 'inactiveStatus' }), {
+    kind: 'refused',
+    reason: 'refused',
+  });
+  for (const status of [401, 408, 429, 500, 503]) {
+    assert.deepEqual(modificationFailureOutcome({ status }), { kind: 'keep' }, String(status));
+  }
+  assert.deepEqual(modificationFailureOutcome('noResponse'), { kind: 'keep' });
 });
 
 test('connexion expirée, serveur en panne ou pas de réponse : pas un refus, la création reste en attente (HL18)', () => {
