@@ -7,7 +7,7 @@ Second lot du mobile, à la suite de la [spécification du premier lot](../hors-
 - [ticket 02 — maquette](issues/02-maquette-fiche-modifiable.md), variante B « Consulter, puis « Modifier » » retenue, textes validés ; maquette complète sur la branche `prototype/maquette-fiche-modifiable` ;
 - questions tranchées pendant la rédaction (06.12.2026) : voir à la fin.
 
-Décisions d'architecture : [ADR-0001](../../docs/adr/0001-topologie.md) (le serveur est la source de vérité) et [ADR-0030](../../docs/adr/0030-hors-ligne-mobile-par-copie-locale.md) (copie locale, sans PowerSync), inchangés ; [ADR-0032](../../docs/adr/0032-modifications-hors-ligne-dans-la-file-des-envois.md) proposé le 06.12.2026 : la file de l'ADR-0030, point 4, s'étend aux modifications.
+Décisions d'architecture : [ADR-0001](../../docs/adr/0001-topologie.md) (le serveur est la source de vérité) et [ADR-0030](../../docs/adr/0030-hors-ligne-mobile-par-copie-locale.md) (copie locale, sans PowerSync), inchangés ; [ADR-0032](../../docs/adr/0032-modifications-hors-ligne-dans-la-file-des-envois.md) accepté le 06.12.2026 : la file de l'ADR-0030, point 4, s'étend aux modifications.
 
 Interprétations de la rédaction (statuts du type Action, place de la première saisie, initiative d'une création à corriger) confirmées par la responsable le 06.12.2026.
 
@@ -151,7 +151,7 @@ Les textes, en français et en anglais, sont ceux du [ticket 02](issues/02-maque
 - Détecter une modification concurrente.
 - Supprimer une action sur le téléphone.
 - Mettre le « Statut de départ » dans le formulaire de création du web.
-- PowerSync (ADR-0030, ADR-0032 à proposer).
+- PowerSync (ADR-0030, ADR-0032).
 
 ## Documentation à écrire
 
@@ -186,4 +186,4 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 ## Notes
 
 - Interprétations confirmées le 06.12.2026 : la liste des statuts suit le type Action comme sur le web, y compris ceux qu'ajoute l'administration (HL37) ; une modification garde la place de sa première saisie dans la file (HL46) ; l'initiative d'une création à corriger reste proposée même si elle a quitté la copie (HL50).
-- Suite : validation de l'ADR-0032, puis découpage en tickets (`/to-tickets`) et nouvel APK.
+- Suite : découpage en tickets (`/to-tickets`) et nouvel APK.

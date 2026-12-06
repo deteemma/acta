@@ -4,7 +4,7 @@ Label: wayfinder:map
 
 ## Destination
 
-Une `spec.md` du second lot hors-ligne (règles HL36 et suivantes, à la suite de la [spécification du premier lot](../hors-ligne-mobile/spec.md)), prête à découper en tickets, avec un ADR-0032 proposé qui étend la file de l'ADR-0030 aux modifications.
+Une `spec.md` du second lot hors-ligne (règles HL36 et suivantes, à la suite de la [spécification du premier lot](../hors-ligne-mobile/spec.md)), prête à découper en tickets, avec un ADR-0032 qui étend la file de l'ADR-0030 aux modifications.
 
 ## Notes
 
@@ -29,11 +29,11 @@ Une `spec.md` du second lot hors-ligne (règles HL36 et suivantes, à la suite d
 
 ## Zones floues
 
-- Aucune. [Spécification](spec.md) écrite le 06.12.2026 (HL36 à HL56), à relire par la responsable ; ADR-0032 à proposer.
+- Aucune. [Spécification](spec.md) écrite le 06.12.2026 (HL36 à HL56), relue par la responsable ; ADR-0032 accepté le 06.12.2026.
 
 ## Hors périmètre
 
 - **Modifier le responsable, l'Epic, la tâche, les techniques et les liens** (parties prenantes, besoins, exigences) sur le téléphone : sur le web seulement (décision du 06.12.2026).
 - **Abandonner une modification en attente** : écarté ; on remet soi-même l'ancienne valeur.
 - **Détecter une modification concurrente** : écarté ; le dernier envoi l'emporte, comme entre deux utilisateurs du web.
-- **PowerSync** : écarté (ADR-0030, ADR-0032 à proposer).
+- **PowerSync** : écarté (ADR-0030, ADR-0032).

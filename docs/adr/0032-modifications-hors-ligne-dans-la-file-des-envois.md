@@ -1,6 +1,6 @@
 # ADR-0032 — Modifications hors ligne du mobile dans la file des envois, sans PowerSync
 
-- **Statut** : proposé
+- **Statut** : accepté (validé par la responsable fonctionnelle le 06.12.2026)
 - **Date** : 2026-12-06
 - **Étend** : ADR-0030, point 4 (sans le modifier)
 
