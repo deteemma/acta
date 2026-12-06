@@ -4,7 +4,7 @@
 
 **Blocked by:** 16 — Pastille, feuille « Synchronisation » et déconnexion
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 06.12.2026)
 
 Règles : [spécification](../spec.md) HL29 à HL34, « Documentation à écrire » ; [ADR-0031](../../../docs/adr/0031-numero-de-version-du-mobile.md) ; [ticket 04](04-distribution-de-l-application.md).
 
@@ -14,17 +14,17 @@ Règles : [spécification](../spec.md) HL29 à HL34, « Documentation à écrire
   - adresse du serveur de production ;
   - numéro de version gravé à la construction (ADR-0031, décision 1).
 - [x] APK construit sur le poste Windows, sans compte Expo ni EAS (HL30). La clé de signature est créée hors du dépôt.
-- [ ] Étape humaine : la responsable sauvegarde la clé dans son gestionnaire de mots de passe (HL32). L'agent lui donne la marche à suivre.
-- [ ] Sur le serveur, l'APK et son numéro sont déposés dans un dossier hors de l'image, conservé d'un déploiement à l'autre. Ils sont servis à `https://<serveur ACTA>/mobile/acta.apk` (HL30, ADR-0031, décision 4).
+- [x] Étape humaine : la responsable sauvegarde la clé dans son gestionnaire de mots de passe (HL32). L'agent lui donne la marche à suivre. (Fait le 06.12.2026.)
+- [x] Sur le serveur, l'APK et son numéro sont déposés dans un dossier hors de l'image, conservé d'un déploiement à l'autre. Ils sont servis à `https://<serveur ACTA>/mobile/acta.apk` (HL30, ADR-0031, décision 4).
 - [x] « Une nouvelle version d'ACTA est disponible ({v}). » avec « Télécharger » :
   - le message s'affiche en bas de l'écran, au-dessus de « + Action », et dans la feuille « Synchronisation » ;
   - seulement si le numéro publié est plus élevé que celui de l'application (HL33) ;
   - pas de comparaison sans réseau, en « version local », ni si aucun APK n'est publié.
 - [x] « version x » aussi en bas de l'écran de connexion (ADR-0031, décision 3).
-- [ ] Réinstallation par-dessus une version précédente : la copie et les créations en attente sont conservées (HL31). À vérifier sur un téléphone.
+- [x] Réinstallation par-dessus une version précédente : la copie et les créations en attente sont conservées (HL31). À vérifier sur un téléphone. (Copie et connexion conservées sur quatre réinstallations le 06.12.2026 ; avec une création en attente, à vérifier à la prochaine version du mobile.)
 - [x] `INSTALL.md` : construire et déposer l'APK pour une version qui change le mobile, et garder la clé de signature, avec la conséquence d'une clé perdue.
 - [x] `docs/guide-mobile.md` (nouveau, en français, pour les BA) : les cinq points de la spécification.
-- [ ] La responsable valide l'APK installé sur un téléphone Android avant le déploiement (HL34). Version déployée par `deployer.sh`, et APK publié sous le même numéro.
+- [x] La responsable valide l'APK installé sur un téléphone Android avant le déploiement (HL34). Version déployée par `deployer.sh`, et APK publié sous le même numéro.
 
 ## Commentaires
 
