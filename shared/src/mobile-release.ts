@@ -18,7 +18,8 @@ export function parseApkVersion(content: string): string | null {
  * et si le dernier APK publié a un numéro plus élevé que celui de l'application.
  *
  * @param installed numéro gravé dans l'application, ou « local »
- * @param latest numéro du dernier APK publié, lu au serveur ; null si aucun
+ * @param latest numéro du dernier APK publié, lu au serveur ; null si aucun,
+ *   undefined pour un serveur antérieur au champ `latestApkVersion` (avant 1.6.0)
  * @param online réseau présent ; null tant qu'il n'est pas connu
  */
 export function newMobileVersion({
@@ -27,10 +28,10 @@ export function newMobileVersion({
   online,
 }: {
   installed: string;
-  latest: string | null;
+  latest: string | null | undefined;
   online: boolean | null;
 }): string | null {
-  if (online !== true || latest === null) return null;
+  if (online !== true || typeof latest !== 'string') return null;
   const mine = versionParts(installed);
   const published = versionParts(latest);
   if (!mine || !published) return null;

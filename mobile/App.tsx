@@ -126,8 +126,9 @@ function Root() {
         )
       )}
       {!config && error == null && !(keptRead && online === false) && <ActivityIndicator />}
-      {/* Le dernier APK publié n'est connu que lu au serveur : pas de comparaison sans réseau (HL33). */}
-      {config && <Main config={config} latestApkVersion={fetched ? config.latestApkVersion : null} />}
+      {/* Le dernier APK publié n'est connu que lu au serveur : pas de comparaison sans réseau (HL33).
+          Un serveur antérieur à la 1.6.0 ne donne pas ce numéro : rien à annoncer. */}
+      {config && <Main config={config} latestApkVersion={fetched ? (config.latestApkVersion ?? null) : null} />}
     </SafeAreaView>
   );
 }

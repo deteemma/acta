@@ -21,6 +21,10 @@ test('pas de comparaison sans réseau, en « version local », ni sans APK publi
   assert.equal(newMobileVersion({ installed: '1.6.0', latest: null, online: true }), null);
 });
 
+test('serveur d’une version antérieure, sans le numéro du dernier APK : rien à annoncer, sans erreur', () => {
+  assert.equal(newMobileVersion({ installed: '1.6.0', latest: undefined, online: true }), null);
+});
+
 test('numéro du dernier APK publié : X.Y.Z, sans le « v » (ADR-0031, décision 1)', () => {
   assert.equal(parseApkVersion('1.6.0\n'), '1.6.0');
   assert.equal(parseApkVersion('  12.0.3  '), '12.0.3');

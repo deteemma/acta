@@ -50,4 +50,8 @@ Points d'interprétation, à confirmer :
 
 Corrigé : aide de `publier-apk.sh`, hôte ssh refusé s'il commence par « - », chemins distants entre guillemets, message si `signature.properties` est incomplet, adresse de l'APK partagée (`LATEST_APK_PATH`, `shared/`), plus de serveur au choix pour l'APK (HL29). `INSTALL.md` : commande de copie sur le téléphone complète, durée, phrase sans source retirée. Guide : la feuille « Synchronisation » ne s'ouvre que si la pastille est affichée ; seules deux fonctions sont grisées hors ligne (HL24).
 
+### 06.12.2026 — Arrêt au démarrage de l'APK
+
+Le premier APK 1.6.0 s'arrêtait au démarrage sur le téléphone. Reproduit sur un émulateur Android du poste (AVD `acta-essai`) : la production 1.5.0 ne renvoie pas `latestApkVersion`, et `newMobileVersion` recevait `undefined`. Corrigé et testé (serveur antérieur : rien à annoncer, sans erreur) ; APK reconstruit, démarré sur l'émulateur sans erreur, copié sur le téléphone.
+
 À trancher par la responsable : l'APK ne parle qu'à la production (HL29), encore en 1.5.0, sans l'API des tickets 12 à 16. Valider l'APK avant le déploiement (HL34) ne peut donc pas éprouver les créations en attente ni l'annonce de version.
