@@ -16,3 +16,5 @@ Règles : [spécification](../spec.md) HL46, HL52 à HL55 ; [ADR-0032](../../../
 - [x] Avertissements de déconnexion, d'autre utilisateur et de session expirée avec le mot « envois », textes de HL54, pluriels accordés (« envoi » masculin : « Se déconnecter et le perdre »).
 - [x] Textes en français et en anglais, tels que fixés au ticket 02.
 - [ ] Validation dans ACTA dev, en mode avion : créer deux actions, voir la feuille, se déconnecter (avertissement), retour du réseau avec un refus (fenêtre).
+
+**Validation reportée au ticket 05** (décision de la responsable du 06.12.2026) : le code est commité (c88c038, 14fdeb5), la validation sur le téléphone se fera avec celle du ticket 05. ACTA dev a été reconstruite le 06.12.2026 (`app-debug.apk` et variante autonome `app-release.apk`, sans réseau), pas encore réinstallée.
