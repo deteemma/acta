@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — File des envois en attente ; 04 — API : statut de départ et refus « action supprimée »
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 06.12.2026, en ligne et en mode avion, avec la validation du ticket 03)
 
 Règles : [spécification](../spec.md) HL37 (liste des statuts), HL51 ; maquette du [ticket 02](02-maquette-fiche-modifiable.md), situation 9.
 
@@ -14,5 +14,5 @@ Règles : [spécification](../spec.md) HL37 (liste des statuts), HL51 ; maquette
 - [x] Une création en attente gardée en 1.6.0, sans statut, part « À faire ».
 - [x] « Modification non enregistrée » compte le statut parmi les valeurs de départ du formulaire.
 - [x] Tests unitaires du module des envois en attente pour le statut.
-- [ ] Validation dans ACTA dev, en ligne et en mode avion.
-- [ ] Validation du ticket 03, reportée ici (décision de la responsable du 06.12.2026) : en mode avion, créer deux actions, voir la feuille « Synchronisation » (« CRÉATION » au-dessus du titre), se déconnecter (avertissement en « envois »), retour du réseau avec un refus (fenêtre « {n} envoi refusé »). ACTA dev (`app-debug.apk`), reconstruite au ticket 03, est à réinstaller avant ; la variante autonome pour le mode avion embarque le code : la reconstruire en fin de ticket 05 (`./gradlew assembleRelease`).
+- [x] Validation dans ACTA dev, en ligne et en mode avion.
+- [x] Validation du ticket 03, reportée ici (décision de la responsable du 06.12.2026) : en mode avion, créer deux actions, voir la feuille « Synchronisation » (« CRÉATION » au-dessus du titre), se déconnecter (avertissement en « envois »), retour du réseau avec un refus (fenêtre « {n} envoi refusé »). ACTA dev (`app-debug.apk`), reconstruite au ticket 03, est à réinstaller avant ; la variante autonome pour le mode avion embarque le code : la reconstruire en fin de ticket 05 (`./gradlew assembleRelease`).
