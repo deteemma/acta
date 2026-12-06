@@ -4,6 +4,7 @@ import {
   acknowledgeRefusals,
   addPendingCreation,
   creationFailureOutcome,
+  creationRequest,
   nextPendingSend,
   pendingActions,
   pendingSendCount,
@@ -17,7 +18,14 @@ import { selectMyActions } from './actions.js';
 import { deliveredTicketTypes } from './ticket-type-catalog.js';
 
 const initiative = { id: 'i1', code: 'ACME', name: 'Refonte' };
-const creation = (id: string, savedAt: string) => ({ id, initiative, title: `Action ${id}`, taskId: '4.1', savedAt });
+const creation = (id: string, savedAt: string) => ({
+  id,
+  initiative,
+  title: `Action ${id}`,
+  status: 'todo',
+  taskId: '4.1',
+  savedAt,
+});
 
 test('envois partis dans l’ordre de saisie, le premier saisi d’abord (HL46)', () => {
   let state = addPendingCreation(null, 'alice', creation('a', '2026-12-05T10:00:00.000Z'));
@@ -96,9 +104,13 @@ const storedBy160 = JSON.stringify({
   sent: 2,
 });
 
-test('relecture du fichier de la version 1.6.0 : créations, ordre de saisie, refus non lus et envois effectués gardés (HL55)', () => {
+test('relecture du fichier de la version 1.6.0 : créations, ordre de saisie, refus non lus et envois effectués gardés (HL55) ; sans statut, elles partent « À faire » (HL51)', () => {
   const state = readPendingSends(storedBy160);
   assert.ok(state);
+  assert.deepEqual(
+    state.queue.map((p) => creationRequest(p).status),
+    ['todo', 'todo'],
+  );
   assert.equal(state.owner, 'alice');
   assert.equal(pendingSendCount(state), 2);
   assert.deepEqual(nextPendingSend(state), { kind: 'creation', ...creation('a', '2026-12-05T10:00:00.000Z') });
@@ -145,6 +157,16 @@ test('à sa place habituelle : sans échéance, après les actions plus ancienne
     shown.map((s) => s.id),
     ['y', 'x', 'a', 'b'],
   );
+});
+
+test('dans « Mes actions » et sur sa fiche, au statut de départ choisi à la saisie (HL51)', () => {
+  const state = addPendingCreation(null, 'alice', { ...creation('a', '2026-12-05T10:00:00.000Z'), status: 'in_progress' });
+  assert.equal(pendingActions(state, [], me)[0]!.status, 'in_progress');
+});
+
+test('au retour du réseau, la création part avec son identifiant, son titre, sa tâche et son statut de départ (HL18, HL51)', () => {
+  const pending = { kind: 'creation' as const, ...creation('a', '2026-12-05T10:00:00.000Z'), status: 'on_hold' };
+  assert.deepEqual(creationRequest(pending), { id: 'a', title: 'Action a', taskId: '4.1', status: 'on_hold' });
 });
 
 test('envoyée mais encore gardée (réponse perdue) et déjà dans la copie : pas de doublon', () => {

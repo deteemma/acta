@@ -9,6 +9,7 @@ import {
 import {
   type ActionDto,
   buildOfflineCopy,
+  creationRequest,
   deliveredTicketTypes,
   type MemberNameDto,
   newMobileVersion,
@@ -166,9 +167,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // Envoi de la file des envois en attente, avant chaque remplacement de la copie (HL4, HL46).
   const sendPending = useCallback(
     (sub: string) =>
-      sendPendingQueue(sub, (pending) =>
-        api.createAction(pending.initiative.id, { id: pending.id, title: pending.title, taskId: pending.taskId }),
-      ),
+      sendPendingQueue(sub, (pending) => api.createAction(pending.initiative.id, creationRequest(pending))),
     [api],
   );
   // « Mes actions » est l'écran d'accueil (ticket 17).
@@ -464,6 +463,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
               api={api}
               babok={data?.babok ?? null}
               initiatives={data?.initiatives ?? []}
+              ticketTypes={ticketTypes}
               online={online}
               onCreated={(action) => {
                 // Création réussie : la copie est remplacée (HL4).

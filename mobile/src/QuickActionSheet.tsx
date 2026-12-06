@@ -1,9 +1,11 @@
-// Création rapide d'une action (ticket 17) : initiative, titre, tâche BABOK.
-// Initiatives proposées, tâche présélectionnée et validation viennent de
-// @app/shared, comme sur le web ; le responsable est la personne qui crée.
-// Même formulaire hors ligne : l'action est alors gardée comme création en
-// attente, sans tâche suggérée (spécification hors-ligne HL15, HL16).
+// Création rapide d'une action (ticket 17) : initiative, titre, statut de
+// départ (HL51), tâche BABOK. Initiatives proposées, statuts, tâche
+// présélectionnée et validation viennent de @app/shared, comme sur le web ; le
+// responsable est la personne qui crée. Même formulaire hors ligne : l'action
+// est alors gardée comme création en attente, sans tâche suggérée
+// (spécification hors-ligne HL15, HL16).
 import {
+  ACTION_STATUSES,
   ACTION_TITLE_MAX_LENGTH,
   type ActionDto,
   type BabokDto,
@@ -14,8 +16,11 @@ import {
   findBabokElement,
   type InitiativeDto,
   type PendingCreation,
+  selectableTicketStatuses,
   suggestTasks,
   tasksOfKnowledgeArea,
+  ticketStatusLabel,
+  type TicketTypeDto,
 } from '@app/shared';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
@@ -31,6 +36,7 @@ export function QuickActionSheet({
   api,
   babok,
   initiatives,
+  ticketTypes,
   online,
   onCreated,
   onPending,
@@ -40,6 +46,8 @@ export function QuickActionSheet({
   babok: BabokDto | null;
   /** Initiatives des données du téléphone : hors ligne, celles de la copie (HL16). */
   initiatives: InitiativeDto[];
+  /** Types de ticket des données du téléphone : statuts proposés (HL37, HL51). */
+  ticketTypes: TicketTypeDto[];
   /** Réseau présent ; null tant qu'il n'est pas connu. */
   online: boolean | null;
   onCreated: (action: ActionDto) => void;
@@ -56,6 +64,8 @@ export function QuickActionSheet({
   const [initiativeChoice, setChosenInitiative] = useState<string | null>(null);
   const chosenInitiative = initiativeChoice ?? editable[0]?.id ?? '';
   const [title, setTitle] = useState('');
+  // Statut de départ : « À faire » choisi d'avance (HL51).
+  const [status, setStatus] = useState<string>(ACTION_STATUSES[0]);
   // Tâche choisie par le BA ; à défaut, la première tâche proposée est présélectionnée.
   const [chosenTask, setChosenTask] = useState<string | null>(null);
   const [loadedActions, setLoadedActions] = useState<{ initiativeId: string; hasActions: boolean } | null>(null);
@@ -81,6 +91,7 @@ export function QuickActionSheet({
     {
       initiative: chosenValue(chosenInitiative, editable[0]?.id),
       title,
+      status,
       task: chosenValue(taskId, suggestions[0]?.taskId),
     },
     create,
@@ -88,7 +99,7 @@ export function QuickActionSheet({
 
   async function create(): Promise<boolean> {
     // Même schéma de validation que l'API (@app/shared).
-    const parsed = createActionSchema.safeParse({ title, taskId });
+    const parsed = createActionSchema.safeParse({ title, status, taskId });
     const initiative = editable.find((i) => i.id === chosenInitiative);
     if (!parsed.success || !initiative) {
       setFailure({ invalid: true });
@@ -117,6 +128,7 @@ export function QuickActionSheet({
         // Code et nom au moment de la saisie (HL17).
         initiative: { id: initiative.id, code: initiative.code, name: initiative.name },
         title: parsed.data.title,
+        status,
         taskId: parsed.data.taskId,
         savedAt: new Date().toISOString(),
       });
@@ -155,6 +167,17 @@ export function QuickActionSheet({
             autoFocus
             accessibilityLabel={t('action.title')}
           />
+          <Text style={ui.label}>{t('action.startingStatus')}</Text>
+          <View style={ui.chips}>
+            {selectableTicketStatuses(ticketTypes, 'action', null).map((s) => (
+              <Chip
+                key={s.code}
+                label={ticketStatusLabel(ticketTypes, 'action', s.code, locale)}
+                selected={status === s.code}
+                onPress={() => setStatus(s.code)}
+              />
+            ))}
+          </View>
           {suggestions.length > 0 && (
             <>
               <Text style={ui.label}>{t('suggestion.tasks')}</Text>

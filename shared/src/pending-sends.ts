@@ -4,7 +4,13 @@
 // l'API au retour du réseau, un à la fois, dans l'ordre de saisie. Pour
 // l'instant, la file ne compte que des créations en attente ; les modifications
 // en attente s'y ajouteront.
-import { ACTION_NOT_FOUND_REFUSAL, ACTION_STATUSES, type ActionDto } from './actions.js';
+import {
+  ACTION_NOT_FOUND_REFUSAL,
+  ACTION_STATUSES,
+  type ActionDto,
+  type ActionStatus,
+  type CreateActionInput,
+} from './actions.js';
 import type { MemberNameDto } from './schemas.js';
 
 /**
@@ -24,12 +30,14 @@ export interface PendingInitiative {
   name: string;
 }
 
-/** Action saisie sans réseau, en attente d'envoi (création rapide : initiative, titre, tâche). */
+/** Action saisie sans réseau, en attente d'envoi (création rapide : initiative, titre, statut de départ, tâche). */
 export interface PendingCreation {
   /** Identifiant de l'action, donné par le téléphone (UUID, HL18). */
   id: string;
   initiative: PendingInitiative;
   title: string;
+  /** Statut de départ (HL51) ; « À faire » pour une création gardée par la version 1.6.0. */
+  status: ActionStatus;
   taskId: string;
   /** Heure de saisie sur le téléphone. */
   savedAt: string;
@@ -110,10 +118,10 @@ export function acknowledgeRefusals(state: PendingSends): PendingSends {
   return { ...state, refused: [], sent: 0 };
 }
 
-/** Fichier des créations en attente écrit par la version 1.6.0 (HL55). */
+/** Fichier des créations en attente écrit par la version 1.6.0 (HL55), sans statut de départ. */
 interface StoredBy160 {
   owner: string;
-  pending: PendingCreation[];
+  pending: Omit<PendingCreation, 'status'>[];
   refused: Omit<RefusedSend, 'kind'>[];
   sent: number;
 }
@@ -121,7 +129,8 @@ interface StoredBy160 {
 /**
  * Envois gardés sur le téléphone, relus ; null si le fichier est illisible ou
  * incomplet. Le fichier des créations en attente de la version 1.6.0 se relit
- * sans perte (HL55) : elle envoyait la plus ancienne saisie d'abord.
+ * sans perte (HL55) : elle envoyait la plus ancienne saisie d'abord. Ses
+ * créations n'ont pas de statut de départ : elles partent « À faire » (HL51).
  */
 export function readPendingSends(stored: string): PendingSends | null {
   let state: Partial<PendingSends & StoredBy160> | null;
@@ -139,7 +148,7 @@ export function readPendingSends(stored: string): PendingSends | null {
     owner: state.owner,
     queue: [...state.pending]
       .sort((a, b) => (a.savedAt < b.savedAt ? -1 : a.savedAt > b.savedAt ? 1 : 0))
-      .map((p) => ({ kind: 'creation', ...p })),
+      .map((p) => ({ kind: 'creation', ...p, status: ACTION_STATUSES[0] })),
     refused: state.refused.map((r) => ({ ...r, kind: 'creation' })),
     sent: state.sent,
   };
@@ -148,8 +157,8 @@ export function readPendingSends(stored: string): PendingSends | null {
 /**
  * Créations en attente présentées comme des actions dans « Mes actions », à
  * leur place habituelle (HL17) : sans référence (la marque « En attente
- * d'envoi » la remplace), sans échéance, au statut de départ d'une action
- * (`todo`, valeur par défaut en base), avec moi comme responsable et auteur.
+ * d'envoi » la remplace), sans échéance, au statut de départ choisi à la
+ * saisie (HL51), avec moi comme responsable et auteur.
  * Leur rôle vaut contributeur : on ne crée une action qu'avec ce rôle au moins.
  * Une création déjà présente dans la copie (envoyée, réponse perdue) n'est pas
  * montrée deux fois.
@@ -177,7 +186,7 @@ export function pendingActions(
       assignedBy: me,
       assignedAt: p.savedAt,
       dueDate: null,
-      status: ACTION_STATUSES[0],
+      status: p.status,
       epic: null,
       stakeholders: [],
       needs: [],
@@ -187,6 +196,18 @@ export function pendingActions(
       updatedAt: p.savedAt,
       updatedBy: me,
     }));
+}
+
+/**
+ * Corps de l'envoi d'une création en attente : l'identifiant donné par le
+ * téléphone (HL18) et ce que la création rapide a saisi, statut de départ
+ * compris (HL51).
+ */
+export function creationRequest(
+  pending: PendingCreation,
+): Required<Pick<CreateActionInput, 'id' | 'title' | 'taskId' | 'status'>> {
+  const { id, title, taskId, status } = pending;
+  return { id, title, taskId, status };
 }
 
 /** Échec d'un envoi : la réponse de l'API, ou aucune réponse (pas de réseau, session expirée). */
