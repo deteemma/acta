@@ -20,3 +20,17 @@ Comment se présente la modification d'une action sur le téléphone ? Réaliser
 - avertissements de déconnexion, d'autre utilisateur et de session expirée avec le mot « envois ».
 
 Textes fixés en français et en anglais ; règles dans [Modifier une action hors ligne : règles](01-regles-de-modification.md).
+
+## Maquette
+
+Branche `prototype/maquette-fiche-modifiable`, fichier `mobile/prototype-fiche-modifiable.html` (à ouvrir d'un double-clic, après `git switch prototype/maquette-fiche-modifiable`). Trois variantes de la fiche, sur quatorze situations, en français et en anglais :
+
+- **A — Fiche-formulaire** : la fiche s'ouvre directement en formulaire, « Enregistrer » en bas de l'écran ;
+- **B — Consulter, puis « Modifier »** : la fiche reste en consultation ; un bouton « Modifier » la passe en formulaire (quatre champs, « Annuler », « Enregistrer ») ;
+- **C — Champ par champ** : un crayon sur chaque champ modifiable ouvre une petite feuille pour ce seul champ.
+
+Pastille, feuille « Synchronisation » et fenêtre des refus : variante B du premier lot, communes aux trois.
+
+## Réponse
+
+À recueillir auprès de la responsable : variante retenue, textes proposés, et le voisinage du statut « En attente » avec la marque « En attente d'envoi ».
