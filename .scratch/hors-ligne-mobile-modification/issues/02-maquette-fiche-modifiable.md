@@ -1,7 +1,7 @@
 # Maquette de la fiche modifiable sur le téléphone
 
 Type: prototype
-Status: open
+Status: resolved
 Label: wayfinder:prototype
 Blocked by: 01
 
@@ -33,4 +33,18 @@ Pastille, feuille « Synchronisation » et fenêtre des refus : variante B du pr
 
 ## Réponse
 
-À recueillir auprès de la responsable : variante retenue, textes proposés, et le voisinage du statut « En attente » avec la marque « En attente d'envoi ».
+Décidé avec la responsable fonctionnelle le 06.12.2026 : **variante B, « Consulter, puis « Modifier » »**, et textes de la maquette validés.
+
+- La fiche reste en consultation ; le bouton « Modifier » / *"Edit"* de l'en-tête la passe en formulaire : titre, statut (cinq puces), échéance, description ; « Annuler » et « Enregistrer ».
+- Échéance : deux puces, « Sans échéance » et la date (« Choisir une date » / *"Pick a date"* s'il n'y en a pas) ; la date se choisit dans le calendrier d'Android.
+- Lecteur : pas de bouton « Modifier », et la note « Vous êtes lecteur de cette initiative : cette action se consulte seulement. » / *"You are a reader of this initiative: this action is view-only."*
+- Refus en ligne : la raison, avec les textes du point 10 du ticket 01, au-dessus des boutons ; les valeurs saisies restent.
+- Marque « Modifiée, en attente d'envoi » à côté du statut, la référence restant devant le titre, dans « Mes actions » et sur la fiche.
+- Création en attente : même bouton « Modifier » sur sa fiche, qui ouvre « Corriger l'action » / *"Correct the action"* : initiative, titre, « Statut de départ » / *"Starting status"*, tâche BABOK ; « Enregistrer ».
+- Modification gardée hors ligne : « Modification enregistrée sur le téléphone ; elle sera envoyée au retour du réseau. » / *"Change saved on the phone; it will be sent when the network is back."*
+- Feuille « Synchronisation » : une ligne par envoi, « Modification » / *"Change"* ou « Création » / *"Creation"* au-dessus de la référence et du titre.
+- Textes avec « envois » (masculin) : « Retour du réseau : {n} envoi effectué. » / *"Back online: {n} item sent."* ; « {n} envois sont encore en attente. Si vous vous déconnectez maintenant, ils seront perdus. » et « Se déconnecter et le perdre / les perdre » ; « {n} envois sont en attente : ils partiront après votre reconnexion. » ; « Ce téléphone garde {n} envois en attente d'un autre utilisateur. Si vous continuez, ils seront effacés définitivement. » Les textes anglais sont ceux de la maquette.
+
+Maquette complète : branche `prototype/maquette-fiche-modifiable`, fichier `mobile/prototype-fiche-modifiable.html`.
+
+Reste ouvert : le statut « En attente » et la marque « En attente d'envoi » se côtoient sur la même ligne (question posée à la responsable).
