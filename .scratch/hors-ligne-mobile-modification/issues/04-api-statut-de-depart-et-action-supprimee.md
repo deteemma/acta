@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 06.12.2026, avec l'historique qui ne retient que la création)
 
 Règles : [spécification](../spec.md) HL47, HL51, HL56, « Décisions d'implémentation » et « Décisions de test ».
 
