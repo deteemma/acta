@@ -54,4 +54,10 @@ Corrigé : aide de `publier-apk.sh`, hôte ssh refusé s'il commence par « - »
 
 Le premier APK 1.6.0 s'arrêtait au démarrage sur le téléphone. Reproduit sur un émulateur Android du poste (AVD `acta-essai`) : la production 1.5.0 ne renvoie pas `latestApkVersion`, et `newMobileVersion` recevait `undefined`. Corrigé et testé (serveur antérieur : rien à annoncer, sans erreur) ; APK reconstruit, démarré sur l'émulateur sans erreur, copié sur le téléphone.
 
+### 06.12.2026 — Marges du téléphone
+
+Sur le téléphone (Android 16, bord à bord), l'en-tête passait sous la barre d'état et « + Action » sous la barre de navigation : `SafeAreaView` de React Native n'agit que sur iPhone. Remplacé par `react-native-safe-area-context` (module natif d'Expo) : écran principal, fenêtres plein écran, feuille « Synchronisation ». « ACTA dev » est à reconstruire.
+
+À trancher par la responsable : la version n'est visible, une fois connecté, que si la pastille est affichée (HL22) ; propositions : pastille toujours visible, « version x » en bas de l'écran principal, ou règle inchangée.
+
 À trancher par la responsable : l'APK ne parle qu'à la production (HL29), encore en 1.5.0, sans l'API des tickets 12 à 16. Valider l'APK avant le déploiement (HL34) ne peut donc pas éprouver les créations en attente ni l'annonce de version.

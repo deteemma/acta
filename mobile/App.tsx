@@ -18,6 +18,7 @@ import {
   syncIndicator,
 } from '@app/shared';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -26,7 +27,6 @@ import {
   BackHandler,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   ToastAndroid,
   View,
@@ -70,10 +70,14 @@ export default function App() {
     IBMPlexMono_400Regular,
   });
   if (!fontsLoaded && !fontsError) return null;
+  // Android affiche l'application sous les barres d'état et de navigation
+  // (bord à bord) : les marges du téléphone viennent de SafeAreaProvider.
   return (
-    <I18nProvider>
-      <Root />
-    </I18nProvider>
+    <SafeAreaProvider>
+      <I18nProvider>
+        <Root />
+      </I18nProvider>
+    </SafeAreaProvider>
   );
 }
 

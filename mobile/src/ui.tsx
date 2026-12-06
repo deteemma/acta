@@ -3,7 +3,8 @@
 import { type BabokElementDto, babokEnglishName, babokSectionLabel, type Locale, type StatusTone } from '@app/shared';
 import { Clock, type LucideIcon, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
-import { Modal, Pressable, Text as RNText, SafeAreaView, ScrollView, StyleSheet, type TextProps, View } from 'react-native';
+import { Modal, Pressable, Text as RNText, ScrollView, StyleSheet, type TextProps, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from './i18n';
 import { useStyles, useTheme } from './theme';
 

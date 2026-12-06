@@ -5,6 +5,7 @@
 import { type PendingCreation, type SyncIndicator, syncedToday } from '@app/shared';
 import { Cloud, CloudOff } from 'lucide-react-native';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APK_URL, APP_VERSION } from './config';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
@@ -80,6 +81,7 @@ export function SyncSheet({
   const ui = useUiStyles();
   const styles = useStyles(makeStyles);
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const Icon = online ? Cloud : CloudOff;
   const when =
     syncedAt &&
@@ -90,7 +92,12 @@ export function SyncSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose} accessible={false}>
         {/* Un appui dans la feuille ne la ferme pas. */}
-        <Pressable style={styles.sheet} onPress={() => undefined} accessible={false}>
+        <Pressable
+          // Au-dessus de la barre de navigation d'Android (bord à bord).
+          style={[styles.sheet, { paddingBottom: theme.space[4] + insets.bottom }]}
+          onPress={() => undefined}
+          accessible={false}
+        >
           <View style={styles.titleRow}>
             <Text style={styles.title} accessibilityRole="header">
               {t('offline.syncTitle')}
