@@ -8,11 +8,13 @@ import {
   ACTION_STATUSES,
   ACTION_TITLE_MAX_LENGTH,
   type ActionDto,
+  type ActionStatus,
   type BabokDto,
   canCreateActionIn,
   chosenValue,
   createActionSchema,
   creationFailureOutcome,
+  creationRequest,
   findBabokElement,
   type InitiativeDto,
   type PendingCreation,
@@ -65,7 +67,7 @@ export function QuickActionSheet({
   const chosenInitiative = initiativeChoice ?? editable[0]?.id ?? '';
   const [title, setTitle] = useState('');
   // Statut de départ : « À faire » choisi d'avance (HL51).
-  const [status, setStatus] = useState<string>(ACTION_STATUSES[0]);
+  const [status, setStatus] = useState<ActionStatus>(ACTION_STATUSES[0]);
   // Tâche choisie par le BA ; à défaut, la première tâche proposée est présélectionnée.
   const [chosenTask, setChosenTask] = useState<string | null>(null);
   const [loadedActions, setLoadedActions] = useState<{ initiativeId: string; hasActions: boolean } | null>(null);
@@ -106,12 +108,21 @@ export function QuickActionSheet({
       return false;
     }
     setSaving(true);
-    // Identifiant donné par le téléphone : un second envoi de la même création est reconnu (HL18).
-    const id = randomUUID();
+    // Même saisie, qu'elle parte aussitôt ou qu'elle reste en attente (HL15, HL51).
+    const creation: PendingCreation = {
+      // Identifiant donné par le téléphone : un second envoi de la même création est reconnu (HL18).
+      id: randomUUID(),
+      // Code et nom au moment de la saisie (HL17).
+      initiative: { id: initiative.id, code: initiative.code, name: initiative.name },
+      title: parsed.data.title,
+      status,
+      taskId: parsed.data.taskId,
+      savedAt: new Date().toISOString(),
+    };
     // Avec du réseau, la création part aussitôt, et un refus s'affiche ici, comme avant (HL15).
     if (online !== false) {
       try {
-        onCreated(await api.createAction(initiative.id, { ...parsed.data, id }));
+        onCreated(await api.createAction(initiative.id, creationRequest(creation)));
         return true;
       } catch (e) {
         if (creationFailureOutcome(sendFailure(e)).kind === 'refused') {
@@ -123,15 +134,7 @@ export function QuickActionSheet({
       }
     }
     try {
-      await onPending({
-        id,
-        // Code et nom au moment de la saisie (HL17).
-        initiative: { id: initiative.id, code: initiative.code, name: initiative.name },
-        title: parsed.data.title,
-        status,
-        taskId: parsed.data.taskId,
-        savedAt: new Date().toISOString(),
-      });
+      await onPending(creation);
       return true;
     } catch (e) {
       setFailure(e);
