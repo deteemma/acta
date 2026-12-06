@@ -25,11 +25,11 @@ Une `spec.md` du second lot hors-ligne (règles HL36 et suivantes, à la suite d
   - Refus : abandon et avis dans la fenêtre « {n} envoi refusé », cinq textes ; code propre pour « action supprimée ».
   - Marque « Modifiée, en attente d'envoi » ; « Envoi en attente » réunit créations et modifications dans la pastille, la feuille et les avertissements.
 
-- [Maquette de la fiche modifiable](issues/02-maquette-fiche-modifiable.md) : variante B (« Consulter, puis « Modifier » ») et textes validés le 06.12.2026 ; maquette sur la branche `prototype/maquette-fiche-modifiable`.
+- [Maquette de la fiche modifiable](issues/02-maquette-fiche-modifiable.md) : variante B (« Consulter, puis « Modifier » ») et textes validés le 06.12.2026 ; le statut « En attente » peut côtoyer la marque sur une même ligne ; maquette sur la branche `prototype/maquette-fiche-modifiable`.
 
 ## Zones floues
 
-- Le statut « En attente » à côté de la marque « En attente d'envoi » sur une même ligne : question posée le 06.12.2026.
+- Aucune : la spécification peut s'écrire.
 
 ## Hors périmètre
 

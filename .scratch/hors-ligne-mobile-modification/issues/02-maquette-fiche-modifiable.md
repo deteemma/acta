@@ -47,4 +47,4 @@ Décidé avec la responsable fonctionnelle le 06.12.2026 : **variante B, « Cons
 
 Maquette complète : branche `prototype/maquette-fiche-modifiable`, fichier `mobile/prototype-fiche-modifiable.html`.
 
-Reste ouvert : le statut « En attente » et la marque « En attente d'envoi » se côtoient sur la même ligne (question posée à la responsable).
+Le statut « En attente » et la marque « Modifiée, en attente d'envoi » (ou « En attente d'envoi ») peuvent se côtoyer sur la même ligne : gardé tel quel, sur décision de la responsable du 06.12.2026.
