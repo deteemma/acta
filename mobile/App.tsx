@@ -13,6 +13,7 @@ import {
   type MemberNameDto,
   newMobileVersion,
   pendingActions,
+  pendingSendCount,
   pluralForm,
   type PublicConfigDto,
   syncIndicator,
@@ -42,11 +43,11 @@ import { useOnline } from './src/network';
 import { eraseStoredCopy } from './src/offline-store';
 import {
   acknowledgePendingRefusals,
-  erasePendingCreations,
+  erasePendingSends,
   keepPendingCreation,
-  loadPendingCreations,
-  sendPendingCreations,
-  usePendingCreations,
+  loadPendingSends,
+  sendPendingSends,
+  usePendingSends,
 } from './src/pending-store';
 import { usePhoneData } from './src/phone-data';
 import { QuickActionSheet } from './src/QuickActionSheet';
@@ -150,23 +151,23 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   const isOnline = online === true;
   // Nouvelle version à annoncer, sans rien bloquer (HL33, ADR-0031, décisions 5 et 6).
   const newVersion = newMobileVersion({ installed: APP_VERSION, latest: latestApkVersion, online });
-  // Créations en attente gardées sur le téléphone (HL15 à HL21), relues à l'ouverture.
+  // Envois en attente gardés sur le téléphone (HL15 à HL21, HL46), relus à l'ouverture.
   useEffect(() => {
-    void loadPendingCreations();
+    void loadPendingSends();
   }, []);
-  const pendingStore = usePendingCreations();
-  // Celles de l'utilisateur dont le téléphone garde le contenu : annoncées sur l'écran
-  // de session expirée (HL28) et avant la connexion d'un autre utilisateur (HL26).
-  const pendingCount = pendingStore?.pending.length ?? 0;
+  const pendingStore = usePendingSends();
+  // Ceux de l'utilisateur dont le téléphone garde le contenu : annoncés sur l'écran
+  // de session expirée (HL28, HL54) et avant la connexion d'un autre utilisateur (HL26, HL54).
+  const pendingCount = pendingSendCount(pendingStore ?? null);
   // Le contenu du téléphone, effacé quand un autre utilisateur se connecte (HL12) :
-  // la copie et les créations en attente.
+  // la copie et les envois en attente.
   const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
   const api = useMemo(() => createApi(getAccessToken, renewAccessToken), []);
-  // Envoi des créations en attente, avant chaque remplacement de la copie (HL4, HL19).
+  // Envoi de la file des envois en attente, avant chaque remplacement de la copie (HL4, HL46).
   const sendPending = useCallback(
     (sub: string) =>
-      sendPendingCreations(sub, (creation) =>
-        api.createAction(creation.initiative.id, { id: creation.id, title: creation.title, taskId: creation.taskId }),
+      sendPendingSends(sub, (pending) =>
+        api.createAction(pending.initiative.id, { id: pending.id, title: pending.title, taskId: pending.taskId }),
       ),
     [api],
   );
@@ -194,7 +195,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
     return () => subscription.remove();
   }, [screenForms]);
 
-  // Un autre utilisateur se connecte alors que des créations attendent : avertissement (HL26).
+  // Un autre utilisateur se connecte alors que des envois attendent : avertissement (HL26, HL54).
   const pendingSwitch = auth.pendingSwitch;
   useEffect(() => {
     if (!pendingSwitch) return;
@@ -256,11 +257,11 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
     // déjà dans la copie (envoyée, réponse perdue) s'y montre avec sa référence.
     return { myActions: [...data.actions, ...pending], pendingIds: new Set(pending.map((p) => p.id)) };
   }, [data, owner, myPending, auth.kept?.member]);
-  // Déconnexion : la copie et les créations en attente sont effacées avec la connexion (HL11).
+  // Déconnexion : la copie et les envois en attente sont effacées avec la connexion (HL11).
   const logout = () => {
     try {
       try {
-        erasePendingCreations();
+        erasePendingSends();
       } finally {
         phone.erase();
       }
@@ -268,8 +269,8 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
       auth.logout();
     }
   };
-  // Avertissement seulement s'il reste des créations en attente, qui seraient perdues (HL25).
-  // Il compte toutes celles du téléphone (`pendingCount`), puisque la déconnexion les efface toutes.
+  // Avertissement seulement s'il reste des envois en attente, qui seraient perdus (HL25, HL54).
+  // Il compte tous ceux du téléphone (`pendingCount`), puisque la déconnexion les efface tous.
   const confirmLogout = () => {
     if (pendingCount === 0) {
       logout();
@@ -290,7 +291,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // Pastille de l'en-tête, toujours affichée (HL22).
   const indicator = syncIndicator({
     online,
-    pending: myPending?.pending.length ?? 0,
+    pending: pendingSendCount(myPending),
     unreadRefusals: myPending?.refused.length ?? 0,
     newVersion: newVersion !== null,
   });
@@ -497,7 +498,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
         visible={syncOpen}
         online={online !== false}
         syncedAt={data?.syncedAt ?? null}
-        pending={myPending?.pending ?? []}
+        pending={myPending?.queue ?? []}
         newVersion={newVersion}
         onClose={() => setSyncOpen(false)}
       />
@@ -524,10 +525,10 @@ function memberIn(actions: readonly ActionDto[], userId: string): MemberNameDto 
   return { userId, email: assignee?.email ?? null, displayName: assignee?.displayName ?? null };
 }
 
-/** Efface tout le contenu du téléphone : les créations en attente et la copie (autre utilisateur, HL12). */
+/** Efface tout le contenu du téléphone : les envois en attente et la copie (autre utilisateur, HL12). */
 function eraseContent() {
   try {
-    erasePendingCreations();
+    erasePendingSends();
   } finally {
     eraseStoredCopy();
   }

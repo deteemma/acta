@@ -1,9 +1,9 @@
-// Fenêtre des refus au retour du réseau (spécification hors-ligne HL23,
-// maquette du ticket 06, variante B) : chaque création refusée, avec son titre,
-// son initiative et la raison (HL20), puis le nombre d'actions envoyées. Elle
-// reste affichée jusqu'à « Compris » : ni le bouton retour ni un appui à côté
-// ne la ferment.
-import { pluralForm, type RefusedCreation } from '@app/shared';
+// Fenêtre des refus au retour du réseau (spécification hors-ligne HL23 ;
+// modification hors ligne HL53, maquette du ticket 02, variante B) : chaque
+// envoi refusé, avec son titre, son initiative et la raison (HL20), puis le
+// nombre d'envois effectués. Elle reste affichée jusqu'à « Compris » : ni le
+// bouton retour ni un appui à côté ne la ferment.
+import { pluralForm, type RefusedSend } from '@app/shared';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
@@ -14,7 +14,7 @@ export function RefusalsDialog({
   sent,
   onAcknowledge,
 }: {
-  refused: RefusedCreation[];
+  refused: RefusedSend[];
   sent: number;
   onAcknowledge: () => void;
 }) {

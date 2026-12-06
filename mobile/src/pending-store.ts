@@ -1,33 +1,35 @@
-// Créations en attente gardées sur le téléphone (spécification hors-ligne HL15
-// à HL21, HL23) : un fichier JSON à côté de la copie (offline-store.ts), et
-// leur envoi à l'API, une à la fois, dans l'ordre de saisie. Règles dans
-// @app/shared (pending-creations.ts).
+// Envois en attente gardés sur le téléphone (spécification hors-ligne HL15
+// à HL21 ; modification hors ligne HL46, HL55) : un fichier JSON à côté de la
+// copie (offline-store.ts), et leur envoi à l'API, un à la fois, dans l'ordre
+// de saisie. Règles dans @app/shared (pending-sends.ts).
 import {
   acknowledgeRefusals,
   addPendingCreation,
-  creationRefused,
-  creationSent,
-  nextPendingCreation,
+  creationFailureOutcome,
+  nextPendingSend,
   type PendingCreation,
-  type PendingCreations,
-  readPendingCreations,
-  sendFailureOutcome,
+  type PendingSend,
+  type PendingSends,
+  readPendingSends,
+  sendRefused,
+  sendSucceeded,
   startSending,
 } from '@app/shared';
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { sendFailure } from './api-error';
 
+/** Nom du fichier de la version 1.6.0, gardé : il se relit sans perte après la mise à jour (HL55). */
 const STORED = 'pending-creations.json';
 /** Écrit à côté, puis mis à la place : une écriture interrompue laisse l'ancien intact. */
 const NEXT = 'pending-creations.next.json';
 
-/** Créations gardées ; undefined tant que le fichier n'est pas relu. */
-let state: PendingCreations | null | undefined;
+/** Envois gardés ; undefined tant que le fichier n'est pas relu. */
+let state: PendingSends | null | undefined;
 let loading: Promise<void> | null = null;
 /** Écritures à la suite : chacune enregistre l'état du moment, la dernière l'emporte. */
 let writing: Promise<void> = Promise.resolve();
-/** Envoi en cours, et l'utilisateur dont il envoie les créations. */
+/** Envoi en cours, et l'utilisateur dont il envoie la file. */
 let sending: { owner: string; done: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
@@ -37,7 +39,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Change l'état et l'enregistre ; la promesse rejette si l'enregistrement échoue. */
-function set(next: PendingCreations | null): Promise<void> {
+function set(next: PendingSends | null): Promise<void> {
   state = next;
   for (const listener of listeners) listener();
   const written = writing.then(persist);
@@ -70,17 +72,17 @@ function deleteFiles(): void {
   }
 }
 
-/** Relit les créations gardées, une fois à l'ouverture de l'application. */
-export function loadPendingCreations(): Promise<void> {
+/** Relit les envois gardés, une fois à l'ouverture de l'application. */
+export function loadPendingSends(): Promise<void> {
   loading ??= (async () => {
-    let stored: PendingCreations | null = null;
+    let stored: PendingSends | null = null;
     try {
       const file = new File(Paths.document, STORED);
-      if (file.exists) stored = readPendingCreations(await file.text());
+      if (file.exists) stored = readPendingSends(await file.text());
     } catch {
       stored = null;
     }
-    // Une création ou un effacement survenus pendant la lecture l'emportent.
+    // Une saisie ou un effacement survenus pendant la lecture l'emportent.
     if (state === undefined) {
       state = stored;
       for (const listener of listeners) listener();
@@ -89,24 +91,24 @@ export function loadPendingCreations(): Promise<void> {
   return loading;
 }
 
-/** Créations gardées sur le téléphone, et refus non lus ; null s'il n'y en a pas, undefined avant la relecture. */
-export function usePendingCreations(): PendingCreations | null | undefined {
+/** Envois gardés sur le téléphone, et refus non lus ; null s'il n'y en a pas, undefined avant la relecture. */
+export function usePendingSends(): PendingSends | null | undefined {
   return useSyncExternalStore(subscribe, () => state);
 }
 
 /** Garde une création saisie sans réseau, ou dont l'envoi a échoué faute de réseau (HL15). */
 export async function keepPendingCreation(owner: string, creation: PendingCreation): Promise<void> {
-  await loadPendingCreations();
+  await loadPendingSends();
   await set(addPendingCreation(state ?? null, owner, creation));
 }
 
-/** « Compris » dans la fenêtre des refus (HL23). */
+/** « Compris » dans la fenêtre des refus (HL53). */
 export function acknowledgePendingRefusals(): void {
   if (state) set(acknowledgeRefusals(state)).catch(() => undefined);
 }
 
-/** Efface les créations en attente et les refus non lus (déconnexion, HL11 ; autre utilisateur, HL12). */
-export function erasePendingCreations(): void {
+/** Efface les envois en attente et les refus non lus (déconnexion, HL11 ; autre utilisateur, HL12). */
+export function erasePendingSends(): void {
   state = null;
   for (const listener of listeners) listener();
   deleteFiles();
@@ -114,17 +116,17 @@ export function erasePendingCreations(): void {
 }
 
 /**
- * Envoie les créations en attente de cet utilisateur, une à la fois, dans
- * l'ordre de saisie (HL19). Un refus n'arrête pas les suivantes ; une
- * création qui reste en attente (pas de réseau, session expirée, serveur en
- * panne, HL18) arrête l'envoi, pour garder l'ordre : il reprendra au prochain
- * retour du réseau ou au prochain rafraîchissement. Un seul envoi à la fois.
+ * Envoie la file de cet utilisateur, un envoi à la fois, dans l'ordre de
+ * saisie (HL46). Un refus n'arrête pas les suivants ; un envoi qui reste en
+ * attente (pas de réseau, session expirée, serveur en panne, HL18) arrête
+ * l'envoi, pour garder l'ordre : il reprendra au prochain retour du réseau ou
+ * au prochain rafraîchissement. Un seul envoi de la file à la fois.
  *
- * @param send envoi d'une création à l'API ; rejette en cas d'échec
+ * @param send envoi à l'API ; rejette en cas d'échec
  */
-export function sendPendingCreations(owner: string, send: (creation: PendingCreation) => Promise<unknown>): Promise<void> {
+export function sendPendingSends(owner: string, send: (pending: PendingSend) => Promise<unknown>): Promise<void> {
   if (sending?.owner === owner) return sending.done;
-  // Envoi d'un autre utilisateur en cours (il s'arrête, ses créations effacées) : celui-ci part ensuite.
+  // Envoi d'un autre utilisateur en cours (il s'arrête, ses envois effacés) : celui-ci part ensuite.
   const before = sending?.done ?? Promise.resolve();
   const current = {
     owner,
@@ -136,25 +138,25 @@ export function sendPendingCreations(owner: string, send: (creation: PendingCrea
   return current.done;
 }
 
-async function sendAll(owner: string, send: (creation: PendingCreation) => Promise<unknown>): Promise<void> {
-  await loadPendingCreations();
-  if (state?.owner !== owner || state.pending.length === 0) return;
+async function sendAll(owner: string, send: (pending: PendingSend) => Promise<unknown>): Promise<void> {
+  await loadPendingSends();
+  if (state?.owner !== owner || state.queue.length === 0) return;
   // Un enregistrement manqué n'arrête pas l'envoi : au pire, une création repart, reconnue par l'API (HL18).
-  const save = (next: PendingCreations) => set(next).catch(() => undefined);
+  const save = (next: PendingSends) => set(next).catch(() => undefined);
   await save(startSending(state));
   for (;;) {
-    const creation = nextPendingCreation(state?.owner === owner ? state : null);
-    if (!creation) return;
-    let outcome: ReturnType<typeof sendFailureOutcome> | { kind: 'sent' };
+    const pending = nextPendingSend(state?.owner === owner ? state : null);
+    if (!pending) return;
+    let outcome: ReturnType<typeof creationFailureOutcome> | { kind: 'sent' };
     try {
-      await send(creation);
+      await send(pending);
       outcome = { kind: 'sent' };
     } catch (e) {
-      outcome = sendFailureOutcome(sendFailure(e));
+      outcome = creationFailureOutcome(sendFailure(e));
     }
-    // Effacées pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
+    // Effacés pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
     if (state?.owner !== owner) return;
     if (outcome.kind === 'keep') return;
-    await save(outcome.kind === 'sent' ? creationSent(state, creation.id) : creationRefused(state, creation.id, outcome.reason));
+    await save(outcome.kind === 'sent' ? sendSucceeded(state, pending.id) : sendRefused(state, pending.id, outcome.reason));
   }
 }

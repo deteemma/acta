@@ -2,14 +2,14 @@
 // hors-ligne HL22, maquette du ticket 06, variante B). La pastille est toujours
 // affichée ; un appui ouvre la feuille. Ouvrir la feuille ne change rien : un
 // refus reste non lu jusqu'à « Compris » (HL23).
-import { type PendingCreation, type SyncIndicator, syncedToday } from '@app/shared';
+import { type PendingSend, type SyncIndicator, syncedToday } from '@app/shared';
 import { Cloud, CloudOff } from 'lucide-react-native';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APK_URL, APP_VERSION } from './config';
 import { useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
-import { formatDateTime, formatTime, initiativeLabel, PendingMark, Text, useUiStyles } from './ui';
+import { formatDateTime, formatTime, initiativeLabel, Text, useUiStyles } from './ui';
 
 /** Pastille : nuage barré et « Hors ligne », ou nuage et « En ligne », et le compteur. */
 export function SyncPill({ indicator, onPress }: { indicator: SyncIndicator; onPress: () => void }) {
@@ -56,7 +56,7 @@ export function NewVersionNotice({ version }: { version: string }) {
 
 /**
  * Feuille « Synchronisation » : l'état, la dernière synchronisation, les
- * créations en attente ou « Tout est envoyé. », puis la partie « Application »,
+ * envois en attente (HL52) ou « Tout est envoyé. », puis la partie « Application »,
  * avec la nouvelle version s'il y en a une à annoncer.
  *
  * @param syncedAt date de la copie affichée ; null si rien n'est encore sur le téléphone
@@ -73,7 +73,7 @@ export function SyncSheet({
   visible: boolean;
   online: boolean;
   syncedAt: string | null;
-  pending: readonly PendingCreation[];
+  pending: readonly PendingSend[];
   newVersion: string | null;
   onClose: () => void;
 }) {
@@ -120,11 +120,10 @@ export function SyncSheet({
                 <Text style={styles.label}>{t('offline.pendingTitle', { count: pending.length })}</Text>
                 <View style={[ui.card, styles.list]}>
                   {pending.map((p, index) => (
+                    // Sorte de l'envoi en petites capitales, au-dessus du titre, puis l'initiative (HL52).
                     <View key={p.id} style={[styles.item, index > 0 && styles.separated]}>
-                      <View style={styles.itemTitle}>
-                        <PendingMark />
-                        <Text style={styles.shrink}>{p.title}</Text>
-                      </View>
+                      <Text style={styles.kind}>{t(`offline.kind.${p.kind}`)}</Text>
+                      <Text style={styles.itemTitle}>{p.title}</Text>
                       <Text style={ui.muted}>{initiativeLabel(p.initiative)}</Text>
                     </View>
                   ))}
@@ -187,7 +186,8 @@ const makeStyles = ({ colors, space, radius, text, fonts }: AppTheme) =>
     list: { padding: 0, gap: 0 },
     item: { gap: space[1], padding: space[3] },
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
-    itemTitle: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
+    kind: { fontFamily: fonts.semibold, fontSize: text.label, letterSpacing: 0.9, textTransform: 'uppercase', color: colors.muted },
+    itemTitle: { fontFamily: fonts.medium },
     shrink: { flexShrink: 1 },
     notice: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   });

@@ -25,7 +25,7 @@ export * from './page-revisions.js';
 export * from './mobile-release.js';
 export * from './offline-copy.js';
 export * from './offline-session.js';
-export * from './pending-creations.js';
+export * from './pending-sends.js';
 export * from './sync-indicator.js';
 export * from './page-images.js';
 export * from './references.js';

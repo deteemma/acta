@@ -10,10 +10,10 @@ import {
   canCreateActionIn,
   chosenValue,
   createActionSchema,
+  creationFailureOutcome,
   findBabokElement,
   type InitiativeDto,
   type PendingCreation,
-  sendFailureOutcome,
   suggestTasks,
   tasksOfKnowledgeArea,
 } from '@app/shared';
@@ -103,7 +103,7 @@ export function QuickActionSheet({
         onCreated(await api.createAction(initiative.id, { ...parsed.data, id }));
         return true;
       } catch (e) {
-        if (sendFailureOutcome(sendFailure(e)).kind === 'refused') {
+        if (creationFailureOutcome(sendFailure(e)).kind === 'refused') {
           setFailure(e instanceof ApiError && e.status === 400 && !e.refusal ? { invalid: true } : e);
           setSaving(false);
           return false;
