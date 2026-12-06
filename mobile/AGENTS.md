@@ -85,6 +85,21 @@ revérifier avec `ipconfig` ; même Wi-Fi ; sinon « Enter URL manually »).
 de l'application (avertissements, erreurs JavaScript) s'affichent dans la
 sortie du serveur de développement.
 
+## Essayer un APK sur l'émulateur
+
+Le téléphone de la responsable n'a pas de débogage USB : aucun journal n'en
+sort. L'émulateur du poste en donne un. `construire-apk.sh` y lance chaque APK
+(`scripts/essayer-apk-emulateur.sh <apk> <paquet>`, utilisable seul) et
+s'arrête si l'application se ferme ou écrit une erreur JavaScript. Pour un
+arrêt constaté sur le téléphone : reproduire sur l'émulateur, puis lire
+`adb -e logcat -d` (`FATAL\|ReactNativeJS`).
+
+Émulateur `acta-essai`, créé le 06.12.2026 (à refaire sur un nouveau poste) :
+`sdkmanager "emulator" "system-images/android-36/google_apis/x86_64"`, puis
+`avdmanager create avd -n acta-essai -k "system-images;android-36;google_apis;x86_64" -d pixel_6`.
+Lancer `adb` et l'émulateur depuis la racine du dépôt, jamais depuis
+`mobile/android/` : ils verrouilleraient ce dossier, que `prebuild --clean` efface.
+
 ## Building with EAS
 
 Pas utilisé dans ACTA (aucun compte Expo, HL30) : tout se construit sur le poste, voir la section précédente.

@@ -9,7 +9,8 @@
 # Clé de signature hors du dépôt : $ACTA_CLE_DIR (par défaut ~/.acta-mobile),
 # fichiers acta-release.p12 et signature.properties (mot de passe et alias).
 # Serveur visé : le serveur de production seul (HL29).
-# L'APK sort dans mobile/android/app/build/outputs/apk/release/app-release.apk.
+# L'APK sort dans mobile/android/app/build/outputs/apk/release/app-release.apk,
+# puis s'essaie sur l'émulateur du poste (scripts/essayer-apk-emulateur.sh).
 set -euo pipefail
 
 # Le seul serveur que vise l'APK des BA (HL29).
@@ -21,7 +22,7 @@ RACINE="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=apk-identite.sh
 . "$RACINE/scripts/apk-identite.sh"
 
-[ $# -eq 1 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ $# -eq 1 ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
 outil_java() { echo "${JAVA_HOME:?JAVA_HOME absent (mobile/AGENTS.md)}/bin/$1"; }
 
@@ -58,6 +59,8 @@ ALIAS="$(propriete keyAlias)"
 export APP_VARIANT=production EXPO_PUBLIC_APP_VERSION="$VERSION" EXPO_PUBLIC_API_URL="$API_URL"
 
 echo "== Projet Android de l'APK $VERSION (serveur $API_URL)"
+# Un serveur adb lancé depuis mobile/android verrouille ce dossier, que prebuild efface.
+adb kill-server > /dev/null 2>&1 || true
 cd "$RACINE/mobile"
 CI=1 npx expo prebuild --platform android --clean --no-install
 
@@ -92,4 +95,7 @@ if [ -z "$EMPREINTE_APK" ] || [ "$EMPREINTE_APK" != "$EMPREINTE_CLE" ]; then
 fi
 
 echo "• APK $VERSION signé, $PACKAGE_BA : $APK"
+
+# Jamais d'APK remis sans l'avoir vu démarrer (rétrospective du hors-ligne mobile).
+bash "$RACINE/scripts/essayer-apk-emulateur.sh" "$APK" "$PACKAGE_BA"
 echo "• Pour revenir à ACTA dev : cd mobile && npx expo prebuild --platform android --clean (mobile/AGENTS.md)"
