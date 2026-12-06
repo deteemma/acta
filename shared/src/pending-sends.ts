@@ -216,7 +216,7 @@ export function creationFailureOutcome(
  * - `archived` : initiative archivée (403 avec le code `initiativeArchived`) ;
  * - `refused` : tout autre refus (par exemple un statut désactivé entre-temps).
  */
-export const MODIFICATION_REFUSAL_REASONS = ['noAccess', 'actionDeleted', 'noLongerAllowed', 'archived', 'refused'] as const;
+export const MODIFICATION_REFUSAL_REASONS = [...CREATION_REFUSAL_REASONS, 'actionDeleted'] as const;
 export type ModificationRefusalReason = (typeof MODIFICATION_REFUSAL_REASONS)[number];
 
 /**

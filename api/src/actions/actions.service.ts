@@ -93,10 +93,7 @@ export class ActionsService {
       if (input.epicId) await checkEpic(tx, initiativeId, input.epicId);
       if (input.agileTechniqueId) await checkAgileExtension(tx, initiativeId);
       // Statut de départ (HL51) : du type Action et actif, comme à la modification.
-      if (input.status !== undefined) {
-        const refusal = checkTicketFields(await loadTicketTypes(tx), 'action', { status: input.status }, null);
-        if (refusal) throw ticketRefusal(refusal);
-      }
+      if (input.status !== undefined) await checkActionStatus(tx, input.status, null);
       if (input.stakeholderIds) await this.checkStakeholders(tx, initiativeId, input.stakeholderIds);
       if (input.needIds) await this.checkNeeds(tx, initiativeId, input.needIds);
       if (input.requirementIds) await this.checkRequirements(tx, initiativeId, input.requirementIds);
@@ -120,8 +117,9 @@ export class ActionsService {
           .execute(),
       );
       // La base crée tout ticket dans son statut initial (« À faire ») ; le
-      // statut de départ est un changement aussitôt après, dans la même
-      // transaction, que l'historique garde (décision du 06.12.2026).
+      // statut de départ est donné aussitôt après, dans la même transaction
+      // (décision du 06.12.2026). L'historique, écrit en fin de transaction, ne
+      // retient que la création : l'action paraît née dans ce statut.
       if (input.status !== undefined && input.status !== ACTION_STATUSES[0]) {
         const status = input.status;
         await write(() =>
@@ -171,10 +169,7 @@ export class ActionsService {
         await checkAgileExtension(tx, initiativeId);
       }
       // Statut du type Action, actif, ou celui que l'action porte déjà (ticket 29).
-      if (input.status !== undefined) {
-        const refusal = checkTicketFields(await loadTicketTypes(tx), 'action', { status: input.status }, current.status);
-        if (refusal) throw ticketRefusal(refusal);
-      }
+      if (input.status !== undefined) await checkActionStatus(tx, input.status, current.status);
       if (stakeholdersChange) {
         await this.checkStakeholders(tx, initiativeId, stakeholderIds);
         await tx.deleteFrom('action_stakeholder').where('ticket_id', '=', actionId).execute();
@@ -528,6 +523,15 @@ async function write(run: () => Promise<unknown>): Promise<void> {
     if (isConstraintViolation(error, 'ticket_agile_technique_suggested')) throw new BadRequestException();
     throw error;
   }
+}
+
+/**
+ * Première barrière : statut du type Action, actif, ou celui que l'action porte
+ * déjà (`current`, null à la création) (ticket 29, HL51).
+ */
+async function checkActionStatus(tx: Tx, status: ActionStatus, current: ActionStatus | null): Promise<void> {
+  const refusal = checkTicketFields(await loadTicketTypes(tx), 'action', { status }, current);
+  if (refusal) throw ticketRefusal(refusal);
 }
 
 /** Première barrière : une technique agile ne se pose que si l'Extension Agile est activée (D6, D14). */
