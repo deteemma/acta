@@ -15,6 +15,12 @@ et `pnpm test` n'est pas repris ici.
   violation.
 - **Socle** : le module ne le connaît que par les variables de `.env`
   (ADR-0007). Aucun nom d'hôte, de realm ni de base du socle écrit en dur.
+- **Mobile face à un autre serveur** : un APK installé parle à la production,
+  qui peut être plus ancienne ou plus récente que lui (ADR-0031). Ce que le
+  mobile lit à l'API marche avec le serveur de la version précédente : un champ
+  ajouté à une réponse est traité comme pouvant manquer (`undefined`), pas
+  seulement `null`. Un champ lu sans ce cas est une violation (origine : l'APK
+  1.6.0 s'arrêtait face à la production 1.5.0, sans `latestApkVersion`).
 
 - **Formulaire de saisie** (web et téléphone) : déclaré par `useUnsavedForm`
   (`web/src/unsaved-changes.tsx`, `mobile/src/unsaved-changes.tsx`), avec tous ses

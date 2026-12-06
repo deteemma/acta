@@ -25,10 +25,12 @@ function Find-Download($folder) {
 $shell = New-Object -ComObject Shell.Application
 # 17 : « Ce PC », où Windows range les téléphones en transfert de fichiers.
 $target = $null
+$seen = $null
 foreach ($device in $shell.NameSpace(17).Items()) {
   # Un disque (C:\…) a un chemin de fichier ; un téléphone, non.
   if (-not $device.IsFolder -or $device.Path -match '^[A-Za-z]:\\') { continue }
   if ($Phone -and $device.Name -notlike "*$Phone*") { continue }
+  $seen = $device.Name
   foreach ($storage in $device.GetFolder.Items()) {
     if (-not $storage.IsFolder) { continue }
     $download = Find-Download $storage
@@ -38,7 +40,15 @@ foreach ($device in $shell.NameSpace(17).Items()) {
 }
 if (-not $target) {
   Remove-Item -Recurse -Force $staging
-  Write-Output "Aucun telephone en transfert de fichiers (USB branche, mode Transfert de fichiers ?)."
+  # Consigne a transmettre telle quelle a la responsable, selon ce que Windows voit.
+  $broken = Get-PnpDevice -Class WPD -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Error' } | Select-Object -First 1
+  if ($seen) {
+    Write-Output "Telephone $seen vu, sans memoire accessible : le deverrouiller, puis choisir de nouveau Transfert de fichiers dans la notification USB."
+  } elseif ($broken) {
+    Write-Output "Telephone $($broken.FriendlyName) vu par Windows mais en erreur (connexion USB non demarree) : debrancher le cable, le rebrancher (si possible sur un autre port), deverrouiller le telephone et choisir Transfert de fichiers."
+  } else {
+    Write-Output "Aucun telephone en transfert de fichiers : brancher le cable, deverrouiller le telephone et choisir Transfert de fichiers dans la notification USB."
+  }
   exit 1
 }
 

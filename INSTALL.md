@@ -405,8 +405,9 @@ Sur le poste de développement, dans Git Bash, une fois la version validée :
    ```
 
    Le script signe l'APK avec la clé de signature (9.2). Il s'arrête si
-   l'identifiant obtenu n'est pas `fr.socle_eagtasq.acta_mobile`, ou si la
-   signature n'est pas celle de la clé. L'APK sort dans
+   l'identifiant obtenu n'est pas `fr.socle_eagtasq.acta_mobile`, si la
+   signature n'est pas celle de la clé, ou si l'APK ne démarre pas sur
+   l'émulateur Android du poste (`mobile/AGENTS.md`). L'APK sort dans
    `mobile/android/app/build/outputs/apk/release/app-release.apk`.
 2. La responsable fonctionnelle installe cet APK sur un téléphone Android et le
    valide avant le déploiement. Copie sur le téléphone branché en USB (outil

@@ -16,6 +16,8 @@ règle.
 | Rôles | Chaque rôle (et l'initiative archivée) : voit, modifie, ou rien ? |
 | Travail en cours | Une demande ou un traitement déjà lancé garde-t-il l'ancienne valeur ? |
 | Procédures existantes | Quelle procédure d'`INSTALL.md` ou quel commentaire de `.env.example` la règle rend-elle fausse ? |
+| Information affichée | Dans l'état le plus courant de l'écran (connecté, en ligne, rien à signaler), l'utilisateur atteint-il l'information promise ? |
+| Versions client et serveur | Un client (APK) face à un serveur plus ancien ou plus récent : que voit-il ? Dans quel ordre déployer le serveur, valider et publier le client ? |
 
 Critère de fin : chaque règle de la spécification a été confrontée à chaque
 ligne, et chaque cas qui s'applique est tranché dans la spécification ou
@@ -23,4 +25,6 @@ figure dans les questions soumises.
 
 Origine : rétrospective du chantier « Réglages d'installation » (04.12.2026),
 où le retour à un fichier sans valeur a été demandé trois fois, ticket par
-ticket.
+ticket. Les deux dernières lignes viennent de celle du « Hors-ligne mobile »
+(06.12.2026) : version invisible une fois connecté, et APK à valider contre une
+production qui n'avait pas encore son API.

@@ -44,6 +44,25 @@ export default tseslint.config(
     },
   },
   {
+    // Android affiche le mobile sous ses barres (bord à bord) : le SafeAreaView de
+    // React Native n'agit que sur iPhone (rétrospective du hors-ligne mobile).
+    files: ['mobile/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['SafeAreaView'],
+              message: 'Utiliser SafeAreaView de react-native-safe-area-context (marges d’Android).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['web/**/*.{ts,tsx}', 'mobile/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },
