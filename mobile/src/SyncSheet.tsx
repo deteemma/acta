@@ -122,7 +122,7 @@ export function SyncSheet({
                   {pending.map((p, index) => (
                     // Sorte de l'envoi en petites capitales, au-dessus du titre, puis l'initiative (HL52).
                     <View key={p.id} style={[styles.item, index > 0 && styles.separated]}>
-                      <Text style={styles.kind}>{t(`offline.kind.${p.kind}`)}</Text>
+                      <Text style={[ui.label, styles.kind]}>{t(`offline.kind.${p.kind}`)}</Text>
                       <Text style={styles.itemTitle}>{p.title}</Text>
                       <Text style={ui.muted}>{initiativeLabel(p.initiative)}</Text>
                     </View>
@@ -186,7 +186,7 @@ const makeStyles = ({ colors, space, radius, text, fonts }: AppTheme) =>
     list: { padding: 0, gap: 0 },
     item: { gap: space[1], padding: space[3] },
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
-    kind: { fontFamily: fonts.semibold, fontSize: text.label, letterSpacing: 0.9, textTransform: 'uppercase', color: colors.muted },
+    kind: { marginTop: 0 },
     itemTitle: { fontFamily: fonts.medium },
     shrink: { flexShrink: 1 },
     notice: { flexDirection: 'row', alignItems: 'center', gap: space[3] },

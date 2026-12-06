@@ -8,8 +8,8 @@ import {
   pendingActions,
   pendingSendCount,
   readPendingSends,
-  sendRefused,
-  sendSucceeded,
+  markRefused,
+  markSent,
   startSending,
 } from './pending-sends.js';
 import { selectMyActions } from './actions.js';
@@ -23,8 +23,8 @@ test('envois partis dans l’ordre de saisie, le premier saisi d’abord (HL46)'
   state = addPendingCreation(state, 'alice', creation('b', '2026-12-05T10:05:00.000Z'));
   assert.equal(pendingSendCount(state), 2);
   assert.deepEqual(nextPendingSend(state), { kind: 'creation', ...creation('a', '2026-12-05T10:00:00.000Z') });
-  assert.equal(nextPendingSend(sendSucceeded(state, 'a'))?.id, 'b');
-  assert.equal(nextPendingSend(sendSucceeded(sendSucceeded(state, 'a'), 'b')), null);
+  assert.equal(nextPendingSend(markSent(state, 'a'))?.id, 'b');
+  assert.equal(nextPendingSend(markSent(markSent(state, 'a'), 'b')), null);
   assert.equal(nextPendingSend(null), null);
   assert.equal(pendingSendCount(null), 0);
 });
@@ -45,7 +45,7 @@ const twoPending = () =>
   );
 
 test('envoi effectué : il quitte la file et compte parmi les effectués (HL53)', () => {
-  const state = sendSucceeded(startSending(twoPending()), 'a');
+  const state = markSent(startSending(twoPending()), 'a');
   assert.equal(pendingSendCount(state), 1);
   assert.equal(nextPendingSend(state)?.id, 'b');
   assert.equal(state.sent, 1);
@@ -53,34 +53,34 @@ test('envoi effectué : il quitte la file et compte parmi les effectués (HL53)'
 });
 
 test('création refusée : elle quitte le téléphone, son avis rappelle titre et initiative ; les suivants partent encore (HL20, HL46)', () => {
-  let state = sendRefused(startSending(twoPending()), 'a', 'archived');
+  let state = markRefused(startSending(twoPending()), 'a', 'archived');
   assert.deepEqual(state.refused, [{ kind: 'creation', id: 'a', title: 'Action a', initiative, reason: 'archived' }]);
   assert.equal(nextPendingSend(state)?.id, 'b');
-  state = sendSucceeded(state, 'b');
+  state = markSent(state, 'b');
   assert.equal(pendingSendCount(state), 0);
   assert.equal(state.sent, 1);
 });
 
 test('« Compris » : les refus sont lus, le compte des effectués repart de zéro (HL53)', () => {
-  const state = acknowledgeRefusals(sendSucceeded(sendRefused(startSending(twoPending()), 'a', 'noAccess'), 'b'));
+  const state = acknowledgeRefusals(markSent(markRefused(startSending(twoPending()), 'a', 'noAccess'), 'b'));
   assert.deepEqual(state.refused, []);
   assert.equal(state.sent, 0);
 });
 
 test('refus non lus : les envois suivants s’ajoutent au compte affiché avec eux (HL53)', () => {
-  let state = sendRefused(startSending(twoPending()), 'a', 'noAccess');
-  state = sendSucceeded(startSending(state), 'b');
+  let state = markRefused(startSending(twoPending()), 'a', 'noAccess');
+  state = markSent(startSending(state), 'b');
   assert.equal(state.refused.length, 1);
   assert.equal(state.sent, 1);
 });
 
 test('nouvel envoi sans refus non lu : les envois précédents ne sont plus comptés (HL53)', () => {
-  const sentBefore = sendSucceeded(startSending(twoPending()), 'a');
+  const sentBefore = markSent(startSending(twoPending()), 'a');
   assert.equal(startSending(sentBefore).sent, 0);
 });
 
 test('relecture sur le téléphone : envois en attente et refus non lus gardés d’une relance à l’autre (HL55)', () => {
-  const state = sendRefused(twoPending(), 'a', 'refused');
+  const state = markRefused(twoPending(), 'a', 'refused');
   assert.deepEqual(readPendingSends(JSON.stringify(state)), state);
 });
 
@@ -101,7 +101,7 @@ test('relecture du fichier de la version 1.6.0 : créations, ordre de saisie, re
   assert.equal(state.owner, 'alice');
   assert.equal(pendingSendCount(state), 2);
   assert.deepEqual(nextPendingSend(state), { kind: 'creation', ...creation('a', '2026-12-05T10:00:00.000Z') });
-  assert.equal(nextPendingSend(sendSucceeded(state, 'a'))?.id, 'b');
+  assert.equal(nextPendingSend(markSent(state, 'a'))?.id, 'b');
   assert.deepEqual(state.refused, [{ kind: 'creation', id: 'c', title: 'Action c', initiative, reason: 'archived' }]);
   assert.equal(state.sent, 2);
   const me = { userId: 'alice', email: null, displayName: null };

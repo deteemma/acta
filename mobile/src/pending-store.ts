@@ -11,8 +11,8 @@ import {
   type PendingSend,
   type PendingSends,
   readPendingSends,
-  sendRefused,
-  sendSucceeded,
+  markRefused,
+  markSent,
   startSending,
 } from '@app/shared';
 import { File, Paths } from 'expo-file-system';
@@ -124,7 +124,7 @@ export function erasePendingSends(): void {
  *
  * @param send envoi à l'API ; rejette en cas d'échec
  */
-export function sendPendingSends(owner: string, send: (pending: PendingSend) => Promise<unknown>): Promise<void> {
+export function sendPendingQueue(owner: string, send: (pending: PendingSend) => Promise<unknown>): Promise<void> {
   if (sending?.owner === owner) return sending.done;
   // Envoi d'un autre utilisateur en cours (il s'arrête, ses envois effacés) : celui-ci part ensuite.
   const before = sending?.done ?? Promise.resolve();
@@ -157,6 +157,6 @@ async function sendAll(owner: string, send: (pending: PendingSend) => Promise<un
     // Effacés pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
     if (state?.owner !== owner) return;
     if (outcome.kind === 'keep') return;
-    await save(outcome.kind === 'sent' ? sendSucceeded(state, pending.id) : sendRefused(state, pending.id, outcome.reason));
+    await save(outcome.kind === 'sent' ? markSent(state, pending.id) : markRefused(state, pending.id, outcome.reason));
   }
 }

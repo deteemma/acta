@@ -46,7 +46,7 @@ import {
   erasePendingSends,
   keepPendingCreation,
   loadPendingSends,
-  sendPendingSends,
+  sendPendingQueue,
   usePendingSends,
 } from './src/pending-store';
 import { usePhoneData } from './src/phone-data';
@@ -166,7 +166,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // Envoi de la file des envois en attente, avant chaque remplacement de la copie (HL4, HL46).
   const sendPending = useCallback(
     (sub: string) =>
-      sendPendingSends(sub, (pending) =>
+      sendPendingQueue(sub, (pending) =>
         api.createAction(pending.initiative.id, { id: pending.id, title: pending.title, taskId: pending.taskId }),
       ),
     [api],
@@ -257,7 +257,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
     // déjà dans la copie (envoyée, réponse perdue) s'y montre avec sa référence.
     return { myActions: [...data.actions, ...pending], pendingIds: new Set(pending.map((p) => p.id)) };
   }, [data, owner, myPending, auth.kept?.member]);
-  // Déconnexion : la copie et les envois en attente sont effacées avec la connexion (HL11).
+  // Déconnexion : la copie et les envois en attente sont effacés avec la connexion (HL11).
   const logout = () => {
     try {
       try {

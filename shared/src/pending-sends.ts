@@ -88,13 +88,13 @@ export function startSending(state: PendingSends): PendingSends {
 }
 
 /** Envoi reçu par le serveur, ou reconnu comme déjà reçu (HL18). */
-export function sendSucceeded(state: PendingSends, id: string): PendingSends {
+export function markSent(state: PendingSends, id: string): PendingSends {
   if (!state.queue.some((p) => p.id === id)) return state;
   return { ...state, queue: state.queue.filter((p) => p.id !== id), sent: state.sent + 1 };
 }
 
 /** Envoi refusé : il quitte le téléphone, et son avis attend d'être lu (HL20, HL53). */
-export function sendRefused(state: PendingSends, id: string, reason: CreationRefusalReason): PendingSends {
+export function markRefused(state: PendingSends, id: string, reason: CreationRefusalReason): PendingSends {
   const refused = state.queue.find((p) => p.id === id);
   if (!refused) return state;
   const { kind, title, initiative } = refused;
