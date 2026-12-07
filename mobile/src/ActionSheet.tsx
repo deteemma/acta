@@ -14,6 +14,7 @@ import {
   type ActionEditDraft,
   type BabokDto,
   findBabokElement,
+  localDate,
   modificationFailureOutcome,
   offersAgileTechnique,
   memberName,
@@ -99,6 +100,7 @@ export function ActionSheet({
   // Formulaire ouvert : ses valeurs ; null en consultation.
   const [draft, setDraft] = useState<ActionEditDraft | null>(null);
   const editing = draft != null && action != null && access === 'edit';
+  const shownStatus = editing ? draft.status : action?.status;
 
   return (
     <Sheet
@@ -144,12 +146,12 @@ export function ActionSheet({
       // En formulaire, l'en-tête suit la saisie (maquette du ticket 02).
       title={editing ? draft.title : action ? action.title : t('common.loading')}
       badges={
-        action && (
+        shownStatus && (
           <>
             {pending && <PendingMark />}
             <StatusBadge
-              tone={ticketStatusTone(ticketTypes, 'action', editing ? draft.status : action.status)}
-              label={ticketStatusLabel(ticketTypes, 'action', editing ? draft.status : action.status, locale)}
+              tone={ticketStatusTone(ticketTypes, 'action', shownStatus)}
+              label={ticketStatusLabel(ticketTypes, 'action', shownStatus, locale)}
             />
           </>
         )
@@ -197,7 +199,7 @@ function EditFields({
 
   function pickDate() {
     // Calendrier d'Android, en UTC : la date choisie est celle qui s'enregistre.
-    const shown = draft.dueDate ?? localToday();
+    const shown = draft.dueDate ?? localDate(new Date().toISOString());
     DateTimePickerAndroid.open({
       value: new Date(`${shown}T00:00:00Z`),
       mode: 'date',
@@ -262,13 +264,6 @@ function EditFields({
   );
 }
 
-/** Date du jour sur le téléphone, AAAA-MM-JJ. */
-function localToday(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /**
  * Pied du formulaire : la raison d'un refus au-dessus des boutons (HL40),
  * « Annuler » et « Enregistrer », grisé tant que rien ne diffère (HL38). Il
@@ -291,8 +286,11 @@ function EditFooter({
   const ui = useUiStyles();
   const styles = useStyles(makeStyles);
   const [saving, setSaving] = useState(false);
-  // Échec gardé tel quel pour suivre un changement de langue.
-  const [failure, setFailure] = useState<unknown>(null);
+  // Échec gardé tel quel pour suivre un changement de langue, avec la saisie
+  // qui l'a provoqué : il s'efface dès qu'un champ change (maquette du ticket 02).
+  const [failed, setFailed] = useState<{ draft: ActionEditDraft; failure: unknown } | null>(null);
+  const failure = failed?.draft === draft ? failed.failure : null;
+  const setFailure = (error: unknown) => setFailed({ draft, failure: error });
   const changes = actionChanges(action, draft);
   const unchanged = Object.keys(changes).length === 0;
   // Valeurs de départ : celles de l'action à l'ouverture du formulaire (HL38).

@@ -16,7 +16,7 @@ export function actionEditAccess(action: {
 }): 'edit' | 'readerNote' | 'none' {
   const { myRole, archived } = action.initiative;
   if (archived) return 'none';
-  return can(myRole, 'editActions', { archived }) ? 'edit' : 'readerNote';
+  return can(myRole, 'editActions', { archived: false }) ? 'edit' : 'readerNote';
 }
 
 /** Champs du formulaire ; la description en texte brut, vide s'il n'y en a pas (HL37). */
