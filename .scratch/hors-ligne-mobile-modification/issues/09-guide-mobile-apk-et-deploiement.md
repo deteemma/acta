@@ -21,3 +21,11 @@ Règles : [spécification](../spec.md) HL56, « Documentation à écrire » ; sp
 - `docs/guide-mobile.md` : nouvelle section « Créer et modifier une action » (statut de départ, formulaire, droits, avec et sans réseau, marque, fusion, corriger une création en attente) ; « Les créations en attente » devient « Les envois en attente » (file, refus, modification refusée abandonnée, pertes) ; les autres mentions des créations en attente passent aux envois en attente.
 - `CONTEXT.md` : la création en attente porte le statut de départ.
 - Déploiement : en attente de la décision de la responsable (numéro de version, moment).
+- Revue : alerte « Modification non enregistrée » décrite par ses boutons (elle n'affiche pas ce nom) ; envoi aussitôt après une saisie avec du réseau et fusion (HL45, HL46) ajoutés ; valeur par défaut du statut de départ laissée à la seule entrée « Action » du glossaire.
+
+### 07.12.2026 — Déploiement de l'API
+
+- Décision de la responsable : version 1.7.0, fusion et déploiement autorisés.
+- `main` poussée, étiquette `v1.7.0`, image publiée. 1.7.0 déployée en production (`deployer.sh`) : « version 1.7.0 en service », `latestApkVersion` toujours 1.6.0 (APK pas encore publié, HL56).
+- APK 1.7.0 construit (12 min 44 s), signé, `fr.socle_eagtasq.acta_mobile`, démarré sans erreur sur l'émulateur `acta-essai`.
+- Reste : validation sur le téléphone contre la production, par-dessus la 1.6.0 avec une création en attente (HL55), puis publication.
