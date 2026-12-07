@@ -15,6 +15,7 @@ import {
   type MemberNameDto,
   updateRequest,
   newMobileVersion,
+  pendingCreation,
   type PendingCreation,
   pendingSendCount,
   pluralForm,
@@ -543,8 +544,8 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
                 });
               }}
               onCorrect={(actionId) => {
-                const creation = myPending?.queue.find((p) => p.kind === 'creation' && p.id === actionId);
-                if (creation?.kind === 'creation') setSheet({ kind: 'correct', creation });
+                const creation = pendingCreation(myPending, actionId);
+                if (creation) setSheet({ kind: 'correct', creation });
               }}
               onClose={leaveSheet}
             />

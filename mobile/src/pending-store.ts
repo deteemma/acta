@@ -204,6 +204,7 @@ async function sendAll(owner: string, send: (pending: PendingSend) => Promise<un
     const current = { send: pending, done: new Promise<void>((resolve) => (finished = resolve)) };
     inFlight = current;
     let outcome: ReturnType<typeof sendFailureOutcome> | { kind: 'sent' };
+    let saved: Promise<void>;
     try {
       try {
         await send(pending);
@@ -217,13 +218,11 @@ async function sendAll(owner: string, send: (pending: PendingSend) => Promise<un
       if (outcome.kind === 'keep') return;
       // Une saisie fondue pendant l'envoi (HL45) reste en attente : markSent ne retire que ce qui est parti.
       // La file change avant la fin de l'envoi : une correction attendue la trouve à jour (HL50).
-      const saved = save(outcome.kind === 'sent' ? markSent(state, pending) : markRefused(state, pending, outcome.reason));
-      inFlight = null;
-      finished();
-      await saved;
+      saved = save(outcome.kind === 'sent' ? markSent(state, pending) : markRefused(state, pending, outcome.reason));
     } finally {
       if (inFlight === current) inFlight = null;
       finished();
     }
+    await saved;
   }
 }

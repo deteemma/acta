@@ -82,10 +82,10 @@ export function QuickActionSheet({
   // L'initiative d'une création à corriger reste proposée, avec le code et le nom de la saisie,
   // même si elle n'est plus parmi celles où je peux créer une action (HL50).
   const kept = correcting && !proposed.some((i) => i.id === correcting.initiative.id) ? correcting.initiative : null;
-  const editable: Pick<InitiativeDto, 'id' | 'code' | 'name'>[] = kept ? [...proposed, kept] : proposed;
+  const offered: Pick<InitiativeDto, 'id' | 'code' | 'name'>[] = kept ? [...proposed, kept] : proposed;
   // Initiative choisie ; à défaut, la première proposée (la liste peut arriver après l'ouverture).
   const [initiativeChoice, setChosenInitiative] = useState<string | null>(correcting?.initiative.id ?? null);
-  const chosenInitiative = initiativeChoice ?? editable[0]?.id ?? '';
+  const chosenInitiative = initiativeChoice ?? offered[0]?.id ?? '';
   const [title, setTitle] = useState(correcting?.title ?? '');
   // Statut de départ : « À faire » choisi d'avance (HL51).
   const [status, setStatus] = useState<ActionStatus>(correcting?.status ?? ACTION_STATUSES[0]);
@@ -114,7 +114,7 @@ export function QuickActionSheet({
   // l'ouverture ; en correction, les valeurs de départ sont celles de la saisie (HL50).
   const submit = useUnsavedForm(
     {
-      initiative: correcting ? chosenInitiative : chosenValue(chosenInitiative, editable[0]?.id),
+      initiative: correcting ? chosenInitiative : chosenValue(chosenInitiative, offered[0]?.id),
       title,
       status,
       task: correcting ? taskId : chosenValue(taskId, suggestions[0]?.taskId),
@@ -125,7 +125,7 @@ export function QuickActionSheet({
   /** Valeurs saisies, vérifiées par le même schéma que l'API (@app/shared) ; null si elles ne le passent pas. */
   function validInput(): Omit<CreationCorrection, 'id'> | null {
     const parsed = createActionSchema.safeParse({ title, status, taskId });
-    const initiative = editable.find((i) => i.id === chosenInitiative);
+    const initiative = offered.find((i) => i.id === chosenInitiative);
     if (!parsed.success || !initiative) {
       setFailure({ invalid: true });
       return null;
@@ -199,13 +199,13 @@ export function QuickActionSheet({
       scrollToEndOn={failure}
       onClose={onClose}
     >
-      {editable.length === 0 ? (
+      {offered.length === 0 ? (
         <Text>{t('actions.noEditableInitiative')}</Text>
       ) : (
         <>
           <Text style={ui.label}>{t('action.initiative')}</Text>
           <View style={ui.chips}>
-            {editable.map((i) => (
+            {offered.map((i) => (
               <Chip
                 key={i.id}
                 label={initiativeLabel(i)}

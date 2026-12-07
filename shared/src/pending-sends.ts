@@ -106,18 +106,23 @@ export type CreationCorrection = Pick<PendingCreation, 'id' | 'initiative' | 'ti
  * rien n'est corrigé (décision de la responsable du 07.12.2026).
  */
 export function correctPendingCreation(state: PendingSends | null, correction: CreationCorrection): PendingSends | null {
-  const index = state ? indexOf(state, { kind: 'creation', id: correction.id }) : -1;
-  if (!state || index < 0) return null;
+  const kept = pendingCreation(state, correction.id);
+  if (!state || !kept) return null;
   const { title, status, taskId } = correction;
   const { id, code, name } = correction.initiative;
-  const corrected: PendingSend = {
-    ...(state.queue[index] as PendingSend & { kind: 'creation' }),
-    initiative: { id, code, name },
-    title,
-    status,
-    taskId,
-  };
-  return { ...state, queue: state.queue.map((p, i) => (i === index ? corrected : p)) };
+  const corrected: PendingSend = { ...kept, initiative: { id, code, name }, title, status, taskId };
+  return { ...state, queue: state.queue.map((p) => (p === kept ? corrected : p)) };
+}
+
+/** Création en attente de cette action, telle que saisie ; null si elle n'est plus en attente. */
+export function pendingCreation(
+  state: PendingSends | null,
+  actionId: string,
+): (PendingSend & { kind: 'creation' }) | null {
+  return (
+    state?.queue.find((p): p is PendingSend & { kind: 'creation' } => p.kind === 'creation' && p.id === actionId) ??
+    null
+  );
 }
 
 /** Action de la copie, telle que la dernière synchronisation l'a gardée. */
