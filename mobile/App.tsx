@@ -13,7 +13,7 @@ import {
   creationRequest,
   deliveredTicketTypes,
   type MemberNameDto,
-  modificationRequest,
+  updateRequest,
   newMobileVersion,
   pendingSendCount,
   pluralForm,
@@ -47,9 +47,9 @@ import {
   acknowledgePendingRefusals,
   erasePendingSends,
   keepPendingCreation,
-  keepPendingModification,
+  keepPendingUpdate,
   loadPendingSends,
-  modificationOutcome,
+  pendingUpdateOutcome,
   sendPendingQueue,
   usePendingSends,
 } from './src/pending-store';
@@ -174,7 +174,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
       sendPendingQueue(sub, (pending) =>
         pending.kind === 'creation'
           ? api.createAction(pending.initiative.id, creationRequest(pending))
-          : api.updateAction(pending.initiative.id, pending.id, modificationRequest(pending)),
+          : api.updateAction(pending.initiative.id, pending.id, updateRequest(pending)),
       ),
     [api],
   );
@@ -509,17 +509,21 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
               onPending={async (action, draft) => {
                 // Comparée à la copie, telle que la dernière synchronisation l'a gardée (HL42).
                 const copied = data?.actions.find((a) => a.id === action.id) ?? action;
-                await keepPendingModification(owner, copied, draft);
-                if (!isOnline) {
+                const merged = marks.get(action.id) === 'update';
+                const refusedBefore = myPending?.refused.length ?? 0;
+                await keepPendingUpdate(owner, copied, draft);
+                if (!isOnline || !merged) {
+                  // Sans réseau, ou échec faute de réseau : gardée (HL41) ; avec du réseau, la file
+                  // part tout de même, puis la copie est remplacée (HL46).
                   showMessage(t('modification.saved'));
+                  if (isOnline) void phone.refresh();
                   return;
                 }
-                // Avec du réseau (échec faute de réseau, ou modification déjà en attente) : retour à
-                // la fiche, puis la file part aussitôt et la copie est remplacée (HL45, HL46). Partie :
-                // comme en ligne ; refusée : la fenêtre des refus le dit (HL47) ; encore en attente :
-                // gardée (HL41).
+                // Avec du réseau, sur une action qui portait une modification en attente : fusion, puis
+                // la file part et la copie est remplacée (HL45, HL46). Partie : comme en ligne (HL40) ;
+                // refusée : la fenêtre des refus le dit (HL47) ; encore en attente : gardée (HL41).
                 void phone.refresh().then(() => {
-                  const outcome = modificationOutcome(owner, action.id);
+                  const outcome = pendingUpdateOutcome(owner, action.id, refusedBefore);
                   if (outcome !== 'refused') showMessage(t(outcome === 'sent' ? 'action.saved' : 'modification.saved'));
                 });
               }}

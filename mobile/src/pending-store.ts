@@ -14,7 +14,7 @@ import {
   readPendingSends,
   markRefused,
   markSent,
-  recordModification,
+  recordUpdate,
   sendFailureOutcome,
   startSending,
 } from '@app/shared';
@@ -114,20 +114,25 @@ export async function keepPendingCreation(owner: string, creation: PendingCreati
  * @param copied l'action telle que la copie la garde
  * @param draft l'état voulu, tel que le formulaire l'enregistre
  */
-export async function keepPendingModification(owner: string, copied: CopiedAction, draft: ActionEditDraft): Promise<void> {
+export async function keepPendingUpdate(owner: string, copied: CopiedAction, draft: ActionEditDraft): Promise<void> {
   await loadPendingSends();
-  await set(recordModification(state ?? null, owner, copied, draft, new Date().toISOString()));
+  await set(recordUpdate(state ?? null, owner, copied, draft, new Date().toISOString()));
 }
 
 /**
  * Où en est la modification de cette action, après un envoi de la file :
  * encore en attente, refusée (avis non lu), ou partie.
  */
-export function modificationOutcome(owner: string, actionId: string): 'pending' | 'refused' | 'sent' {
+export function pendingUpdateOutcome(
+  owner: string,
+  actionId: string,
+  /** Nombre de refus non lus avant l'envoi : un avis plus ancien ne compte pas. */
+  refusedBefore: number,
+): 'pending' | 'refused' | 'sent' {
   const mine = state?.owner === owner ? state : null;
-  const is = (p: { kind: string; id: string }) => p.kind === 'modification' && p.id === actionId;
-  if (mine?.queue.some(is)) return 'pending';
-  return mine?.refused.some(is) ? 'refused' : 'sent';
+  const ofThisAction = (p: { kind: string; id: string }) => p.kind === 'update' && p.id === actionId;
+  if (mine?.queue.some(ofThisAction)) return 'pending';
+  return mine?.refused.slice(refusedBefore).some(ofThisAction) ? 'refused' : 'sent';
 }
 
 /** « Compris » dans la fenêtre des refus (HL53). */

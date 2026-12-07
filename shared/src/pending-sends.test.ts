@@ -13,8 +13,8 @@ import {
   markRefused,
   markSent,
   modificationFailureOutcome,
-  modificationRequest,
-  recordModification,
+  updateRequest,
+  recordUpdate,
   type ModificationRefusalReason,
   type PendingSends,
   sendFailureOutcome,
@@ -247,70 +247,73 @@ const draftOf = (fields: Partial<{ title: string; status: string; dueDate: strin
 });
 
 test('modification gardée : seuls les champs changés depuis la copie partent (HL42, HL48)', () => {
-  const state = recordModification(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  const state = recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
   assert.equal(pendingSendCount(state), 1);
   const next = nextPendingSend(state);
-  assert.equal(next?.kind, 'modification');
-  assert.deepEqual(next && next.kind === 'modification' && modificationRequest(next), { status: 'done' });
+  assert.equal(next?.kind, 'update');
+  assert.deepEqual(next && next.kind === 'update' && updateRequest(next), { status: 'done' });
 });
 
 test('nouvelle saisie sur la même action : elle se fond dans la modification en attente, avec la dernière valeur (HL42)', () => {
-  let state = recordModification(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
-  state = recordModification(state, 'alice', copied, draftOf({ status: 'in_progress', dueDate: '2026-12-31' }), '2026-12-07T10:05:00.000Z');
+  let state = recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({ status: 'in_progress', dueDate: '2026-12-31' }), '2026-12-07T10:05:00.000Z');
   assert.equal(pendingSendCount(state), 1);
   const next = nextPendingSend(state);
-  assert.deepEqual(next && next.kind === 'modification' && modificationRequest(next), {
+  assert.deepEqual(next && next.kind === 'update' && updateRequest(next), {
     status: 'in_progress',
     dueDate: '2026-12-31',
   });
 });
 
 test('toutes les valeurs d’avant remises : la modification en attente disparaît (HL42, HL43)', () => {
-  let state = recordModification(null, 'alice', copied, draftOf({ status: 'done', description: 'Note' }), '2026-12-07T10:00:00.000Z');
-  state = recordModification(state, 'alice', copied, draftOf({}), '2026-12-07T10:05:00.000Z');
+  let state = recordUpdate(null, 'alice', copied, draftOf({ status: 'done', description: 'Note' }), '2026-12-07T10:00:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({}), '2026-12-07T10:05:00.000Z');
   assert.equal(pendingSendCount(state), 0);
   assert.equal(nextPendingSend(state), null);
 });
 
 test('file mixte : créations et modifications partent dans l’ordre de saisie ; une modification fondue garde la place de sa première saisie (HL46)', () => {
   let state = addPendingCreation(null, 'alice', creation('a', '2026-12-07T10:00:00.000Z'));
-  state = recordModification(state, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:01:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:01:00.000Z');
   state = addPendingCreation(state, 'alice', creation('b', '2026-12-07T10:02:00.000Z'));
-  state = recordModification(state, 'alice', copied, draftOf({ status: 'done', title: 'Glossaire validé' }), '2026-12-07T10:03:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({ status: 'done', title: 'Glossaire validé' }), '2026-12-07T10:03:00.000Z');
   assert.equal(pendingSendCount(state), 3);
   const order: string[] = [];
   for (let next = nextPendingSend(state); next; state = sentFirst(state), next = nextPendingSend(state)) {
     order.push(`${next.kind} ${next.id}`);
   }
-  assert.deepEqual(order, ['creation a', 'modification m', 'creation b']);
+  assert.deepEqual(order, ['creation a', 'update m', 'creation b']);
   assert.equal(state.sent, 3);
 });
 
 test('modification envoyée : elle quitte la file ; une saisie fondue pendant l’envoi reste en attente, seule (HL45, HL46)', () => {
-  let state = recordModification(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  let state = recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
   const sending = nextPendingSend(state)!;
   assert.equal(pendingSendCount(markSent(state, sending)), 0);
   // Pendant l'envoi, une nouvelle saisie change le titre.
-  state = recordModification(state, 'alice', copied, draftOf({ status: 'done', title: 'Glossaire validé' }), '2026-12-07T10:01:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({ status: 'done', title: 'Glossaire validé' }), '2026-12-07T10:01:00.000Z');
   state = markSent(state, sending);
   const rest = nextPendingSend(state);
-  assert.deepEqual(rest && rest.kind === 'modification' && modificationRequest(rest), { title: 'Glossaire validé' });
+  assert.deepEqual(rest && rest.kind === 'update' && updateRequest(rest), { title: 'Glossaire validé' });
+  // Comptée une fois parmi les envois effectués, quand le reste part (HL53).
+  assert.equal(state.sent, 0);
+  assert.equal(sentFirst(state).sent, 1);
 });
 
 test('création reçue mais encore gardée, puis modifiée : chacune part à son tour (HL18, HL46)', () => {
   let state = addPendingCreation(null, 'alice', { ...creation('m', '2026-12-07T10:00:00.000Z') });
-  state = recordModification(state, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:01:00.000Z');
+  state = recordUpdate(state, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:01:00.000Z');
   state = sentFirst(state);
-  assert.equal(nextPendingSend(state)?.kind, 'modification');
+  assert.equal(nextPendingSend(state)?.kind, 'update');
 });
 
 test('modification refusée : abandonnée, son avis rappelle référence, titre et initiative ; les suivants partent encore (HL47, HL53)', () => {
-  let state = recordModification(null, 'alice', copied, draftOf({ title: 'Glossaire validé' }), '2026-12-07T10:00:00.000Z');
+  let state = recordUpdate(null, 'alice', copied, draftOf({ title: 'Glossaire validé' }), '2026-12-07T10:00:00.000Z');
   state = addPendingCreation(state, 'alice', creation('b', '2026-12-07T10:01:00.000Z'));
   state = refusedFirst(startSending(state), 'actionDeleted');
   assert.deepEqual(state.refused, [
     {
-      kind: 'modification',
+      kind: 'update',
       id: 'm',
       reference: 'ACT-7',
       title: 'Glossaire validé',
@@ -326,7 +329,7 @@ test('modification refusée : abandonnée, son avis rappelle référence, titre 
 
 test('suite d’un échec selon la sorte d’envoi : table des créations (HL20) ou des modifications (HL47)', () => {
   const state = addPendingCreation(
-    recordModification(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z'),
+    recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z'),
     'alice',
     creation('b', '2026-12-07T10:01:00.000Z'),
   );
@@ -339,8 +342,8 @@ test('suite d’un échec selon la sorte d’envoi : table des créations (HL20)
 });
 
 test('relecture sur le téléphone : modifications en attente et leurs refus gardés d’une relance à l’autre (HL55)', () => {
-  let state = recordModification(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
-  state = recordModification(state, 'alice', { ...copied, id: 'n' }, draftOf({ dueDate: '2026-12-31' }), '2026-12-07T10:01:00.000Z');
+  let state = recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  state = recordUpdate(state, 'alice', { ...copied, id: 'n' }, draftOf({ dueDate: '2026-12-31' }), '2026-12-07T10:01:00.000Z');
   state = refusedFirst(state, 'noLongerAllowed');
   assert.deepEqual(readPendingSends(JSON.stringify(state)), state);
 });
@@ -350,7 +353,7 @@ test('« Mes actions » : valeurs en attente par-dessus la copie, référence ga
   const inCopy = { ...base!, ...copied, initiative: base!.initiative, createdAt: '2026-12-01T00:00:00.000Z' };
   const other = { ...inCopy, id: 'o', reference: 'ACT-8', dueDate: '2026-12-20' };
   let state = addPendingCreation(null, 'alice', creation('a', '2026-12-07T10:00:00.000Z'));
-  state = recordModification(
+  state = recordUpdate(
     state,
     'alice',
     inCopy,
@@ -366,7 +369,7 @@ test('« Mes actions » : valeurs en attente par-dessus la copie, référence ga
   assert.equal(shown.description, 'Relu');
   assert.deepEqual([...marks.entries()].sort(), [
     ['a', 'creation'],
-    ['m', 'modification'],
+    ['m', 'update'],
   ]);
   const types = deliveredTicketTypes();
   // Passée à « Terminée » : hors des statuts par défaut ; avec, la plus proche échéance d'abord.
@@ -384,7 +387,7 @@ test('« Mes actions » : la copie seule sans envoi en attente ; une modificatio
   const [base] = pendingActions(twoPending(), [], me);
   const inCopy = { ...base!, ...copied, initiative: base!.initiative };
   assert.deepEqual(actionsWithPendingSends(null, [inCopy], me), { actions: [inCopy], marks: new Map() });
-  const state = recordModification(null, 'alice', inCopy, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  const state = recordUpdate(null, 'alice', inCopy, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
   const { actions, marks } = actionsWithPendingSends(state, [], me);
   assert.deepEqual(actions, []);
   assert.equal(marks.size, 0);

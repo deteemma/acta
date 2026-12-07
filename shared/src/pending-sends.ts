@@ -48,7 +48,7 @@ export interface PendingCreation {
 export type ModifiedFields = Pick<UpdateActionInput, 'title' | 'status' | 'dueDate' | 'description'>;
 
 /** Action modifiée sans réseau, en attente d'envoi : au plus une par action (HL42). */
-export interface PendingModification {
+export interface PendingUpdate {
   /** Identifiant de l'action modifiée. */
   id: string;
   initiative: PendingInitiative;
@@ -62,7 +62,7 @@ export interface PendingModification {
 }
 
 /** Envoi en attente, avec sa sorte. Son `id` est celui de l'action. */
-export type PendingSend = ({ kind: 'creation' } & PendingCreation) | ({ kind: 'modification' } & PendingModification);
+export type PendingSend = ({ kind: 'creation' } & PendingCreation) | ({ kind: 'update' } & PendingUpdate);
 
 /** Envoi refusé par le serveur : il a quitté le téléphone, il reste son avis (HL20, HL53). */
 export type RefusedSend = {
@@ -71,7 +71,7 @@ export type RefusedSend = {
   initiative: PendingInitiative;
 } & (
   | { kind: 'creation'; reason: CreationRefusalReason }
-  | { kind: 'modification'; reference: string; reason: ModificationRefusalReason }
+  | { kind: 'update'; reference: string; reason: ModificationRefusalReason }
 );
 
 /** Envois en attente gardés sur le téléphone, et refus pas encore lus. */
@@ -108,7 +108,7 @@ export type CopiedAction = Pick<ActionDto, 'id' | 'reference' | 'title' | 'statu
  * diffèrent de la copie : une saisie suivante s'y fond, et si plus rien ne
  * diffère, elle disparaît. Elle garde la place de sa première saisie (HL46).
  */
-export function recordModification(
+export function recordUpdate(
   state: PendingSends | null,
   owner: string,
   copied: CopiedAction,
@@ -117,13 +117,13 @@ export function recordModification(
 ): PendingSends {
   const mine = state?.owner === owner ? state : { owner, queue: [], refused: [], sent: 0 };
   const changes: ModifiedFields = actionChanges(copied, draft);
-  const index = mine.queue.findIndex((p) => p.kind === 'modification' && p.id === copied.id);
+  const index = mine.queue.findIndex((p) => p.kind === 'update' && p.id === copied.id);
   if (Object.keys(changes).length === 0) {
     return index < 0 ? mine : { ...mine, queue: mine.queue.filter((_, i) => i !== index) };
   }
   const { id, code, name } = copied.initiative;
   const modification: PendingSend = {
-    kind: 'modification',
+    kind: 'update',
     id: copied.id,
     initiative: { id, code, name },
     reference: copied.reference,
@@ -136,7 +136,7 @@ export function recordModification(
 }
 
 /** Corps de l'envoi d'une modification en attente : seulement les champs changés (HL48). */
-export function modificationRequest(pending: PendingModification): ModifiedFields {
+export function updateRequest(pending: PendingUpdate): ModifiedFields {
   return { ...pending.changes };
 }
 
@@ -177,14 +177,16 @@ export function markSent(state: PendingSends, sent: PendingSend): PendingSends {
   const index = indexOf(state, sent);
   if (index < 0) return state;
   const current = state.queue[index]!;
-  let queue = state.queue.filter((_, i) => i !== index);
-  if (current.kind === 'modification' && sent.kind === 'modification') {
+  if (current.kind === 'update' && sent.kind === 'update') {
     const rest = Object.fromEntries(
       Object.entries(current.changes).filter(([field, value]) => sent.changes[field as keyof ModifiedFields] !== value),
     ) as ModifiedFields;
-    if (Object.keys(rest).length > 0) queue = state.queue.map((p, i) => (i === index ? { ...current, changes: rest } : p));
+    // Le reste partira à son tour : la modification ne compte qu'une fois parmi les envois effectués (HL53).
+    if (Object.keys(rest).length > 0) {
+      return { ...state, queue: state.queue.map((p, i) => (i === index ? { ...current, changes: rest } : p)) };
+    }
   }
-  return { ...state, queue, sent: state.sent + 1 };
+  return { ...state, queue: state.queue.filter((_, i) => i !== index), sent: state.sent + 1 };
 }
 
 /**
@@ -198,8 +200,8 @@ export function markRefused(state: PendingSends, refused: PendingSend, reason: M
   if (index < 0) return state;
   const { id, title, initiative } = state.queue[index]!;
   const notice: RefusedSend =
-    refused.kind === 'modification'
-      ? { kind: 'modification', id, reference: refused.reference, title, initiative, reason }
+    refused.kind === 'update'
+      ? { kind: 'update', id, reference: refused.reference, title, initiative, reason }
       : // « Action supprimée » ne vient que d'une modification.
         { kind: 'creation', id, title, initiative, reason: reason === 'actionDeleted' ? 'refused' : reason };
   return {
@@ -315,12 +317,12 @@ export function actionsWithPendingSends(
 ): { actions: ActionDto[]; marks: ReadonlyMap<string, PendingMarkKind> } {
   const marks = new Map<string, PendingMarkKind>();
   const modifications = new Map(
-    (state?.queue ?? []).flatMap((p) => (p.kind === 'modification' ? [[p.id, p.changes] as const] : [])),
+    (state?.queue ?? []).flatMap((p) => (p.kind === 'update' ? [[p.id, p.changes] as const] : [])),
   );
   const shown = actions.map((action) => {
     const changes = modifications.get(action.id);
     if (!changes) return action;
-    marks.set(action.id, 'modification');
+    marks.set(action.id, 'update');
     return { ...action, ...changes };
   });
   const created = pendingActions(state, actions, me);
@@ -389,5 +391,5 @@ export function sendFailureOutcome(
   send: Pick<PendingSend, 'kind'>,
   failure: SendFailure,
 ): { kind: 'refused'; reason: ModificationRefusalReason } | { kind: 'keep' } {
-  return send.kind === 'modification' ? modificationFailureOutcome(failure) : creationFailureOutcome(failure);
+  return send.kind === 'update' ? modificationFailureOutcome(failure) : creationFailureOutcome(failure);
 }

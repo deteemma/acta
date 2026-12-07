@@ -35,11 +35,11 @@ export function RefusalsDialog({
               // Créations et modifications mêlées : référence pour une modification seulement (HL53),
               // raison selon la table de sa sorte (HL20, HL47).
               const recall =
-                r.kind === 'modification'
+                r.kind === 'update'
                   ? t('pending.recallWithReference', { reference: r.reference, title: r.title, initiative })
                   : t('pending.recall', { title: r.title, initiative });
               const reason =
-                r.kind === 'modification'
+                r.kind === 'update'
                   ? t(`modification.refusal.${r.reason}`, { initiative })
                   : t(`pending.refusal.${r.reason}`, { initiative });
               return (

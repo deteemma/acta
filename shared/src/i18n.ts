@@ -249,7 +249,7 @@ const fr = {
   'offline.pendingTitle': 'En attente d’envoi ({count})',
   // Sorte de chaque envoi en attente dans la feuille « Synchronisation » (HL52).
   'offline.kind.creation': 'Création',
-  'offline.kind.modification': 'Modification',
+  'offline.kind.update': 'Modification',
   'offline.allSent': 'Tout est envoyé.',
   'offline.app': 'Application',
   'offline.close': 'Fermer',
@@ -1799,7 +1799,7 @@ const en: Record<MessageKey, string> = {
   'offline.today': 'today at {time}',
   'offline.pendingTitle': 'Waiting to be sent ({count})',
   'offline.kind.creation': 'Creation',
-  'offline.kind.modification': 'Change',
+  'offline.kind.update': 'Change',
   'offline.allSent': 'Everything has been sent.',
   'offline.app': 'App',
   'offline.close': 'Close',

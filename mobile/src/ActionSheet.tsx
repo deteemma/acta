@@ -105,7 +105,7 @@ export function ActionSheet({
   const mark = marks.get(actionId);
   // Une modification en attente se montre par-dessus la copie (HL44) : elle prime sur la réponse.
   const known =
-    fresh && mark !== 'modification' && (!listed || listed.updatedAt < fresh.updatedAt) ? fresh : listed;
+    fresh && mark !== 'update' && (!listed || listed.updatedAt < fresh.updatedAt) ? fresh : listed;
   // Absente des données (action tout juste créée, avant le rafraîchissement) : lue à l'API.
   const [fetched, setFetched] = useState<ActionDto | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -117,7 +117,7 @@ export function ActionSheet({
 
   const action = known ?? (fetched?.id === actionId ? fetched : null);
   const pending = action != null && mark === 'creation';
-  const modified = action != null && mark === 'modification';
+  const modified = action != null && mark === 'update';
   // Une création en attente se corrige autrement (ticket 08).
   const access = action && !pending ? actionEditAccess(action) : 'none';
   // Formulaire ouvert : ses valeurs ; null en consultation.
@@ -194,7 +194,7 @@ export function ActionSheet({
               label={ticketStatusLabel(ticketTypes, 'action', shownStatus, locale)}
             />
             {/* À côté du statut, la référence restant dans l'en-tête (HL44). */}
-            {modified && <PendingMark kind="modification" />}
+            {modified && <PendingMark kind="update" />}
           </>
         )
       }

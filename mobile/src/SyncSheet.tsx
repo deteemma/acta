@@ -125,7 +125,7 @@ export function SyncSheet({
                     <View key={`${p.kind} ${p.id}`} style={[styles.item, index > 0 && styles.separated]}>
                       <Text style={[ui.label, styles.kind]}>{t(`offline.kind.${p.kind}`)}</Text>
                       <Text style={styles.itemTitle}>
-                        {p.kind === 'modification' && <Text style={ui.code}>{`${p.reference} `}</Text>}
+                        {p.kind === 'update' && <Text style={ui.code}>{`${p.reference} `}</Text>}
                         {p.title}
                       </Text>
                       <Text style={ui.muted}>{initiativeLabel(p.initiative)}</Text>

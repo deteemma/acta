@@ -122,7 +122,7 @@ export function MyActions({
               <Text style={ui.code}>{item.dueDate ? formatDate(locale, item.dueDate) : t('action.noDueDate')}</Text>
               <StatusBadge tone={statusTone(item.status)} label={statusLabel(item.status)} />
               {/* Modification en attente : la marque à côté du statut, la référence gardée (HL44). */}
-              {marks.get(item.id) === 'modification' && <PendingMark kind="modification" />}
+              {marks.get(item.id) === 'update' && <PendingMark kind="update" />}
               {item.initiative.archived && <Text style={ui.muted}>{t('initiative.archived')}</Text>}
             </View>
             {task && <Text style={ui.muted}>{babokLabel(task, locale)}</Text>}
