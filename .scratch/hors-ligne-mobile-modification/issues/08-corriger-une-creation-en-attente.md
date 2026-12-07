@@ -18,4 +18,6 @@ Règles : [spécification](../spec.md) HL50 (remplace le dernier point de HL17) 
 
 **Décision de la responsable (07.12.2026)**, pendant la réalisation : si la création part (ou est refusée) pendant que « Corriger l'action » est ouvert, « Enregistrer » ne corrige rien et affiche sous les champs « Cette action a déjà été envoyée : fermez ce formulaire et modifiez-la depuis sa fiche. » / *"This action has already been sent: close this form and edit it from its sheet."* Si elle est en train de partir au moment d'« Enregistrer », la réponse du serveur est attendue d'abord.
 
+**Limite connue, acceptée par la responsable (07.12.2026)** : si le premier envoi d'une création est arrivé au serveur mais que sa réponse s'est perdue (HL18), la création reste en attente ; corrigée ensuite, elle repart, le serveur la reconnaît comme déjà reçue et garde les valeurs du premier envoi, sans avertissement. Le remplacement suivant de la copie montre l'action telle que le serveur l'a gardée.
+
 **Choix de réalisation, d'après la maquette (situation 9)** : ✕ ramène à la fiche de la création ; « Enregistrer » ramène à « Mes actions », sans message ; aucune tâche n'est suggérée pendant la correction (la tâche est déjà choisie) ; le titre n'ouvre pas le clavier d'emblée ; le statut saisi reste proposé même s'il a été désactivé depuis, comme en HL37.
