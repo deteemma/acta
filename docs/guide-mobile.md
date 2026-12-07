@@ -98,7 +98,8 @@ se modifient sur le web.
   « Choisir une date »), qui ouvre le calendrier du téléphone.
 - « Enregistrer » reste grisé tant que rien n'a changé. Si vous quittez le
   formulaire avec des changements (« Annuler », ✕ ou retour), ACTA mobile vous
-  demande quoi en faire : « Modification non enregistrée ».
+  demande quoi en faire : « Continuer la saisie », « Abandonner les
+  modifications » ou « Enregistrer ».
 
 « Modifier » n'apparaît que si vous êtes propriétaire ou contributeur de
 l'initiative, et si elle n'est pas archivée. Si vous en êtes lecteur, la fiche
@@ -140,8 +141,11 @@ feuille « Synchronisation » les liste sous « En attente d'envoi », avec
 « Création » ou « Modification » au-dessus de chaque titre.
 
 Ils partent tout seuls, un par un, dans l'ordre où vous les avez faits : au
-retour du réseau, à l'ouverture d'ACTA mobile avec du réseau, et quand vous
-tirez l'écran vers le bas pour actualiser.
+retour du réseau, à l'ouverture d'ACTA mobile avec du réseau, quand vous
+tirez l'écran vers le bas pour actualiser, et aussitôt après une création ou
+une modification faite avec du réseau. Si vous modifiez avec du réseau une
+action qui porte encore une modification en attente, les deux se fondent et
+l'action ne reçoit qu'un envoi.
 
 Si ACTA en refuse un entre-temps (accès retiré, initiative archivée, action
 supprimée, rôle passé à lecteur…), une fenêtre vous l'indique, avec son titre
