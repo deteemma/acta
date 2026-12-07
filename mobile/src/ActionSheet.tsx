@@ -204,9 +204,8 @@ function EditFields({
       value: new Date(`${shown}T00:00:00Z`),
       mode: 'date',
       timeZoneName: 'UTC',
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) change({ dueDate: date.toISOString().slice(0, 10) });
-      },
+      // Appelé seulement quand une date est choisie ; « Annuler » ne change rien.
+      onValueChange: (_event, date) => change({ dueDate: date.toISOString().slice(0, 10) }),
     });
   }
 
