@@ -96,6 +96,30 @@ export function addPendingCreation(state: PendingSends | null, owner: string, cr
   return { ...mine, queue: [...mine.queue, { kind: 'creation', ...creation }] };
 }
 
+/** Valeurs d'une création en attente que « Corriger l'action » change (HL50). */
+export type CreationCorrection = Pick<PendingCreation, 'id' | 'initiative' | 'title' | 'status' | 'taskId'>;
+
+/**
+ * Corrige une création en attente (HL50) : elle garde son identifiant, son
+ * heure de saisie et sa place dans la file, et partira avec les nouvelles
+ * valeurs. Null si elle n'est plus en attente (partie ou refusée entre-temps) :
+ * rien n'est corrigé (décision de la responsable du 07.12.2026).
+ */
+export function correctPendingCreation(state: PendingSends | null, correction: CreationCorrection): PendingSends | null {
+  const index = state ? indexOf(state, { kind: 'creation', id: correction.id }) : -1;
+  if (!state || index < 0) return null;
+  const { title, status, taskId } = correction;
+  const { id, code, name } = correction.initiative;
+  const corrected: PendingSend = {
+    ...(state.queue[index] as PendingSend & { kind: 'creation' }),
+    initiative: { id, code, name },
+    title,
+    status,
+    taskId,
+  };
+  return { ...state, queue: state.queue.map((p, i) => (i === index ? corrected : p)) };
+}
+
 /** Action de la copie, telle que la dernière synchronisation l'a gardée. */
 export type CopiedAction = Pick<ActionDto, 'id' | 'reference' | 'title' | 'status' | 'dueDate' | 'description'> & {
   initiative: PendingInitiative;

@@ -7,6 +7,8 @@ import {
   type ActionEditDraft,
   addPendingCreation,
   type CopiedAction,
+  correctPendingCreation,
+  type CreationCorrection,
   nextPendingSend,
   type PendingCreation,
   type PendingSend,
@@ -34,6 +36,8 @@ let loading: Promise<void> | null = null;
 let writing: Promise<void> = Promise.resolve();
 /** Envoi en cours, et l'utilisateur dont il envoie la file. */
 let sending: { owner: string; done: Promise<void> } | null = null;
+/** Envoi parti à l'API : `done` se résout quand la file a pris en compte sa réponse. */
+let inFlight: { send: PendingSend; done: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -120,6 +124,21 @@ export async function keepPendingUpdate(owner: string, copied: CopiedAction, dra
 }
 
 /**
+ * Corrige une création en attente (HL50) : même identifiant, même place dans
+ * la file. Si elle est en train de partir, la réponse est attendue d'abord.
+ * Faux si elle n'est plus en attente (partie ou refusée) : rien n'est corrigé.
+ */
+export async function correctKeptCreation(owner: string, correction: CreationCorrection): Promise<boolean> {
+  await loadPendingSends();
+  const flying = inFlight;
+  if (flying?.send.kind === 'creation' && flying.send.id === correction.id) await flying.done;
+  const corrected = correctPendingCreation(state?.owner === owner ? state : null, correction);
+  if (!corrected) return false;
+  await set(corrected);
+  return true;
+}
+
+/**
  * Où en est la modification de cette action, après un envoi de la file :
  * encore en attente, refusée (avis non lu), ou partie.
  */
@@ -181,18 +200,30 @@ async function sendAll(owner: string, send: (pending: PendingSend) => Promise<un
   for (;;) {
     const pending = nextPendingSend(state?.owner === owner ? state : null);
     if (!pending) return;
+    let finished = () => {};
+    const current = { send: pending, done: new Promise<void>((resolve) => (finished = resolve)) };
+    inFlight = current;
     let outcome: ReturnType<typeof sendFailureOutcome> | { kind: 'sent' };
     try {
-      await send(pending);
-      outcome = { kind: 'sent' };
-    } catch (e) {
-      // Table des créations (HL20) ou des modifications (HL47).
-      outcome = sendFailureOutcome(pending, sendFailure(e));
+      try {
+        await send(pending);
+        outcome = { kind: 'sent' };
+      } catch (e) {
+        // Table des créations (HL20) ou des modifications (HL47).
+        outcome = sendFailureOutcome(pending, sendFailure(e));
+      }
+      // Effacés pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
+      if (state?.owner !== owner) return;
+      if (outcome.kind === 'keep') return;
+      // Une saisie fondue pendant l'envoi (HL45) reste en attente : markSent ne retire que ce qui est parti.
+      // La file change avant la fin de l'envoi : une correction attendue la trouve à jour (HL50).
+      const saved = save(outcome.kind === 'sent' ? markSent(state, pending) : markRefused(state, pending, outcome.reason));
+      inFlight = null;
+      finished();
+      await saved;
+    } finally {
+      if (inFlight === current) inFlight = null;
+      finished();
     }
-    // Effacés pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
-    if (state?.owner !== owner) return;
-    if (outcome.kind === 'keep') return;
-    // Une saisie fondue pendant l'envoi (HL45) reste en attente : markSent ne retire que ce qui est parti.
-    await save(outcome.kind === 'sent' ? markSent(state, pending) : markRefused(state, pending, outcome.reason));
   }
 }

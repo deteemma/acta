@@ -282,6 +282,9 @@ const fr = {
   // Modification en attente (HL41, HL44).
   'modification.mark': 'Modifiée, en attente d’envoi',
   'modification.saved': 'Modification enregistrée sur le téléphone ; elle sera envoyée au retour du réseau.',
+  // Création en attente corrigée (HL50 ; décision de la responsable du 07.12.2026).
+  'correction.title': 'Corriger l’action',
+  'correction.alreadySent': 'Cette action a déjà été envoyée : fermez ce formulaire et modifiez-la depuis sa fiche.',
   'actions.section': 'Actions',
   'actions.sectionEmpty': 'Aucune action dans cette initiative.',
   'actions.new': 'Nouvelle action',
@@ -1828,6 +1831,8 @@ const en: Record<MessageKey, string> = {
   'modification.refusal.refused': 'The server refused this change.',
   'modification.mark': 'Changed, waiting to be sent',
   'modification.saved': 'Change saved on the phone; it will be sent when the network is back.',
+  'correction.title': 'Correct the action',
+  'correction.alreadySent': 'This action has already been sent: close this form and edit it from its sheet.',
   'actions.section': 'Actions',
   'actions.sectionEmpty': 'No actions in this initiative.',
   'actions.new': 'New action',

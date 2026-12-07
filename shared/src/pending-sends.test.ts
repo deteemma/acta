@@ -4,6 +4,7 @@ import {
   acknowledgeRefusals,
   actionsWithPendingSends,
   addPendingCreation,
+  correctPendingCreation,
   creationFailureOutcome,
   creationRequest,
   nextPendingSend,
@@ -391,6 +392,60 @@ test('« Mes actions » : la copie seule sans envoi en attente ; une modificatio
   const { actions, marks } = actionsWithPendingSends(state, [], me);
   assert.deepEqual(actions, []);
   assert.equal(marks.size, 0);
+});
+
+const otherInitiative = { id: 'i2', code: 'FAC', name: 'Facturation' };
+const correctionOf = (id: string) => ({
+  id,
+  initiative: otherInitiative,
+  title: 'Titre corrigé',
+  status: 'inProgress',
+  taskId: '5.2',
+});
+
+test('création corrigée : même identifiant, même place dans la file, partie avec les nouvelles valeurs (HL50)', () => {
+  const before = recordUpdate(twoPending(), 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  const state = correctPendingCreation(before, correctionOf('a'))!;
+  assert.deepEqual(
+    state.queue.map((p) => [p.kind, p.id]),
+    [
+      ['creation', 'a'],
+      ['creation', 'b'],
+      ['update', 'm'],
+    ],
+  );
+  assert.equal(pendingSendCount(state), 3);
+  const first = nextPendingSend(state)!;
+  assert.equal(first.kind, 'creation');
+  if (first.kind !== 'creation') return;
+  // Heure de saisie gardée : la création ne change pas de place.
+  assert.equal(first.savedAt, '2026-12-05T10:00:00.000Z');
+  assert.deepEqual(first.initiative, otherInitiative);
+  assert.deepEqual(creationRequest(first), { id: 'a', title: 'Titre corrigé', taskId: '5.2', status: 'inProgress' });
+  // L'envoi suivant reste tel qu'il a été saisi.
+  assert.equal(sentFirst(state).queue[0]!.title, 'Action b');
+});
+
+test('création corrigée : « Mes actions » montre les nouvelles valeurs, toujours marquée « En attente d’envoi » (HL17, HL50)', () => {
+  const state = correctPendingCreation(twoPending(), correctionOf('b'))!;
+  const { actions, marks } = actionsWithPendingSends(state, [], me);
+  const corrected = actions.find((a) => a.id === 'b')!;
+  assert.equal(corrected.title, 'Titre corrigé');
+  assert.equal(corrected.status, 'inProgress');
+  assert.equal(corrected.taskId, '5.2');
+  assert.equal(corrected.initiative.code, 'FAC');
+  assert.equal(marks.get('b'), 'creation');
+});
+
+test('création déjà partie ou refusée avant d’être corrigée : rien n’est corrigé (HL50, décision du 07.12.2026)', () => {
+  const sent = sentFirst(twoPending());
+  assert.equal(correctPendingCreation(sent, correctionOf('a')), null);
+  const refused = refusedFirst(twoPending(), 'archived');
+  assert.equal(correctPendingCreation(refused, correctionOf('a')), null);
+  assert.equal(correctPendingCreation(null, correctionOf('a')), null);
+  // Une modification de la même action n'est pas une création à corriger.
+  const onlyUpdate = recordUpdate(null, 'alice', copied, draftOf({ status: 'done' }), '2026-12-07T10:00:00.000Z');
+  assert.equal(correctPendingCreation(onlyUpdate, correctionOf('m')), null);
 });
 
 test('connexion expirée, serveur en panne ou pas de réponse : pas un refus, la création reste en attente (HL18)', () => {

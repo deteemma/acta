@@ -63,6 +63,7 @@ export function ActionSheet({
   leaveRef,
   onSaved,
   onPending,
+  onCorrect,
   onClose,
 }: {
   api: Api;
@@ -90,6 +91,8 @@ export function ActionSheet({
    * @param draft l'état voulu de l'action
    */
   onPending: (action: ActionDto, draft: ActionEditDraft) => Promise<void>;
+  /** « Modifier » sur une création en attente : ouvre « Corriger l'action » (HL50). */
+  onCorrect: (actionId: string) => void;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -118,7 +121,7 @@ export function ActionSheet({
   const action = known ?? (fetched?.id === actionId ? fetched : null);
   const pending = action != null && mark === 'creation';
   const modified = action != null && mark === 'update';
-  // Une création en attente se corrige autrement (ticket 08).
+  // Une création en attente se corrige avec le formulaire de la création rapide (HL50).
   const access = action && !pending ? actionEditAccess(action) : 'none';
   // Formulaire ouvert : ses valeurs ; null en consultation.
   const [draft, setDraft] = useState<ActionEditDraft | null>(null);
@@ -140,10 +143,10 @@ export function ActionSheet({
     <Sheet
       headerAction={
         action &&
-        access === 'edit' &&
-        !editing && (
+        ((access === 'edit' && !editing) || pending) && (
           <Pressable
-            onPress={() => setDraft(actionEditDraft(action))}
+            // Même bouton sur une création en attente : il ouvre « Corriger l'action » (HL50).
+            onPress={() => (pending ? onCorrect(action.id) : setDraft(actionEditDraft(action)))}
             accessibilityRole="button"
             style={styles.edit}
           >
@@ -423,7 +426,7 @@ function refusalText(t: ReturnType<typeof useI18n>['t'], action: ActionDto, fail
 /**
  * Fiche d'une création en attente : ce qui a été saisi (HL17). L'initiative
  * garde le code et le nom du moment de la saisie ; le statut de départ est
- * dans les badges. Rien ne s'y modifie.
+ * dans les badges. « Modifier » ouvre « Corriger l'action » (HL50).
  */
 function PendingDetails({ action, babok }: { action: ActionDto; babok: BabokDto | null }) {
   const { t, locale } = useI18n();

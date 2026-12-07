@@ -15,6 +15,7 @@ import {
   type MemberNameDto,
   updateRequest,
   newMobileVersion,
+  type PendingCreation,
   pendingSendCount,
   pluralForm,
   type PublicConfigDto,
@@ -46,6 +47,7 @@ import { eraseStoredCopy } from './src/offline-store';
 import {
   acknowledgePendingRefusals,
   erasePendingSends,
+  correctKeptCreation,
   keepPendingCreation,
   keepPendingUpdate,
   loadPendingSends,
@@ -144,7 +146,11 @@ function Root() {
 
 type Tab = 'actions' | 'initiatives';
 /** Écran plein écran ouvert : création rapide, ou fiche d'une action. */
-type OpenSheet = { kind: 'create' } | { kind: 'action'; initiativeId: string; actionId: string };
+type OpenSheet =
+  | { kind: 'create' }
+  | { kind: 'action'; initiativeId: string; actionId: string }
+  /** « Corriger l'action », ouverte depuis la fiche d'une création en attente (HL50). */
+  | { kind: 'correct'; creation: PendingCreation };
 
 function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApkVersion: string | null }) {
   const { t, locale, linkAccount, unlinkAccount } = useI18n();
@@ -185,7 +191,13 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   const [syncOpen, setSyncOpen] = useState(false);
   // Échec de la lecture de l'admission.
   const [loadError, setLoadError] = useState<unknown>(null);
-  const closeSheet = () => setSheet(null);
+  // « Corriger l'action » se ferme sur la fiche de la création (maquette du ticket 02, situation 9).
+  const closeSheet = () =>
+    setSheet((open) =>
+      open?.kind === 'correct'
+        ? { kind: 'action', initiativeId: open.creation.initiative.id, actionId: open.creation.id }
+        : null,
+    );
   // Modifications non enregistrées (ticket 15) : la feuille, et sous elle l'écran en cours.
   const screenForms = useFormScope();
   const sheetForms = useFormScope();
@@ -473,16 +485,19 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
               initiatives={data?.initiatives ?? []}
               ticketTypes={ticketTypes}
               online={online}
-              onCreated={(action) => {
-                // Création réussie : la copie est remplacée (HL4).
-                void phone.refresh();
-                setSheet({ kind: 'action', initiativeId: action.initiative.id, actionId: action.id });
-              }}
-              onPending={async (creation) => {
-                // Gardée sur le téléphone, puis retour à « Mes actions », où elle figure (HL15, HL17).
-                await keepPendingCreation(owner, creation);
-                closeSheet();
-                showMessage(t('pending.saved'));
+              mode={{
+                kind: 'create',
+                onCreated: (action) => {
+                  // Création réussie : la copie est remplacée (HL4).
+                  void phone.refresh();
+                  setSheet({ kind: 'action', initiativeId: action.initiative.id, actionId: action.id });
+                },
+                onPending: async (creation) => {
+                  // Gardée sur le téléphone, puis retour à « Mes actions », où elle figure (HL15, HL17).
+                  await keepPendingCreation(owner, creation);
+                  closeSheet();
+                  showMessage(t('pending.saved'));
+                },
               }}
               onClose={leaveSheet}
             />
@@ -526,6 +541,33 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
                   const outcome = pendingUpdateOutcome(owner, action.id, refusedBefore);
                   if (outcome !== 'refused') showMessage(t(outcome === 'sent' ? 'action.saved' : 'modification.saved'));
                 });
+              }}
+              onCorrect={(actionId) => {
+                const creation = myPending?.queue.find((p) => p.kind === 'creation' && p.id === actionId);
+                if (creation?.kind === 'creation') setSheet({ kind: 'correct', creation });
+              }}
+              onClose={leaveSheet}
+            />
+          </FormScopeContext.Provider>
+        )}
+        {sheet?.kind === 'correct' && (
+          <FormScopeContext.Provider value={sheetForms}>
+            <QuickActionSheet
+              api={api}
+              babok={data?.babok ?? null}
+              initiatives={data?.initiatives ?? []}
+              ticketTypes={ticketTypes}
+              online={online}
+              mode={{
+                kind: 'correct',
+                creation: sheet.creation,
+                onCorrected: async (correction) => {
+                  if (!(await correctKeptCreation(owner, correction))) return false;
+                  // Retour à « Mes actions », où elle figure corrigée ; avec du réseau, la file part aussitôt (HL50).
+                  setSheet(null);
+                  if (isOnline) void phone.refresh();
+                  return true;
+                },
               }}
               onClose={leaveSheet}
             />

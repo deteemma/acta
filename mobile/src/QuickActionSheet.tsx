@@ -3,7 +3,8 @@
 // présélectionnée et validation viennent de @app/shared, comme sur le web ; le
 // responsable est la personne qui crée. Même formulaire hors ligne : l'action
 // est alors gardée comme création en attente, sans tâche suggérée
-// (spécification hors-ligne HL15, HL16).
+// (spécification hors-ligne HL15, HL16). Une création en attente se corrige
+// avec ce même formulaire, « Corriger l'action » (HL50).
 import {
   ACTION_STATUSES,
   ACTION_TITLE_MAX_LENGTH,
@@ -13,6 +14,7 @@ import {
   canCreateActionIn,
   chosenValue,
   createActionSchema,
+  type CreationCorrection,
   creationFailureOutcome,
   creationRequest,
   findBabokElement,
@@ -31,7 +33,7 @@ import { type Api, ApiError } from './api';
 import { sendFailure } from './api-error';
 import { describeError, useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
-import { babokLabel, Chip, initiativeLabel, Sheet, Text, useUiStyles } from './ui';
+import { babokLabel, Chip, initiativeLabel, PendingMark, Sheet, Text, useUiStyles } from './ui';
 import { useUnsavedForm } from './unsaved-changes';
 
 export function QuickActionSheet({
@@ -40,8 +42,7 @@ export function QuickActionSheet({
   initiatives,
   ticketTypes,
   online,
-  onCreated,
-  onPending,
+  mode,
   onClose,
 }: {
   api: Api;
@@ -52,31 +53,52 @@ export function QuickActionSheet({
   ticketTypes: TicketTypeDto[];
   /** Réseau présent ; null tant qu'il n'est pas connu. */
   online: boolean | null;
-  onCreated: (action: ActionDto) => void;
-  /** Création gardée sur le téléphone, sans réseau ou faute de réseau (HL15) ; rejette si elle n'a pas pu l'être. */
-  onPending: (creation: PendingCreation) => Promise<void>;
+  mode:
+    | {
+        kind: 'create';
+        onCreated: (action: ActionDto) => void;
+        /** Création gardée sur le téléphone, sans réseau ou faute de réseau (HL15) ; rejette si elle n'a pas pu l'être. */
+        onPending: (creation: PendingCreation) => Promise<void>;
+      }
+    | {
+        /** « Corriger l'action » (HL50) : le formulaire rempli avec les valeurs saisies. */
+        kind: 'correct';
+        creation: PendingCreation;
+        /**
+         * Correction à garder : faux si la création n'est plus en attente, rien
+         * n'est alors corrigé ; rejette si elle n'a pas pu l'être.
+         */
+        onCorrected: (correction: CreationCorrection) => Promise<boolean>;
+      };
   onClose: () => void;
 }) {
+  // Création en attente à corriger ; absente pour une nouvelle action.
+  const correcting = mode.kind === 'correct' ? mode.creation : undefined;
   const { t, locale } = useI18n();
   const ui = useUiStyles();
   const styles = useStyles(makeStyles);
   const theme = useTheme();
-  const editable = initiatives.filter(canCreateActionIn);
+  const proposed = initiatives.filter(canCreateActionIn);
+  // L'initiative d'une création à corriger reste proposée, avec le code et le nom de la saisie,
+  // même si elle n'est plus parmi celles où je peux créer une action (HL50).
+  const kept = correcting && !proposed.some((i) => i.id === correcting.initiative.id) ? correcting.initiative : null;
+  const editable: Pick<InitiativeDto, 'id' | 'code' | 'name'>[] = kept ? [...proposed, kept] : proposed;
   // Initiative choisie ; à défaut, la première proposée (la liste peut arriver après l'ouverture).
-  const [initiativeChoice, setChosenInitiative] = useState<string | null>(null);
+  const [initiativeChoice, setChosenInitiative] = useState<string | null>(correcting?.initiative.id ?? null);
   const chosenInitiative = initiativeChoice ?? editable[0]?.id ?? '';
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(correcting?.title ?? '');
   // Statut de départ : « À faire » choisi d'avance (HL51).
-  const [status, setStatus] = useState<ActionStatus>(ACTION_STATUSES[0]);
+  const [status, setStatus] = useState<ActionStatus>(correcting?.status ?? ACTION_STATUSES[0]);
   // Tâche choisie par le BA ; à défaut, la première tâche proposée est présélectionnée.
-  const [chosenTask, setChosenTask] = useState<string | null>(null);
+  const [chosenTask, setChosenTask] = useState<string | null>(correcting?.taskId ?? null);
   const [loadedActions, setLoadedActions] = useState<{ initiativeId: string; hasActions: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   // Erreur gardée telle quelle pour suivre un changement de langue.
   const [failure, setFailure] = useState<unknown>(null);
 
-  // Aucune tâche n'est suggérée hors ligne : elle se choisit dans le BABOK (HL16).
-  const suggesting = online === true;
+  // Aucune tâche n'est suggérée hors ligne : elle se choisit dans le BABOK (HL16). En
+  // correction, la tâche est déjà choisie : rien n'est suggéré (maquette du ticket 02, situation 9).
+  const suggesting = online === true && !correcting;
   useEffect(() => {
     if (!chosenInitiative || !suggesting) return;
     api.listActions(chosenInitiative).then(
@@ -88,41 +110,67 @@ export function QuickActionSheet({
   const hasActions = suggesting && loadedActions?.initiativeId === chosenInitiative ? loadedActions.hasActions : null;
   const suggestions = hasActions == null ? [] : suggestTasks({ kind: 'initiative', hasActions });
   const taskId = chosenTask ?? suggestions[0]?.taskId ?? '';
-  // L'initiative et la tâche proposées font partie des valeurs de départ, même si elles arrivent après l'ouverture.
+  // L'initiative et la tâche proposées font partie des valeurs de départ, même si elles arrivent après
+  // l'ouverture ; en correction, les valeurs de départ sont celles de la saisie (HL50).
   const submit = useUnsavedForm(
     {
-      initiative: chosenValue(chosenInitiative, editable[0]?.id),
+      initiative: correcting ? chosenInitiative : chosenValue(chosenInitiative, editable[0]?.id),
       title,
       status,
-      task: chosenValue(taskId, suggestions[0]?.taskId),
+      task: correcting ? taskId : chosenValue(taskId, suggestions[0]?.taskId),
     },
-    create,
+    correcting ? correct : create,
   );
 
-  async function create(): Promise<boolean> {
-    // Même schéma de validation que l'API (@app/shared).
+  /** Valeurs saisies, vérifiées par le même schéma que l'API (@app/shared) ; null si elles ne le passent pas. */
+  function validInput(): Omit<CreationCorrection, 'id'> | null {
     const parsed = createActionSchema.safeParse({ title, status, taskId });
     const initiative = editable.find((i) => i.id === chosenInitiative);
     if (!parsed.success || !initiative) {
       setFailure({ invalid: true });
-      return false;
+      return null;
     }
-    setSaving(true);
-    // Même saisie, qu'elle parte aussitôt ou qu'elle reste en attente (HL15, HL51).
-    const creation: PendingCreation = {
-      // Identifiant donné par le téléphone : un second envoi de la même création est reconnu (HL18).
-      id: randomUUID(),
+    return {
       // Code et nom au moment de la saisie (HL17).
       initiative: { id: initiative.id, code: initiative.code, name: initiative.name },
       title: parsed.data.title,
       status,
       taskId: parsed.data.taskId,
+    };
+  }
+
+  async function correct(): Promise<boolean> {
+    const input = validInput();
+    if (!input || mode.kind !== 'correct') return false;
+    setSaving(true);
+    try {
+      // Même identifiant et même place dans la file (HL50).
+      if (await mode.onCorrected({ id: mode.creation.id, ...input })) return true;
+      // Partie ou refusée entre-temps : rien n'est corrigé (décision de la responsable du 07.12.2026).
+      setFailure({ alreadySent: true });
+    } catch (e) {
+      setFailure(e);
+    }
+    setSaving(false);
+    return false;
+  }
+
+  async function create(): Promise<boolean> {
+    const input = validInput();
+    if (!input || mode.kind !== 'create') return false;
+    const { onCreated, onPending } = mode;
+    setSaving(true);
+    // Même saisie, qu'elle parte aussitôt ou qu'elle reste en attente (HL15, HL51).
+    const creation: PendingCreation = {
+      // Identifiant donné par le téléphone : un second envoi de la même création est reconnu (HL18).
+      id: randomUUID(),
+      ...input,
       savedAt: new Date().toISOString(),
     };
     // Avec du réseau, la création part aussitôt, et un refus s'affiche ici, comme avant (HL15).
     if (online !== false) {
       try {
-        onCreated(await api.createAction(initiative.id, creationRequest(creation)));
+        onCreated(await api.createAction(creation.initiative.id, creationRequest(creation)));
         return true;
       } catch (e) {
         if (creationFailureOutcome(sendFailure(e)).kind === 'refused') {
@@ -144,7 +192,13 @@ export function QuickActionSheet({
   }
 
   return (
-    <Sheet title={t('actions.new')} scrollToEndOn={failure} onClose={onClose}>
+    <Sheet
+      title={t(correcting ? 'correction.title' : 'actions.new')}
+      // Sous le titre, la marque de la création en attente (maquette du ticket 02, situation 9).
+      badges={correcting && <PendingMark />}
+      scrollToEndOn={failure}
+      onClose={onClose}
+    >
       {editable.length === 0 ? (
         <Text>{t('actions.noEditableInitiative')}</Text>
       ) : (
@@ -167,12 +221,13 @@ export function QuickActionSheet({
             value={title}
             onChangeText={setTitle}
             maxLength={ACTION_TITLE_MAX_LENGTH}
-            autoFocus
+            autoFocus={!correcting}
             accessibilityLabel={t('action.title')}
           />
           <Text style={ui.label}>{t('action.startingStatus')}</Text>
           <View style={ui.chips}>
-            {selectableTicketStatuses(ticketTypes, 'action', null).map((s) => (
+            {/* En correction, le statut saisi reste proposé même désactivé depuis, comme en HL37. */}
+            {selectableTicketStatuses(ticketTypes, 'action', correcting?.status ?? null).map((s) => (
               <Chip
                 key={s.code}
                 label={ticketStatusLabel(ticketTypes, 'action', s.code, locale)}
@@ -224,7 +279,13 @@ export function QuickActionSheet({
             ))
           )}
           {failure != null && (
-            <Text style={ui.error}>{isInvalid(failure) ? t('action.invalid') : describeError(t, failure)}</Text>
+            <Text style={ui.error}>
+              {isInvalid(failure)
+                ? t('action.invalid')
+                : isAlreadySent(failure)
+                  ? t('correction.alreadySent')
+                  : describeError(t, failure)}
+            </Text>
           )}
           <Pressable
             style={[ui.primary, saving && ui.primaryDisabled]}
@@ -232,7 +293,7 @@ export function QuickActionSheet({
             onPress={() => void submit()}
             accessibilityRole="button"
           >
-            <Text style={ui.primaryText}>{t('action.create')}</Text>
+            <Text style={ui.primaryText}>{t(correcting ? 'action.save' : 'action.create')}</Text>
           </Pressable>
         </>
       )}
@@ -241,6 +302,7 @@ export function QuickActionSheet({
 }
 
 const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
+const isAlreadySent = (failure: unknown) => (failure as { alreadySent?: boolean }).alreadySent === true;
 
 const makeStyles = ({ space }: AppTheme) =>
   StyleSheet.create({
