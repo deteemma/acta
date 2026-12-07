@@ -30,21 +30,27 @@ export function SheetModal({ visible, onClose, children }: { visible: boolean; o
 
 /**
  * Contenu d'un écran de SheetModal : sur-titre (nature, code), titre, badges,
- * bouton Fermer, corps défilant.
+ * bouton de l'en-tête (« Modifier »), bouton Fermer, corps défilant, pied fixe.
  */
 export function Sheet({
   kicker,
   title,
   badges,
+  headerAction,
   scrollToEndOn,
+  footer,
   onClose,
   children,
 }: {
   kicker?: ReactNode;
   title: string;
   badges?: ReactNode;
+  /** Bouton à gauche du bouton Fermer (« Modifier », HL36). */
+  headerAction?: ReactNode;
   /** Quand cette valeur change (erreur affichée en bas de la feuille), le corps défile jusqu'en bas. */
   scrollToEndOn?: unknown;
+  /** Sous le corps défilant, toujours visible (boutons d'un formulaire, HL36). */
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -65,6 +71,7 @@ export function Sheet({
           </Text>
           {badges && <View style={ui.chips}>{badges}</View>}
         </View>
+        {headerAction}
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('panel.close')} style={ui.iconButton}>
           <X color={theme.colors.text} size={24} strokeWidth={1.75} />
         </Pressable>
@@ -72,6 +79,7 @@ export function Sheet({
       <ScrollView ref={body} contentContainerStyle={ui.sheetBody} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
+      {footer && <View style={ui.sheetFooter}>{footer}</View>}
     </>
   );
 }
@@ -194,6 +202,15 @@ export function useUiStyles() {
     sheetTitle: { fontFamily: fonts.semibold, fontSize: text.panelTitle },
     iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
     sheetBody: { padding: space[4], gap: space[3] },
+    sheetFooter: {
+      gap: space[2],
+      paddingTop: space[3],
+      paddingBottom: space[4],
+      paddingHorizontal: space[4],
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
     chip: {
       minHeight: 36,
@@ -245,6 +262,16 @@ export function useUiStyles() {
       backgroundColor: colors.accent,
     },
     primaryDisabled: { opacity: 0.5 },
+    secondary: {
+      minHeight: 52,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    secondaryText: { fontFamily: fonts.semibold, fontSize: text.sectionTitle },
     /** Fonction disponible en ligne seulement, hors ligne (HL24). */
     disabled: { opacity: 0.4 },
     primaryText: { color: colors.onAccent, fontFamily: fonts.semibold, fontSize: text.sectionTitle },

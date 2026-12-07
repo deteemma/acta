@@ -481,17 +481,25 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
           </FormScopeContext.Provider>
         )}
         {sheet?.kind === 'action' && (
-          <ActionSheet
-            api={api}
-            actions={myActions}
-            pendingIds={pendingIds}
-            babok={data?.babok ?? null}
-            ticketTypes={ticketTypes}
-            online={isOnline}
-            initiativeId={sheet.initiativeId}
-            actionId={sheet.actionId}
-            onClose={closeSheet}
-          />
+          // Le formulaire de la fiche est gardé par l'alerte « Modification non enregistrée » (HL38).
+          <FormScopeContext.Provider value={sheetForms}>
+            <ActionSheet
+              api={api}
+              actions={myActions}
+              pendingIds={pendingIds}
+              babok={data?.babok ?? null}
+              ticketTypes={ticketTypes}
+              online={isOnline}
+              initiativeId={sheet.initiativeId}
+              actionId={sheet.actionId}
+              onSaved={() => {
+                // Modification réussie : retour à la fiche, puis la copie est remplacée (HL4, HL40).
+                showMessage(t('action.saved'));
+                void phone.refresh();
+              }}
+              onClose={leaveSheet}
+            />
+          </FormScopeContext.Provider>
         )}
       </SheetModal>
       <SyncSheet

@@ -1,24 +1,50 @@
 // Fiche d'une action (ticket 17) : plein écran, glissée depuis le bas, en
-// consultation. Libellés et règles de @app/shared, comme sur le web. En-tête
-// et carte des informations : refonte du design, ticket 06. La fiche vient des
-// données du téléphone : la réponse de « Mes actions », ou sa copie hors ligne.
+// consultation ; « Modifier » la passe en formulaire (modification hors ligne
+// HL36 à HL40, maquette du ticket 02, variante B). Libellés et règles de
+// @app/shared, comme sur le web. En-tête et carte des informations : refonte
+// du design, ticket 06. La fiche vient des données du téléphone : la réponse
+// de « Mes actions », ou sa copie hors ligne.
 import {
+  ACTION_DESCRIPTION_MAX_LENGTH,
+  ACTION_TITLE_MAX_LENGTH,
+  actionChanges,
+  actionEditAccess,
+  actionEditDraft,
   type ActionDto,
+  type ActionEditDraft,
   type BabokDto,
   findBabokElement,
+  modificationFailureOutcome,
   offersAgileTechnique,
   memberName,
+  selectableTicketStatuses,
   type TicketTypeDto,
   ticketStatusLabel,
   ticketStatusTone,
+  updateActionSchema,
 } from '@app/shared';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { Calendar, Eye, Pencil } from 'lucide-react-native';
+import { useContext, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { Api } from './api';
+import { sendFailure } from './api-error';
 import { describeError, useI18n } from './i18n';
 import { RichText } from './RichText';
-import { type AppTheme, useStyles } from './theme';
-import { babokLabel, formatDate, formatDateTime, initiativeLabel, PendingMark, Sheet, StatusBadge, Text, useUiStyles } from './ui';
+import { type AppTheme, useStyles, useTheme } from './theme';
+import {
+  babokLabel,
+  Chip,
+  formatDate,
+  formatDateTime,
+  initiativeLabel,
+  PendingMark,
+  Sheet,
+  StatusBadge,
+  Text,
+  useUiStyles,
+} from './ui';
+import { FormScopeContext, useUnsavedForm } from './unsaved-changes';
 
 export function ActionSheet({
   api,
@@ -29,6 +55,7 @@ export function ActionSheet({
   online,
   initiativeId,
   actionId,
+  onSaved,
   onClose,
 }: {
   api: Api;
@@ -41,11 +68,21 @@ export function ActionSheet({
   online: boolean;
   initiativeId: string;
   actionId: string;
+  /** Modification reçue par le serveur : la copie est à remplacer (HL40). */
+  onSaved: (action: ActionDto) => void;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
   const ui = useUiStyles();
-  const known = actions.find((a) => a.id === actionId);
+  const styles = useStyles(makeStyles);
+  const theme = useTheme();
+  const scope = useContext(FormScopeContext);
+  // Dernière réponse du serveur à une modification : elle prime sur les données
+  // du téléphone tant que le remplacement de la copie ne l'a pas rattrapée.
+  const [saved, setSaved] = useState<ActionDto | null>(null);
+  const fresh = saved?.id === actionId ? saved : null;
+  const listed = actions.find((a) => a.id === actionId);
+  const known = fresh && (!listed || listed.updatedAt < fresh.updatedAt) ? fresh : listed;
   // Absente des données (action tout juste créée, avant le rafraîchissement) : lue à l'API.
   const [fetched, setFetched] = useState<ActionDto | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -57,9 +94,43 @@ export function ActionSheet({
 
   const action = known ?? (fetched?.id === actionId ? fetched : null);
   const pending = action != null && pendingIds.has(action.id);
+  // Une création en attente se corrige autrement (ticket 08).
+  const access = action && !pending ? actionEditAccess(action) : 'none';
+  // Formulaire ouvert : ses valeurs ; null en consultation.
+  const [draft, setDraft] = useState<ActionEditDraft | null>(null);
+  const editing = draft != null && action != null && access === 'edit';
 
   return (
     <Sheet
+      headerAction={
+        action &&
+        access === 'edit' &&
+        !editing && (
+          <Pressable
+            onPress={() => setDraft(actionEditDraft(action))}
+            accessibilityRole="button"
+            style={styles.edit}
+          >
+            <Pencil color={theme.colors.text} size={18} strokeWidth={1.75} />
+            <Text>{t('action.edit')}</Text>
+          </Pressable>
+        )
+      }
+      footer={
+        editing && (
+          <EditFooter
+            api={api}
+            action={action}
+            draft={draft}
+            onSaved={(updated) => {
+              setSaved(updated);
+              setDraft(null);
+              onSaved(updated);
+            }}
+            onCancel={() => (scope ? scope.leave(() => setDraft(null)) : setDraft(null))}
+          />
+        )
+      }
       kicker={
         action &&
         (pending ? (
@@ -70,14 +141,15 @@ export function ActionSheet({
           </>
         ))
       }
-      title={action ? action.title : t('common.loading')}
+      // En formulaire, l'en-tête suit la saisie (maquette du ticket 02).
+      title={editing ? draft.title : action ? action.title : t('common.loading')}
       badges={
         action && (
           <>
             {pending && <PendingMark />}
             <StatusBadge
-              tone={ticketStatusTone(ticketTypes, 'action', action.status)}
-              label={ticketStatusLabel(ticketTypes, 'action', action.status, locale)}
+              tone={ticketStatusTone(ticketTypes, 'action', editing ? draft.status : action.status)}
+              label={ticketStatusLabel(ticketTypes, 'action', editing ? draft.status : action.status, locale)}
             />
           </>
         )
@@ -86,9 +158,205 @@ export function ActionSheet({
     >
       {!action && error != null && <Text style={ui.error}>{describeError(t, error)}</Text>}
       {!action && missing && error == null && <ActivityIndicator />}
-      {action && (pending ? <PendingDetails action={action} babok={babok} /> : <ActionDetails action={action} babok={babok} />)}
+      {access === 'readerNote' && (
+        <View style={[styles.note, { backgroundColor: theme.tone('neutral').background }]}>
+          <Eye color={theme.tone('neutral').color} size={16} strokeWidth={1.75} />
+          <Text style={[styles.noteText, { color: theme.tone('neutral').color }]}>{t('action.readerNote')}</Text>
+        </View>
+      )}
+      {action &&
+        (pending ? (
+          <PendingDetails action={action} babok={babok} />
+        ) : editing ? (
+          <EditFields action={action} ticketTypes={ticketTypes} draft={draft} onChange={setDraft} />
+        ) : (
+          <ActionDetails action={action} babok={babok} />
+        ))}
     </Sheet>
   );
+}
+
+/** Champs du formulaire (HL36, HL37) : titre, statut, échéance, description. */
+function EditFields({
+  action,
+  ticketTypes,
+  draft,
+  onChange,
+}: {
+  action: ActionDto;
+  ticketTypes: TicketTypeDto[];
+  draft: ActionEditDraft;
+  onChange: (draft: ActionEditDraft) => void;
+}) {
+  const { t, locale } = useI18n();
+  const ui = useUiStyles();
+  const styles = useStyles(makeStyles);
+  const theme = useTheme();
+  const change = (fields: Partial<ActionEditDraft>) => onChange({ ...draft, ...fields });
+  const accent = draft.dueDate ? theme.colors.accentStrong : theme.colors.text;
+
+  function pickDate() {
+    // Calendrier d'Android, en UTC : la date choisie est celle qui s'enregistre.
+    const shown = draft.dueDate ?? localToday();
+    DateTimePickerAndroid.open({
+      value: new Date(`${shown}T00:00:00Z`),
+      mode: 'date',
+      timeZoneName: 'UTC',
+      onChange: (event, date) => {
+        if (event.type === 'set' && date) change({ dueDate: date.toISOString().slice(0, 10) });
+      },
+    });
+  }
+
+  return (
+    <>
+      <Text style={ui.label}>{t('action.title')}</Text>
+      <TextInput
+        style={ui.input}
+        placeholderTextColor={theme.colors.muted}
+        value={draft.title}
+        onChangeText={(title) => change({ title })}
+        maxLength={ACTION_TITLE_MAX_LENGTH}
+        accessibilityLabel={t('action.title')}
+      />
+      <Text style={ui.label}>{t('action.status')}</Text>
+      <View style={ui.chips}>
+        {/* Statuts d'une action, comme sur le web ; l'actuel reste proposé même désactivé (HL37). */}
+        {selectableTicketStatuses(ticketTypes, 'action', action.status).map((s) => (
+          <Chip
+            key={s.code}
+            label={ticketStatusLabel(ticketTypes, 'action', s.code, locale)}
+            selected={draft.status === s.code}
+            onPress={() => change({ status: s.code })}
+          />
+        ))}
+      </View>
+      <Text style={ui.label}>{t('action.dueDate')}</Text>
+      <View style={ui.chips}>
+        <Chip label={t('action.noDueDate')} selected={draft.dueDate == null} onPress={() => change({ dueDate: null })} />
+        <Pressable
+          onPress={pickDate}
+          accessibilityRole="button"
+          accessibilityState={{ selected: draft.dueDate != null }}
+          style={[ui.chip, styles.dateChip, draft.dueDate != null && ui.chipSelected]}
+        >
+          <Calendar color={accent} size={16} strokeWidth={1.75} />
+          <Text style={draft.dueDate ? ui.chipTextSelected : ui.chipText}>
+            {draft.dueDate ? formatDate(locale, draft.dueDate) : t('action.pickDate')}
+          </Text>
+        </Pressable>
+      </View>
+      <Text style={ui.label}>{t('action.description')}</Text>
+      {/* Texte brut, dans sa forme enregistrée (HL37). */}
+      <TextInput
+        style={[ui.input, styles.description]}
+        placeholderTextColor={theme.colors.muted}
+        value={draft.description}
+        onChangeText={(description) => change({ description })}
+        maxLength={ACTION_DESCRIPTION_MAX_LENGTH}
+        multiline
+        textAlignVertical="top"
+        accessibilityLabel={t('action.description')}
+      />
+    </>
+  );
+}
+
+/** Date du jour sur le téléphone, AAAA-MM-JJ. */
+function localToday(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Pied du formulaire : la raison d'un refus au-dessus des boutons (HL40),
+ * « Annuler » et « Enregistrer », grisé tant que rien ne diffère (HL38). Il
+ * déclare le formulaire à l'alerte « Modification non enregistrée ».
+ */
+function EditFooter({
+  api,
+  action,
+  draft,
+  onSaved,
+  onCancel,
+}: {
+  api: Api;
+  action: ActionDto;
+  draft: ActionEditDraft;
+  onSaved: (action: ActionDto) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const ui = useUiStyles();
+  const styles = useStyles(makeStyles);
+  const [saving, setSaving] = useState(false);
+  // Échec gardé tel quel pour suivre un changement de langue.
+  const [failure, setFailure] = useState<unknown>(null);
+  const changes = actionChanges(action, draft);
+  const unchanged = Object.keys(changes).length === 0;
+  // Valeurs de départ : celles de l'action à l'ouverture du formulaire (HL38).
+  const submit = useUnsavedForm({ ...draft }, save);
+
+  async function save(): Promise<boolean> {
+    if (unchanged) return true;
+    // Mêmes limites que l'API (@app/shared) ; même texte que la création rapide (HL37).
+    const parsed = updateActionSchema.safeParse(changes);
+    if (!parsed.success) {
+      setFailure({ invalid: true });
+      return false;
+    }
+    setSaving(true);
+    try {
+      // Seuls les champs changés partent (HL40, HL48).
+      const updated = await api.updateAction(action.initiative.id, action.id, parsed.data);
+      onSaved(updated);
+      return true;
+    } catch (e) {
+      // Les valeurs saisies restent ; rien n'est gardé en attente (HL40 ; faute de réseau : ticket 07).
+      setFailure(e);
+      setSaving(false);
+      return false;
+    }
+  }
+
+  const message =
+    failure == null
+      ? null
+      : isInvalid(failure)
+        ? t('action.invalid')
+        : refusalText(t, action, failure);
+
+  return (
+    <>
+      {message != null && <Text style={[ui.error, styles.footerError]}>{message}</Text>}
+      <View style={styles.buttons}>
+        <Pressable style={[ui.secondary, styles.cancel]} onPress={onCancel} accessibilityRole="button">
+          <Text style={ui.secondaryText}>{t('common.cancel')}</Text>
+        </Pressable>
+        <Pressable
+          style={[ui.primary, styles.save, (saving || unchanged) && ui.primaryDisabled]}
+          disabled={saving || unchanged}
+          onPress={() => void submit()}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: saving || unchanged }}
+        >
+          <Text style={ui.primaryText}>{t('action.save')}</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
+
+/** Raison d'un refus, avec les textes de HL47 ; sinon le message de l'erreur (échec faute de réseau). */
+function refusalText(t: ReturnType<typeof useI18n>['t'], action: ActionDto, failure: unknown): string {
+  const outcome = modificationFailureOutcome(sendFailure(failure));
+  if (outcome.kind === 'refused') {
+    return t(`modification.refusal.${outcome.reason}`, { initiative: initiativeLabel(action.initiative) });
+  }
+  return describeError(t, failure);
 }
 
 /**
@@ -163,8 +431,24 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-const makeStyles = ({ colors, space, text }: AppTheme) =>
+const makeStyles = ({ colors, space, radius, text }: AppTheme) =>
   StyleSheet.create({
+    edit: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[1],
+      paddingHorizontal: space[2],
+      borderRadius: radius.md,
+    },
+    note: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2], padding: space[3], borderRadius: radius.md },
+    noteText: { flex: 1, fontSize: text.small },
+    dateChip: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    description: { minHeight: 160, paddingVertical: space[3] },
+    footerError: { marginVertical: 0 },
+    buttons: { flexDirection: 'row', gap: space[2] },
+    cancel: { flex: 1 },
+    save: { flex: 2 },
     field: { flexDirection: 'row', gap: space[3] },
     fieldLabel: { width: 112, color: colors.muted, fontSize: text.small },
     fieldValue: { flex: 1, fontSize: text.body },

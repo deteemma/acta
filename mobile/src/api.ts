@@ -7,6 +7,7 @@ import type {
   InitiativeDto,
   MeDto,
   TicketTypeDto,
+  UpdateActionInput,
   UpdateInitiativeInput,
   UpdateMeInput,
 } from '@app/shared';
@@ -55,6 +56,9 @@ export function createApi(getToken: () => Promise<string>, renewToken: () => Pro
     getAction: (id: string, actionId: string) => request<ActionDto>(`/initiatives/${id}/actions/${actionId}`),
     createAction: (id: string, input: CreateActionInput) =>
       request<ActionDto>(`/initiatives/${id}/actions`, { method: 'POST', body: JSON.stringify(input) }),
+    // Seuls les champs fournis changent (modification hors ligne HL40).
+    updateAction: (id: string, actionId: string, input: UpdateActionInput) =>
+      request<ActionDto>(`/initiatives/${id}/actions/${actionId}`, { method: 'PATCH', body: JSON.stringify(input) }),
   };
 }
 
