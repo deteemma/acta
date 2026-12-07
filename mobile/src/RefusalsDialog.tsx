@@ -30,14 +30,22 @@ export function RefusalsDialog({
             {t(`pending.refusedTitle.${pluralForm(locale, refused.length)}`, { count: refused.length })}
           </Text>
           <ScrollView contentContainerStyle={styles.list}>
-            {refused.map((r) => {
+            {refused.map((r, index) => {
               const initiative = initiativeLabel(r.initiative);
+              // Créations et modifications mêlées : référence pour une modification seulement (HL53),
+              // raison selon la table de sa sorte (HL20, HL47).
+              const recall =
+                r.kind === 'modification'
+                  ? t('pending.recallWithReference', { reference: r.reference, title: r.title, initiative })
+                  : t('pending.recall', { title: r.title, initiative });
+              const reason =
+                r.kind === 'modification'
+                  ? t(`modification.refusal.${r.reason}`, { initiative })
+                  : t(`pending.refusal.${r.reason}`, { initiative });
               return (
-                <View key={r.id} style={[styles.refusal, { backgroundColor: negative.background }]}>
-                  <Text style={[styles.recall, { color: negative.color }]}>
-                    {t('pending.recall', { title: r.title, initiative })}
-                  </Text>
-                  <Text style={{ color: negative.color }}>{t(`pending.refusal.${r.reason}`, { initiative })}</Text>
+                <View key={`${index} ${r.kind} ${r.id}`} style={[styles.refusal, { backgroundColor: negative.background }]}>
+                  <Text style={[styles.recall, { color: negative.color }]}>{recall}</Text>
+                  <Text style={{ color: negative.color }}>{reason}</Text>
                 </View>
               );
             })}

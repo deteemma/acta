@@ -18,6 +18,7 @@ import {
   modificationFailureOutcome,
   offersAgileTechnique,
   memberName,
+  type PendingMarkKind,
   selectableTicketStatuses,
   type TicketTypeDto,
   ticketStatusLabel,
@@ -53,7 +54,7 @@ export type SheetLeave = (close: () => void) => void;
 export function ActionSheet({
   api,
   actions,
-  pendingIds,
+  marks,
   babok,
   ticketTypes,
   online,
@@ -61,13 +62,17 @@ export function ActionSheet({
   actionId,
   leaveRef,
   onSaved,
+  onPending,
   onClose,
 }: {
   api: Api;
-  /** Actions des données du téléphone, créations en attente comprises, où la fiche est cherchée d'abord. */
+  /**
+   * Actions des données du téléphone, modifications en attente par-dessus et
+   * créations en attente comprises (HL17, HL44), où la fiche est cherchée d'abord.
+   */
   actions: ActionDto[];
-  /** Identifiants des créations en attente. */
-  pendingIds: ReadonlySet<string>;
+  /** Marque des actions qui attendent un envoi, par identifiant. */
+  marks: ReadonlyMap<string, PendingMarkKind>;
   babok: BabokDto | null;
   ticketTypes: TicketTypeDto[];
   online: boolean;
@@ -77,6 +82,14 @@ export function ActionSheet({
   leaveRef: RefObject<SheetLeave | null>;
   /** Modification reçue par le serveur : la copie est à remplacer (HL40). */
   onSaved: (action: ActionDto) => void;
+  /**
+   * Modification à garder sur le téléphone (HL41, HL45) : sans réseau, faute
+   * de réseau, ou sur une action qui en porte déjà une ; rejette si elle n'a
+   * pas pu l'être.
+   *
+   * @param draft l'état voulu de l'action
+   */
+  onPending: (action: ActionDto, draft: ActionEditDraft) => Promise<void>;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -89,7 +102,10 @@ export function ActionSheet({
   const [saved, setSaved] = useState<ActionDto | null>(null);
   const fresh = saved?.id === actionId ? saved : null;
   const listed = actions.find((a) => a.id === actionId);
-  const known = fresh && (!listed || listed.updatedAt < fresh.updatedAt) ? fresh : listed;
+  const mark = marks.get(actionId);
+  // Une modification en attente se montre par-dessus la copie (HL44) : elle prime sur la réponse.
+  const known =
+    fresh && mark !== 'modification' && (!listed || listed.updatedAt < fresh.updatedAt) ? fresh : listed;
   // Absente des données (action tout juste créée, avant le rafraîchissement) : lue à l'API.
   const [fetched, setFetched] = useState<ActionDto | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -100,7 +116,8 @@ export function ActionSheet({
   }, [api, missing, initiativeId, actionId]);
 
   const action = known ?? (fetched?.id === actionId ? fetched : null);
-  const pending = action != null && pendingIds.has(action.id);
+  const pending = action != null && mark === 'creation';
+  const modified = action != null && mark === 'modification';
   // Une création en attente se corrige autrement (ticket 08).
   const access = action && !pending ? actionEditAccess(action) : 'none';
   // Formulaire ouvert : ses valeurs ; null en consultation.
@@ -141,10 +158,16 @@ export function ActionSheet({
             api={api}
             action={action}
             draft={draft}
+            online={online}
+            modified={modified}
             onSaved={(updated) => {
               setSaved(updated);
               setDraft(null);
               onSaved(updated);
+            }}
+            onPending={async () => {
+              await onPending(action, draft);
+              setDraft(null);
             }}
             onCancel={() => (scope ? scope.leave(() => setDraft(null)) : setDraft(null))}
           />
@@ -170,6 +193,8 @@ export function ActionSheet({
               tone={ticketStatusTone(ticketTypes, 'action', shownStatus)}
               label={ticketStatusLabel(ticketTypes, 'action', shownStatus, locale)}
             />
+            {/* À côté du statut, la référence restant dans l'en-tête (HL44). */}
+            {modified && <PendingMark kind="modification" />}
           </>
         )
       }
@@ -289,13 +314,21 @@ function EditFooter({
   api,
   action,
   draft,
+  online,
+  modified,
   onSaved,
+  onPending,
   onCancel,
 }: {
   api: Api;
   action: ActionDto;
   draft: ActionEditDraft;
+  online: boolean;
+  /** L'action porte une modification en attente : la saisie s'y fond (HL45). */
+  modified: boolean;
   onSaved: (action: ActionDto) => void;
+  /** Garde la modification sur le téléphone ; rejette si elle n'a pas pu l'être. */
+  onPending: () => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
@@ -321,13 +354,27 @@ function EditFooter({
       return false;
     }
     setSaving(true);
+    // Avec du réseau, sur une action sans modification en attente, la modification part aussitôt (HL40).
+    if (online && !modified) {
+      try {
+        // Seuls les champs changés partent (HL40, HL48).
+        const updated = await api.updateAction(action.initiative.id, action.id, parsed.data);
+        onSaved(updated);
+        return true;
+      } catch (e) {
+        if (modificationFailureOutcome(sendFailure(e)).kind === 'refused') {
+          // Refus : la raison ici, les valeurs saisies restent, rien n'est gardé en attente (HL40).
+          setFailure(e);
+          setSaving(false);
+          return false;
+        }
+        // Échec faute de réseau (pas de réponse, 401, serveur indisponible, erreur interne) : gardée (HL41).
+      }
+    }
     try {
-      // Seuls les champs changés partent (HL40, HL48).
-      const updated = await api.updateAction(action.initiative.id, action.id, parsed.data);
-      onSaved(updated);
+      await onPending();
       return true;
     } catch (e) {
-      // Les valeurs saisies restent ; rien n'est gardé en attente (HL40 ; faute de réseau : ticket 07).
       setFailure(e);
       setSaving(false);
       return false;
@@ -364,7 +411,7 @@ function EditFooter({
 
 const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
 
-/** Raison d'un refus, avec les textes de HL47 ; sinon le message de l'erreur (échec faute de réseau). */
+/** Raison d'un refus, avec les textes de HL47 ; sinon le message de l'erreur (modification qui n'a pas pu être gardée). */
 function refusalText(t: ReturnType<typeof useI18n>['t'], action: ActionDto, failure: unknown): string {
   const outcome = modificationFailureOutcome(sendFailure(failure));
   if (outcome.kind === 'refused') {

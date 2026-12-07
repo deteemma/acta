@@ -8,12 +8,13 @@ import {
 } from '@expo-google-fonts/ibm-plex-sans';
 import {
   type ActionDto,
+  actionsWithPendingSends,
   buildOfflineCopy,
   creationRequest,
   deliveredTicketTypes,
   type MemberNameDto,
+  modificationRequest,
   newMobileVersion,
-  pendingActions,
   pendingSendCount,
   pluralForm,
   type PublicConfigDto,
@@ -46,7 +47,9 @@ import {
   acknowledgePendingRefusals,
   erasePendingSends,
   keepPendingCreation,
+  keepPendingModification,
   loadPendingSends,
+  modificationOutcome,
   sendPendingQueue,
   usePendingSends,
 } from './src/pending-store';
@@ -164,10 +167,15 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // la copie et les envois en attente.
   const auth = useLogin(config.oidcIssuerUrl, config.mobileClientId, online, pendingCount, eraseContent);
   const api = useMemo(() => createApi(getAccessToken, renewAccessToken), []);
-  // Envoi de la file des envois en attente, avant chaque remplacement de la copie (HL4, HL46).
+  // Envoi de la file des envois en attente, avant chaque remplacement de la copie (HL4, HL46) :
+  // une création par la création d'action, une modification par la modification d'action (seuls les champs changés).
   const sendPending = useCallback(
     (sub: string) =>
-      sendPendingQueue(sub, (pending) => api.createAction(pending.initiative.id, creationRequest(pending))),
+      sendPendingQueue(sub, (pending) =>
+        pending.kind === 'creation'
+          ? api.createAction(pending.initiative.id, creationRequest(pending))
+          : api.updateAction(pending.initiative.id, pending.id, modificationRequest(pending)),
+      ),
     [api],
   );
   // « Mes actions » est l'écran d'accueil (ticket 17).
@@ -248,15 +256,13 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // Hors ligne, on montre ce que garde la copie, même si la réponse complète est encore en mémoire (HL3, HL7).
   const data = phone.data && !isOnline ? buildOfflineCopy(phone.data) : phone.data;
   const ticketTypes = data?.ticketTypes ?? DELIVERED_TICKET_TYPES;
-  // Mes créations en attente, dans « Mes actions » à leur place habituelle, avec moi comme responsable (HL17).
+  // Mes envois en attente dans « Mes actions » : les modifications par-dessus la copie (HL44), les
+  // créations à leur place habituelle, avec moi comme responsable (HL17) ; chacune avec sa marque.
   const myPending = owner && pendingStore?.owner === owner ? pendingStore : null;
-  const { myActions, pendingIds } = useMemo(() => {
-    if (!data || !owner) return { myActions: [], pendingIds: new Set<string>() };
+  const { actions: myActions, marks } = useMemo(() => {
+    if (!data || !owner) return { actions: [], marks: new Map() };
     const me = auth.kept?.member ?? memberIn(data.actions, owner);
-    const pending = pendingActions(myPending, data.actions, me);
-    // Seules les créations montrées comme telles portent la marque : une création
-    // déjà dans la copie (envoyée, réponse perdue) s'y montre avec sa référence.
-    return { myActions: [...data.actions, ...pending], pendingIds: new Set(pending.map((p) => p.id)) };
+    return actionsWithPendingSends(myPending, data.actions, me);
   }, [data, owner, myPending, auth.kept?.member]);
   // Déconnexion : la copie et les envois en attente sont effacés avec la connexion (HL11).
   const logout = () => {
@@ -417,7 +423,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
           ) : tab === 'actions' ? (
             <MyActions
               actions={myActions}
-              pendingIds={pendingIds}
+              marks={marks}
               initiatives={data.initiatives}
               ticketTypes={ticketTypes}
               babok={data.babok}
@@ -488,7 +494,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
             <ActionSheet
               api={api}
               actions={myActions}
-              pendingIds={pendingIds}
+              marks={marks}
               babok={data?.babok ?? null}
               ticketTypes={ticketTypes}
               online={isOnline}
@@ -499,6 +505,23 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
                 // Modification réussie : retour à la fiche, puis la copie est remplacée (HL4, HL40).
                 showMessage(t('action.saved'));
                 void phone.refresh();
+              }}
+              onPending={async (action, draft) => {
+                // Comparée à la copie, telle que la dernière synchronisation l'a gardée (HL42).
+                const copied = data?.actions.find((a) => a.id === action.id) ?? action;
+                await keepPendingModification(owner, copied, draft);
+                if (!isOnline) {
+                  showMessage(t('modification.saved'));
+                  return;
+                }
+                // Avec du réseau (échec faute de réseau, ou modification déjà en attente) : retour à
+                // la fiche, puis la file part aussitôt et la copie est remplacée (HL45, HL46). Partie :
+                // comme en ligne ; refusée : la fenêtre des refus le dit (HL47) ; encore en attente :
+                // gardée (HL41).
+                void phone.refresh().then(() => {
+                  const outcome = modificationOutcome(owner, action.id);
+                  if (outcome !== 'refused') showMessage(t(outcome === 'sent' ? 'action.saved' : 'modification.saved'));
+                });
               }}
               onClose={leaveSheet}
             />

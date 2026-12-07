@@ -11,6 +11,7 @@ import {
   findBabokElement,
   type InitiativeDto,
   initiativeFilterNeedsNetwork,
+  type PendingMarkKind,
   selectMyActions,
   type TicketTypeDto,
   ticketStatusLabel,
@@ -26,7 +27,7 @@ import { babokLabel, Chip, EmptyState, formatDate, initiativeLabel, PendingMark,
 
 export function MyActions({
   actions,
-  pendingIds,
+  marks,
   initiatives,
   ticketTypes,
   babok,
@@ -35,10 +36,10 @@ export function MyActions({
   onRefresh,
   onOpen,
 }: {
-  /** Actions du téléphone, créations en attente comprises (HL17). */
+  /** Actions du téléphone, modifications en attente par-dessus, créations en attente comprises (HL17, HL44). */
   actions: ActionDto[];
-  /** Identifiants des créations en attente. */
-  pendingIds: ReadonlySet<string>;
+  /** Marque des actions qui attendent un envoi, par identifiant. */
+  marks: ReadonlyMap<string, PendingMarkKind>;
   initiatives: InitiativeDto[];
   ticketTypes: TicketTypeDto[];
   babok: BabokDto | null;
@@ -105,7 +106,7 @@ export function MyActions({
             onPress={() => onOpen(item)}
             accessibilityRole="button"
           >
-            {pendingIds.has(item.id) ? (
+            {marks.get(item.id) === 'creation' ? (
               // Création en attente : la marque à la place de la référence (HL17).
               <View style={styles.pendingTitle}>
                 <PendingMark />
@@ -120,6 +121,8 @@ export function MyActions({
               <Text style={ui.code}>{item.initiative.code}</Text>
               <Text style={ui.code}>{item.dueDate ? formatDate(locale, item.dueDate) : t('action.noDueDate')}</Text>
               <StatusBadge tone={statusTone(item.status)} label={statusLabel(item.status)} />
+              {/* Modification en attente : la marque à côté du statut, la référence gardée (HL44). */}
+              {marks.get(item.id) === 'modification' && <PendingMark kind="modification" />}
               {item.initiative.archived && <Text style={ui.muted}>{t('initiative.archived')}</Text>}
             </View>
             {task && <Text style={ui.muted}>{babokLabel(task, locale)}</Text>}

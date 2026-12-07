@@ -120,10 +120,14 @@ export function SyncSheet({
                 <Text style={styles.label}>{t('offline.pendingTitle', { count: pending.length })}</Text>
                 <View style={[ui.card, styles.list]}>
                   {pending.map((p, index) => (
-                    // Sorte de l'envoi en petites capitales, au-dessus du titre, puis l'initiative (HL52).
-                    <View key={p.id} style={[styles.item, index > 0 && styles.separated]}>
+                    // Sorte de l'envoi en petites capitales, au-dessus de la référence (pour une
+                    // modification) et du titre, puis l'initiative (HL52).
+                    <View key={`${p.kind} ${p.id}`} style={[styles.item, index > 0 && styles.separated]}>
                       <Text style={[ui.label, styles.kind]}>{t(`offline.kind.${p.kind}`)}</Text>
-                      <Text style={styles.itemTitle}>{p.title}</Text>
+                      <Text style={styles.itemTitle}>
+                        {p.kind === 'modification' && <Text style={ui.code}>{`${p.reference} `}</Text>}
+                        {p.title}
+                      </Text>
                       <Text style={ui.muted}>{initiativeLabel(p.initiative)}</Text>
                     </View>
                   ))}

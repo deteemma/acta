@@ -1,6 +1,13 @@
 // Éléments d'interface communs aux écrans des actions. Couleurs, police et
 // espacements du thème (refonte du design, ticket 06).
-import { type BabokElementDto, babokEnglishName, babokSectionLabel, type Locale, type StatusTone } from '@app/shared';
+import {
+  type BabokElementDto,
+  babokEnglishName,
+  babokSectionLabel,
+  type Locale,
+  type PendingMarkKind,
+  type StatusTone,
+} from '@app/shared';
 import { Clock, type LucideIcon, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
 import {
@@ -143,15 +150,22 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
 /** Initiative désignée par son code et son nom, comme dans les listes et les refus (HL20). */
 export const initiativeLabel = (initiative: { code: string; name: string }) => `${initiative.code} · ${initiative.name}`;
 
-/** Marque « En attente d'envoi » d'une création en attente, à la place de la référence (HL17, maquette du ticket 06). */
-export function PendingMark() {
+/**
+ * Marque d'une action qui attend un envoi : « En attente d'envoi » pour une
+ * création en attente, à la place de la référence (HL17, maquette du ticket
+ * 06) ; « Modifiée, en attente d'envoi » pour une modification en attente, à
+ * côté du statut (HL44). Horloge et couleurs communes.
+ */
+export function PendingMark({ kind = 'creation' }: { kind?: PendingMarkKind }) {
   const { t } = useI18n();
   const ui = useUiStyles();
   const colors = useTheme().tone('attention');
   return (
     <View style={[ui.badge, { backgroundColor: colors.background }]}>
       <Clock color={colors.color} size={12} strokeWidth={2} />
-      <Text style={[ui.badgeText, { color: colors.color }]}>{t('pending.mark')}</Text>
+      <Text style={[ui.badgeText, { color: colors.color }]}>
+        {t(kind === 'creation' ? 'pending.mark' : 'modification.mark')}
+      </Text>
     </View>
   );
 }

@@ -1,8 +1,8 @@
 // Données présentées par le mobile : la dernière réponse de l'API, ou à défaut
 // la copie locale (ADR-0030, HL2 à HL7). La copie est remplacée en entier à
 // l'ouverture si le réseau est là, au retour du réseau, en tirant l'écran et
-// après chaque création réussie, jamais à intervalle régulier (HL4) ; les
-// créations en attente partent avant chaque remplacement.
+// après chaque création ou modification réussie, jamais à intervalle régulier
+// (HL4) ; les envois en attente partent avant chaque remplacement (HL46).
 import { buildOfflineCopy, type OfflineCopy } from '@app/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from './api';
@@ -38,7 +38,7 @@ interface Owner {
 /**
  * @param sub utilisateur connecté et admis (`sub` du jeton), null sinon
  * @param online réseau présent ; null tant qu'il n'est pas connu
- * @param sendPending envoie les créations en attente de cet utilisateur, avant chaque remplacement de la copie (HL4)
+ * @param sendPending envoie les envois en attente de cet utilisateur, avant chaque remplacement de la copie (HL4, HL46)
  */
 export function usePhoneData(
   api: Api,
@@ -80,7 +80,7 @@ export function usePhoneData(
     if (!current) return;
     update(current, () => ({ refreshing: true }));
     try {
-      // Les créations en attente partent d'abord, pour que la copie les contienne (HL4, HL19).
+      // Les envois en attente partent d'abord, pour que la copie les contienne (HL4, HL46).
       await sendPendingRef.current(current.sub);
       if (owner.current !== current) return;
       const [actions, initiatives, babok, ticketTypes] = await Promise.all([

@@ -1,16 +1,17 @@
 // Envois en attente du mobile (spécification hors-ligne HL15 à HL21 ;
 // modification hors ligne HL46, HL52 à HL55 ; ADR-0032) : ce que le téléphone
 // n'a pas encore fait recevoir au serveur, gardé sur le téléphone et envoyé à
-// l'API au retour du réseau, un à la fois, dans l'ordre de saisie. Pour
-// l'instant, la file ne compte que des créations en attente ; les modifications
-// en attente s'y ajouteront.
+// l'API au retour du réseau, un à la fois, dans l'ordre de saisie. La file
+// mêle créations en attente et modifications en attente (HL41 à HL49).
 import {
   ACTION_NOT_FOUND_REFUSAL,
   ACTION_STATUSES,
   type ActionDto,
   type ActionStatus,
   type CreateActionInput,
+  type UpdateActionInput,
 } from './actions.js';
+import { actionChanges, type ActionEditDraft } from './action-edit.js';
 import type { MemberNameDto } from './schemas.js';
 
 /**
@@ -43,17 +44,35 @@ export interface PendingCreation {
   savedAt: string;
 }
 
-/** Envoi en attente, avec sa sorte : pour l'instant, une création. Son `id` est celui de l'action. */
-export type PendingSend = { kind: 'creation' } & PendingCreation;
+/** Champs que la fiche modifie sur le téléphone (HL36), tels qu'ils partent à l'API. */
+export type ModifiedFields = Pick<UpdateActionInput, 'title' | 'status' | 'dueDate' | 'description'>;
+
+/** Action modifiée sans réseau, en attente d'envoi : au plus une par action (HL42). */
+export interface PendingModification {
+  /** Identifiant de l'action modifiée. */
+  id: string;
+  initiative: PendingInitiative;
+  reference: string;
+  /** Titre de l'action après modification, rappelé dans la feuille « Synchronisation » et la fenêtre des refus. */
+  title: string;
+  /** Champs qui diffèrent de la dernière synchronisation, avec leur dernière valeur (HL42). */
+  changes: ModifiedFields;
+  /** Heure de la première saisie : la modification garde sa place dans la file (HL46). */
+  savedAt: string;
+}
+
+/** Envoi en attente, avec sa sorte. Son `id` est celui de l'action. */
+export type PendingSend = ({ kind: 'creation' } & PendingCreation) | ({ kind: 'modification' } & PendingModification);
 
 /** Envoi refusé par le serveur : il a quitté le téléphone, il reste son avis (HL20, HL53). */
-export interface RefusedSend {
-  kind: 'creation';
+export type RefusedSend = {
   id: string;
   title: string;
   initiative: PendingInitiative;
-  reason: CreationRefusalReason;
-}
+} & (
+  | { kind: 'creation'; reason: CreationRefusalReason }
+  | { kind: 'modification'; reference: string; reason: ModificationRefusalReason }
+);
 
 /** Envois en attente gardés sur le téléphone, et refus pas encore lus. */
 export interface PendingSends {
@@ -77,6 +96,50 @@ export function addPendingCreation(state: PendingSends | null, owner: string, cr
   return { ...mine, queue: [...mine.queue, { kind: 'creation', ...creation }] };
 }
 
+/** Action de la copie, telle que la dernière synchronisation l'a gardée. */
+export type CopiedAction = Pick<ActionDto, 'id' | 'reference' | 'title' | 'status' | 'dueDate' | 'description'> & {
+  initiative: PendingInitiative;
+};
+
+/**
+ * Garde la modification d'une action (HL41, HL42) : `draft` est l'état voulu
+ * (formulaire rempli avec l'action affichée, modification en attente
+ * comprise). La modification en attente devient l'ensemble des champs qui
+ * diffèrent de la copie : une saisie suivante s'y fond, et si plus rien ne
+ * diffère, elle disparaît. Elle garde la place de sa première saisie (HL46).
+ */
+export function recordModification(
+  state: PendingSends | null,
+  owner: string,
+  copied: CopiedAction,
+  draft: ActionEditDraft,
+  savedAt: string,
+): PendingSends {
+  const mine = state?.owner === owner ? state : { owner, queue: [], refused: [], sent: 0 };
+  const changes: ModifiedFields = actionChanges(copied, draft);
+  const index = mine.queue.findIndex((p) => p.kind === 'modification' && p.id === copied.id);
+  if (Object.keys(changes).length === 0) {
+    return index < 0 ? mine : { ...mine, queue: mine.queue.filter((_, i) => i !== index) };
+  }
+  const { id, code, name } = copied.initiative;
+  const modification: PendingSend = {
+    kind: 'modification',
+    id: copied.id,
+    initiative: { id, code, name },
+    reference: copied.reference,
+    title: draft.title,
+    changes,
+    savedAt: index < 0 ? savedAt : mine.queue[index]!.savedAt,
+  };
+  const queue = index < 0 ? [...mine.queue, modification] : mine.queue.map((p, i) => (i === index ? modification : p));
+  return { ...mine, queue };
+}
+
+/** Corps de l'envoi d'une modification en attente : seulement les champs changés (HL48). */
+export function modificationRequest(pending: PendingModification): ModifiedFields {
+  return { ...pending.changes };
+}
+
 /** Prochain envoi : le premier de la file (HL46) ; null s'il n'y en a plus. */
 export function nextPendingSend(state: PendingSends | null): PendingSend | null {
   return state?.queue[0] ?? null;
@@ -95,21 +158,54 @@ export function startSending(state: PendingSends): PendingSends {
   return state.refused.length > 0 ? state : { ...state, sent: 0 };
 }
 
-/** Envoi reçu par le serveur, ou reconnu comme déjà reçu (HL18). */
-export function markSent(state: PendingSends, id: string): PendingSends {
-  if (!state.queue.some((p) => p.id === id)) return state;
-  return { ...state, queue: state.queue.filter((p) => p.id !== id), sent: state.sent + 1 };
+/**
+ * Place dans la file de cet envoi. Une création reçue mais encore gardée
+ * (réponse perdue, HL18) et la modification de la même action portent le même
+ * identifiant : la sorte les distingue.
+ */
+const indexOf = (state: PendingSends, send: Pick<PendingSend, 'kind' | 'id'>) =>
+  state.queue.findIndex((p) => p.kind === send.kind && p.id === send.id);
+
+/**
+ * Envoi reçu par le serveur, ou reconnu comme déjà reçu (HL18). Une
+ * modification fondue pendant l'envoi (HL45) garde ce qui n'est pas parti :
+ * les champs dont la valeur a changé depuis.
+ *
+ * @param sent l'envoi tel qu'il est parti
+ */
+export function markSent(state: PendingSends, sent: PendingSend): PendingSends {
+  const index = indexOf(state, sent);
+  if (index < 0) return state;
+  const current = state.queue[index]!;
+  let queue = state.queue.filter((_, i) => i !== index);
+  if (current.kind === 'modification' && sent.kind === 'modification') {
+    const rest = Object.fromEntries(
+      Object.entries(current.changes).filter(([field, value]) => sent.changes[field as keyof ModifiedFields] !== value),
+    ) as ModifiedFields;
+    if (Object.keys(rest).length > 0) queue = state.queue.map((p, i) => (i === index ? { ...current, changes: rest } : p));
+  }
+  return { ...state, queue, sent: state.sent + 1 };
 }
 
-/** Envoi refusé : il quitte le téléphone, et son avis attend d'être lu (HL20, HL53). */
-export function markRefused(state: PendingSends, id: string, reason: CreationRefusalReason): PendingSends {
-  const refused = state.queue.find((p) => p.id === id);
-  if (!refused) return state;
-  const { kind, title, initiative } = refused;
+/**
+ * Envoi refusé : il quitte le téléphone, et son avis attend d'être lu (HL20,
+ * HL47, HL53). Une modification refusée est abandonnée entière.
+ *
+ * @param reason raison donnée par `sendFailureOutcome`
+ */
+export function markRefused(state: PendingSends, refused: PendingSend, reason: ModificationRefusalReason): PendingSends {
+  const index = indexOf(state, refused);
+  if (index < 0) return state;
+  const { id, title, initiative } = state.queue[index]!;
+  const notice: RefusedSend =
+    refused.kind === 'modification'
+      ? { kind: 'modification', id, reference: refused.reference, title, initiative, reason }
+      : // « Action supprimée » ne vient que d'une modification.
+        { kind: 'creation', id, title, initiative, reason: reason === 'actionDeleted' ? 'refused' : reason };
   return {
     ...state,
-    queue: state.queue.filter((p) => p.id !== id),
-    refused: [...state.refused, { kind, id, title, initiative, reason }],
+    queue: state.queue.filter((_, i) => i !== index),
+    refused: [...state.refused, notice],
   };
 }
 
@@ -122,7 +218,7 @@ export function acknowledgeRefusals(state: PendingSends): PendingSends {
 interface StoredBy160 {
   owner: string;
   pending: Omit<PendingCreation, 'status'>[];
-  refused: Omit<RefusedSend, 'kind'>[];
+  refused: { id: string; title: string; initiative: PendingInitiative; reason: CreationRefusalReason }[];
   sent: number;
 }
 
@@ -144,13 +240,14 @@ export function readPendingSends(stored: string): PendingSends | null {
   }
   if (Array.isArray(state.queue)) return state as PendingSends;
   if (!Array.isArray(state.pending)) return null;
+  const by160 = state as StoredBy160;
   return {
-    owner: state.owner,
-    queue: [...state.pending]
+    owner: by160.owner,
+    queue: [...by160.pending]
       .sort((a, b) => (a.savedAt < b.savedAt ? -1 : a.savedAt > b.savedAt ? 1 : 0))
       .map((p) => ({ kind: 'creation', ...p, status: ACTION_STATUSES[0] })),
-    refused: state.refused.map((r) => ({ ...r, kind: 'creation' })),
-    sent: state.sent,
+    refused: by160.refused.map((r) => ({ ...r, kind: 'creation' })),
+    sent: by160.sent,
   };
 }
 
@@ -172,7 +269,7 @@ export function pendingActions(
 ): ActionDto[] {
   const known = new Set(actions.map((a) => a.id));
   return (state?.queue ?? [])
-    .filter((p) => p.kind === 'creation' && !known.has(p.id))
+    .filter((p): p is PendingSend & { kind: 'creation' } => p.kind === 'creation' && !known.has(p.id))
     .map((p) => ({
       id: p.id,
       initiative: { ...p.initiative, archived: false, myRole: 'contributor', agileExtensionEnabled: false },
@@ -196,6 +293,39 @@ export function pendingActions(
       updatedAt: p.savedAt,
       updatedBy: me,
     }));
+}
+
+/** Marque d'une action dans « Mes actions » et sur sa fiche : « En attente d'envoi » ou « Modifiée, en attente d'envoi ». */
+export type PendingMarkKind = PendingSend['kind'];
+
+/**
+ * Actions montrées dans « Mes actions » et sur leur fiche (HL17, HL44) : la
+ * copie, avec les modifications en attente par-dessus, puis les créations en
+ * attente ; et la marque de chacune qui attend un envoi. Filtres et tri
+ * s'appliquent ensuite à ces valeurs. Une modification dont l'action a quitté
+ * la copie ne se montre pas : elle reste dans la file.
+ *
+ * @param actions actions de la copie
+ * @param me utilisateur connecté, responsable des créations
+ */
+export function actionsWithPendingSends(
+  state: PendingSends | null,
+  actions: readonly ActionDto[],
+  me: MemberNameDto,
+): { actions: ActionDto[]; marks: ReadonlyMap<string, PendingMarkKind> } {
+  const marks = new Map<string, PendingMarkKind>();
+  const modifications = new Map(
+    (state?.queue ?? []).flatMap((p) => (p.kind === 'modification' ? [[p.id, p.changes] as const] : [])),
+  );
+  const shown = actions.map((action) => {
+    const changes = modifications.get(action.id);
+    if (!changes) return action;
+    marks.set(action.id, 'modification');
+    return { ...action, ...changes };
+  });
+  const created = pendingActions(state, actions, me);
+  for (const action of created) marks.set(action.id, 'creation');
+  return { actions: [...shown, ...created], marks };
 }
 
 /**
@@ -252,4 +382,12 @@ export function modificationFailureOutcome(
     return { kind: 'refused', reason: 'actionDeleted' };
   }
   return creationFailureOutcome(failure);
+}
+
+/** Suite de l'échec d'un envoi, selon sa sorte : table des créations (HL20) ou des modifications (HL47). */
+export function sendFailureOutcome(
+  send: Pick<PendingSend, 'kind'>,
+  failure: SendFailure,
+): { kind: 'refused'; reason: ModificationRefusalReason } | { kind: 'keep' } {
+  return send.kind === 'modification' ? modificationFailureOutcome(failure) : creationFailureOutcome(failure);
 }

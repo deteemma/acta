@@ -4,8 +4,9 @@
 // de saisie. Règles dans @app/shared (pending-sends.ts).
 import {
   acknowledgeRefusals,
+  type ActionEditDraft,
   addPendingCreation,
-  creationFailureOutcome,
+  type CopiedAction,
   nextPendingSend,
   type PendingCreation,
   type PendingSend,
@@ -13,6 +14,8 @@ import {
   readPendingSends,
   markRefused,
   markSent,
+  recordModification,
+  sendFailureOutcome,
   startSending,
 } from '@app/shared';
 import { File, Paths } from 'expo-file-system';
@@ -102,6 +105,31 @@ export async function keepPendingCreation(owner: string, creation: PendingCreati
   await set(addPendingCreation(state ?? null, owner, creation));
 }
 
+/**
+ * Garde la modification d'une action, saisie sans réseau ou dont l'envoi a
+ * échoué faute de réseau (HL41), ou faite sur une action qui porte déjà une
+ * modification en attente (HL45) : elle s'y fond, ou disparaît si plus rien ne
+ * diffère de la copie (HL42).
+ *
+ * @param copied l'action telle que la copie la garde
+ * @param draft l'état voulu, tel que le formulaire l'enregistre
+ */
+export async function keepPendingModification(owner: string, copied: CopiedAction, draft: ActionEditDraft): Promise<void> {
+  await loadPendingSends();
+  await set(recordModification(state ?? null, owner, copied, draft, new Date().toISOString()));
+}
+
+/**
+ * Où en est la modification de cette action, après un envoi de la file :
+ * encore en attente, refusée (avis non lu), ou partie.
+ */
+export function modificationOutcome(owner: string, actionId: string): 'pending' | 'refused' | 'sent' {
+  const mine = state?.owner === owner ? state : null;
+  const is = (p: { kind: string; id: string }) => p.kind === 'modification' && p.id === actionId;
+  if (mine?.queue.some(is)) return 'pending';
+  return mine?.refused.some(is) ? 'refused' : 'sent';
+}
+
 /** « Compris » dans la fenêtre des refus (HL53). */
 export function acknowledgePendingRefusals(): void {
   if (state) set(acknowledgeRefusals(state)).catch(() => undefined);
@@ -141,22 +169,25 @@ export function sendPendingQueue(owner: string, send: (pending: PendingSend) => 
 async function sendAll(owner: string, send: (pending: PendingSend) => Promise<unknown>): Promise<void> {
   await loadPendingSends();
   if (state?.owner !== owner || state.queue.length === 0) return;
-  // Un enregistrement manqué n'arrête pas l'envoi : au pire, une création repart, reconnue par l'API (HL18).
+  // Un enregistrement manqué n'arrête pas l'envoi : au pire, une création repart, reconnue par l'API (HL18),
+  // ou une modification repart avec les mêmes valeurs.
   const save = (next: PendingSends) => set(next).catch(() => undefined);
   await save(startSending(state));
   for (;;) {
     const pending = nextPendingSend(state?.owner === owner ? state : null);
     if (!pending) return;
-    let outcome: ReturnType<typeof creationFailureOutcome> | { kind: 'sent' };
+    let outcome: ReturnType<typeof sendFailureOutcome> | { kind: 'sent' };
     try {
       await send(pending);
       outcome = { kind: 'sent' };
     } catch (e) {
-      outcome = creationFailureOutcome(sendFailure(e));
+      // Table des créations (HL20) ou des modifications (HL47).
+      outcome = sendFailureOutcome(pending, sendFailure(e));
     }
     // Effacés pendant l'envoi (déconnexion, autre utilisateur) : rien ne reste.
     if (state?.owner !== owner) return;
     if (outcome.kind === 'keep') return;
-    await save(outcome.kind === 'sent' ? markSent(state, pending.id) : markRefused(state, pending.id, outcome.reason));
+    // Une saisie fondue pendant l'envoi (HL45) reste en attente : markSent ne retire que ce qui est parti.
+    await save(outcome.kind === 'sent' ? markSent(state, pending) : markRefused(state, pending, outcome.reason));
   }
 }

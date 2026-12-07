@@ -8,13 +8,13 @@
 
 Règles : [spécification](../spec.md) HL41 à HL49, HL52 à HL54 ; [ADR-0032](../../../docs/adr/0032-modifications-hors-ligne-dans-la-file-des-envois.md) ; maquette du [ticket 02](02-maquette-fiche-modifiable.md), situations 1, 3, 8, 10 à 14.
 
-- [ ] Sans réseau, ou échec faute de réseau (pas de réponse, 401, serveur indisponible, erreur interne) : modification gardée, message « Modification enregistrée sur le téléphone ; elle sera envoyée au retour du réseau. » (HL41).
-- [ ] Une modification en attente au plus par action : champs changés depuis la dernière synchronisation, avec leur dernière valeur ; une nouvelle saisie s'y fond ; si plus rien ne diffère de la copie, elle disparaît (HL42, HL43).
-- [ ] « Mes actions » et la fiche montrent les valeurs en attente par-dessus la copie, filtres et tri compris ; référence devant le titre, marque « Modifiée, en attente d'envoi » à côté du statut (HL44).
-- [ ] File mixte : créations et modifications partent une par une dans l'ordre de saisie, une modification à la place de sa première saisie ; le refus de l'un n'arrête pas les suivants ; la copie n'est remplacée qu'après (HL46).
-- [ ] Avec du réseau, sur une action qui porte encore une modification en attente : fusion, puis la file part (HL45).
-- [ ] Refus : modification abandonnée, raison selon la table de HL47 (deux nouvelles raisons : « action supprimée », rôle passé à lecteur pour une modification) ; ligne « {référence} « {titre} » · {initiative} » dans la fenêtre des refus, mêlée aux créations (HL53).
-- [ ] Feuille « Synchronisation » : lignes « Modification » / *"Change"* avec référence et titre, dans l'ordre de la file (HL52) ; pastille et avertissements comptent les modifications (HL52, HL54).
-- [ ] Les modifications en attente survivent à la relance et sont effacées comme les créations à la déconnexion et quand un autre utilisateur se connecte (HL54, HL55).
-- [ ] Tests unitaires du module des envois en attente : fusion, disparition, place dans la file, ordre mixte, chaque raison de refus, échec qui n'est pas un refus, valeurs montrées dans « Mes actions », nombre d'envois.
+- [x] Sans réseau, ou échec faute de réseau (pas de réponse, 401, serveur indisponible, erreur interne) : modification gardée, message « Modification enregistrée sur le téléphone ; elle sera envoyée au retour du réseau. » (HL41).
+- [x] Une modification en attente au plus par action : champs changés depuis la dernière synchronisation, avec leur dernière valeur ; une nouvelle saisie s'y fond ; si plus rien ne diffère de la copie, elle disparaît (HL42, HL43).
+- [x] « Mes actions » et la fiche montrent les valeurs en attente par-dessus la copie, filtres et tri compris ; référence devant le titre, marque « Modifiée, en attente d'envoi » à côté du statut (HL44).
+- [x] File mixte : créations et modifications partent une par une dans l'ordre de saisie, une modification à la place de sa première saisie ; le refus de l'un n'arrête pas les suivants ; la copie n'est remplacée qu'après (HL46).
+- [x] Avec du réseau, sur une action qui porte encore une modification en attente : fusion, puis la file part (HL45).
+- [x] Refus : modification abandonnée, raison selon la table de HL47 (deux nouvelles raisons : « action supprimée », rôle passé à lecteur pour une modification) ; ligne « {référence} « {titre} » · {initiative} » dans la fenêtre des refus, mêlée aux créations (HL53).
+- [x] Feuille « Synchronisation » : lignes « Modification » / *"Change"* avec référence et titre, dans l'ordre de la file (HL52) ; pastille et avertissements comptent les modifications (HL52, HL54).
+- [x] Les modifications en attente survivent à la relance et sont effacées comme les créations à la déconnexion et quand un autre utilisateur se connecte (HL54, HL55).
+- [x] Tests unitaires du module des envois en attente : fusion, disparition, place dans la file, ordre mixte, chaque raison de refus, échec qui n'est pas un refus, valeurs montrées dans « Mes actions », nombre d'envois.
 - [ ] Validation dans ACTA dev, en mode avion puis au retour du réseau : modification, création, refus mêlés (situations 10 à 14 de la maquette).
