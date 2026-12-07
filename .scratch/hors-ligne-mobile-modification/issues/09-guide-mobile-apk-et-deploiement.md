@@ -29,3 +29,9 @@ Règles : [spécification](../spec.md) HL56, « Documentation à écrire » ; sp
 - `main` poussée, étiquette `v1.7.0`, image publiée. 1.7.0 déployée en production (`deployer.sh`) : « version 1.7.0 en service », `latestApkVersion` toujours 1.6.0 (APK pas encore publié, HL56).
 - APK 1.7.0 construit (12 min 44 s), signé, `fr.socle_eagtasq.acta_mobile`, démarré sans erreur sur l'émulateur `acta-essai`.
 - Reste : validation sur le téléphone contre la production, par-dessus la 1.6.0 avec une création en attente (HL55), puis publication.
+
+### 07.12.2026 — Publication de l'APK
+
+- Décision de la responsable : publier l'APK 1.7.0 sans attendre la validation sur le téléphone (seul l'essai sur l'émulateur est fait).
+- APK publié (`publier-apk.sh`) : `https://acta.socle-eagtasq.fr/mobile/acta.apk` identique à l'APK construit (même empreinte SHA-256), `latestApkVersion` à 1.7.0.
+- Non vérifiés sur un téléphone : la mise à jour par-dessus la 1.6.0 avec une création en attente (HL31, HL55) et l'annonce de la nouvelle version sur un téléphone en 1.6.0.
