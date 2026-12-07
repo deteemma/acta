@@ -3,7 +3,16 @@
 import { type BabokElementDto, babokEnglishName, babokSectionLabel, type Locale, type StatusTone } from '@app/shared';
 import { Clock, type LucideIcon, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
-import { Modal, Pressable, Text as RNText, ScrollView, StyleSheet, type TextProps, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  Text as RNText,
+  ScrollView,
+  StyleSheet,
+  type TextProps,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from './i18n';
 import { useStyles, useTheme } from './theme';
@@ -23,7 +32,13 @@ export function SheetModal({ visible, onClose, children }: { visible: boolean; o
   const ui = useUiStyles();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={ui.sheet}>{children}</SafeAreaView>
+      <SafeAreaView style={ui.sheet}>
+        {/* Écran bord à bord : Android ne réduit plus la fenêtre sous le clavier.
+            Le contenu se réduit lui-même, pour que le champ saisi reste visible. */}
+        <KeyboardAvoidingView style={ui.sheet} behavior="padding">
+          {children}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </Modal>
   );
 }

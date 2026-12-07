@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 — API : statut de départ et refus « action supprimée »
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 07.12.2026, dans ACTA dev, en ligne ; « Abandonner » après ✕ ou retour revient à la fiche, sur sa décision)
 
 Règles : [spécification](../spec.md) HL36 à HL40, HL47 (textes) ; maquette du [ticket 02](02-maquette-fiche-modifiable.md), variante B, situations 2, 4 à 7.
 
@@ -17,4 +17,4 @@ Règles : [spécification](../spec.md) HL36 à HL40, HL47 (textes) ; maquette du
 - [x] Refus : la raison s'affiche dans le formulaire au-dessus des boutons, avec les cinq textes de HL47 (dont « Cette action a été supprimée. » sur le code du ticket 04) ; les valeurs saisies restent.
 - [x] Échec faute de réseau : laissé au ticket 07 ; ici, un message d'erreur suffit et rien n'est gardé.
 - [x] Textes en français et en anglais, tels que fixés au ticket 02.
-- [ ] Validation dans ACTA dev, en ligne : propriétaire, contributeur, lecteur, refus (rôle passé à lecteur depuis le web, action supprimée depuis le web).
+- [x] Validation dans ACTA dev, en ligne : propriétaire, contributeur, lecteur, refus (rôle passé à lecteur depuis le web, action supprimée depuis le web).

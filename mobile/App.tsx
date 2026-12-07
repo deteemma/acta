@@ -22,7 +22,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CloudOff, LogOut, Plus } from 'lucide-react-native';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,7 +33,7 @@ import {
   ToastAndroid,
   View,
 } from 'react-native';
-import { ActionSheet } from './src/ActionSheet';
+import { ActionSheet, type SheetLeave } from './src/ActionSheet';
 import { ApiError, createApi } from './src/api';
 import { useLogin } from './src/auth';
 import { APP_VERSION, fetchPublicConfig, readKeptConfig } from './src/config';
@@ -181,7 +181,9 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
   // Modifications non enregistrées (ticket 15) : la feuille, et sous elle l'écran en cours.
   const screenForms = useFormScope();
   const sheetForms = useFormScope();
-  const leaveSheet = () => sheetForms.leave(closeSheet);
+  // Fiche en formulaire : ✕ ou retour, avec des changements, y reviennent à la consultation (HL38).
+  const sheetLeave = useRef<SheetLeave | null>(null);
+  const leaveSheet = () => (sheetLeave.current ?? sheetForms.leave)(closeSheet);
 
   // Retour d'Android sur l'écran principal : il quitte l'application. Une feuille
   // ouverte le reçoit d'abord (onRequestClose de SheetModal).
@@ -492,6 +494,7 @@ function Main({ config, latestApkVersion }: { config: PublicConfigDto; latestApk
               online={isOnline}
               initiativeId={sheet.initiativeId}
               actionId={sheet.actionId}
+              leaveRef={sheetLeave}
               onSaved={() => {
                 // Modification réussie : retour à la fiche, puis la copie est remplacée (HL4, HL40).
                 showMessage(t('action.saved'));

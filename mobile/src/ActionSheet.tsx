@@ -26,7 +26,7 @@ import {
 } from '@app/shared';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Calendar, Eye, Pencil } from 'lucide-react-native';
-import { useContext, useEffect, useState } from 'react';
+import { type RefObject, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { Api } from './api';
 import { sendFailure } from './api-error';
@@ -47,6 +47,9 @@ import {
 } from './ui';
 import { FormScopeContext, useUnsavedForm } from './unsaved-changes';
 
+/** Sortie de la feuille (✕, retour) : `close` la ferme. */
+export type SheetLeave = (close: () => void) => void;
+
 export function ActionSheet({
   api,
   actions,
@@ -56,6 +59,7 @@ export function ActionSheet({
   online,
   initiativeId,
   actionId,
+  leaveRef,
   onSaved,
   onClose,
 }: {
@@ -69,6 +73,8 @@ export function ActionSheet({
   online: boolean;
   initiativeId: string;
   actionId: string;
+  /** Sortie de la feuille, remplacée par la fiche tant que le formulaire est ouvert. */
+  leaveRef: RefObject<SheetLeave | null>;
   /** Modification reçue par le serveur : la copie est à remplacer (HL40). */
   onSaved: (action: ActionDto) => void;
   onClose: () => void;
@@ -101,6 +107,17 @@ export function ActionSheet({
   const [draft, setDraft] = useState<ActionEditDraft | null>(null);
   const editing = draft != null && action != null && access === 'edit';
   const shownStatus = editing ? draft.status : action?.status;
+
+  // ✕ ou retour en formulaire : sans changement, la feuille se ferme ; avec,
+  // l'alerte s'ouvre, et « Abandonner » ou « Enregistrer » reviennent à la fiche
+  // (décision de la responsable du 07.12.2026, comme la maquette du ticket 02).
+  useEffect(() => {
+    if (!editing || !scope) return;
+    leaveRef.current = (close) => (scope.isDirty() ? scope.leave(() => setDraft(null)) : close());
+    return () => {
+      leaveRef.current = null;
+    };
+  }, [editing, scope, leaveRef]);
 
   return (
     <Sheet
@@ -441,7 +458,8 @@ const makeStyles = ({ colors, space, radius, text }: AppTheme) =>
     note: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2], padding: space[3], borderRadius: radius.md },
     noteText: { flex: 1, fontSize: text.small },
     dateChip: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-    description: { minHeight: 160, paddingVertical: space[3] },
+    // Hauteur bornée : une longue description défile dans le champ, au-dessus du clavier.
+    description: { minHeight: 120, maxHeight: 200, paddingVertical: space[3] },
     footerError: { marginVertical: 0 },
     buttons: { flexDirection: 'row', gap: space[2] },
     cancel: { flex: 1 },
