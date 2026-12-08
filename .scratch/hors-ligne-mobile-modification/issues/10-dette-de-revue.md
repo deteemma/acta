@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 08.12.2026, dans ACTA dev)
 
 ## Remarques
 
@@ -79,4 +79,4 @@ Branche `dette-de-revue-hors-ligne-mobile`.
 - [x] Hors tests, plus aucun `ACTION_STATUSES[0]`.
 - [x] Nouveau module du mobile pour l'échec d'un formulaire : le type `FormFailure` (saisie invalide, déjà envoyée, erreur d'envoi). La fiche d'action et le formulaire d'initiative n'en reçoivent que les cas qu'ils connaissent. Les transtypages `as { invalid?… }` ont disparu. L'erreur de chargement de la fiche (`useState<unknown>`) n'est pas une erreur de saisie : elle reste telle quelle.
 - [x] `pnpm lint`, types, tests de `shared` (656), du web et de l'API : tout passe. `bash scripts/tester-roles.sh` : tous les contrôles sont passés.
-- [ ] Validation dans ACTA dev par la responsable fonctionnelle : un titre vide dans la création rapide, dans la fiche en mode formulaire et dans le formulaire d'initiative affiche le même message qu'avant ; une création rapide sans changer le statut part « À faire ».
+- [x] Validation dans ACTA dev par la responsable fonctionnelle (08.12.2026) : un titre vide dans la création rapide, dans la fiche en mode formulaire et dans le formulaire d'initiative affiche le même message qu'avant ; une création rapide sans changer le statut part « À faire ».
