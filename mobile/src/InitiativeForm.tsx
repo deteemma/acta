@@ -1,6 +1,7 @@
 import { createInitiativeSchema, type InitiativeDto } from '@app/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { type InvalidInput, invalidInput, type SendError, sendError } from './form-failure';
 import { describeError, useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
 import { Text, useUiStyles } from './ui';
@@ -24,13 +25,13 @@ export function InitiativeForm({
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   // Erreur gardée telle quelle pour suivre un changement de langue.
-  const [failure, setFailure] = useState<unknown>(null);
+  const [failure, setFailure] = useState<InvalidInput | SendError | null>(null);
   const submit = useUnsavedForm({ code, name }, create);
 
   async function create() {
     const parsed = createInitiativeSchema.safeParse({ code, name });
     if (!parsed.success) {
-      setFailure({ invalid: true });
+      setFailure(invalidInput);
       return false;
     }
     try {
@@ -41,7 +42,7 @@ export function InitiativeForm({
       // Le formulaire se vide : il repart de ses valeurs de départ.
       return { code: '', name: '' };
     } catch (e) {
-      setFailure(e);
+      setFailure(sendError(e));
       return false;
     }
   }
@@ -78,7 +79,9 @@ export function InitiativeForm({
         </Pressable>
       </View>
       {failure != null && (
-        <Text style={ui.error}>{isInvalid(failure) ? t('initiatives.invalid') : describeError(t, failure)}</Text>
+        <Text style={ui.error}>
+          {failure.kind === 'invalid' ? t('initiatives.invalid') : describeError(t, failure.error)}
+        </Text>
       )}
     </View>
   );
@@ -108,8 +111,6 @@ export function InitiativeRow({
     </View>
   );
 }
-
-const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
 
 export const useInitiativeStyles = () => useStyles(makeStyles);
 

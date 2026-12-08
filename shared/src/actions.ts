@@ -22,6 +22,11 @@ import type { TicketEpicRef } from './tickets.js';
  * l'administration (ticket 29) ; tout statut peut passer à tout autre.
  */
 export const ACTION_STATUSES = TICKET_STATUSES.action;
+/**
+ * Statut de départ par défaut d'une action, « À faire » (HL51) : choisi
+ * d'avance dans la création rapide, donné à une création sans statut.
+ */
+export const DEFAULT_ACTION_STATUS: ActionStatus = 'todo';
 /** Code d'un statut : livré, ou identifiant d'un statut ajouté (ticket-type-catalog.ts). */
 export type ActionStatus = string;
 export const actionStatusSchema = z.string().min(1);

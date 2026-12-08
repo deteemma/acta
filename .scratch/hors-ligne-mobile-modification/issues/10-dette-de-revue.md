@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 08.12.2026, dans ACTA dev)
 
 ## Remarques
 
@@ -70,3 +70,13 @@ Statut : `ready-for-agent` pour les deux corrections ci-dessous. Une fois ces co
 - La table par mode (création, correction) de la création rapide : abandonnée.
 - Tout changement de texte, de message ou de comportement visible, côté web comme côté mobile.
 - Le statut initial que la base donne à un ticket (déclencheur ou valeur par défaut SQL) : il reste tel quel.
+
+### 08.12.2026 — Réalisation
+
+Branche `dette-de-revue-hors-ligne-mobile`.
+
+- [x] `DEFAULT_ACTION_STATUS` (`'todo'`) exporté par `@app/shared`. Il est utilisé par l'API, les envois en attente et la création rapide. Un test unitaire vérifie qu'il vaut « À faire » et qu'il reste le premier statut livré.
+- [x] Hors tests, plus aucun `ACTION_STATUSES[0]`.
+- [x] Nouveau module du mobile pour l'échec d'un formulaire : le type `FormFailure` (saisie invalide, déjà envoyée, erreur d'envoi). La fiche d'action et le formulaire d'initiative n'en reçoivent que les cas qu'ils connaissent. Les transtypages `as { invalid?… }` ont disparu. L'erreur de chargement de la fiche (`useState<unknown>`) n'est pas une erreur de saisie : elle reste telle quelle.
+- [x] `pnpm lint`, types, tests de `shared` (656), du web et de l'API : tout passe. `bash scripts/tester-roles.sh` : tous les contrôles sont passés.
+- [x] Validation dans ACTA dev par la responsable fonctionnelle (08.12.2026) : un titre vide dans la création rapide, dans la fiche en mode formulaire et dans le formulaire d'initiative affiche le même message qu'avant ; une création rapide sans changer le statut part « À faire ».

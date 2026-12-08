@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   ACTION_NOT_FOUND_REFUSAL,
-  ACTION_STATUSES,
   type ActionDto,
   type ActionStatus,
   canBeAssignee,
   checkTicketFields,
   type CreateActionInput,
+  DEFAULT_ACTION_STATUS,
   isSameActionCreation,
   type NeedRefDto,
   offersAgileTechnique,
@@ -120,7 +120,7 @@ export class ActionsService {
       // statut de départ est donné aussitôt après, dans la même transaction
       // (décision du 06.12.2026). L'historique, écrit en fin de transaction, ne
       // retient que la création : l'action paraît née dans ce statut.
-      if (input.status !== undefined && input.status !== ACTION_STATUSES[0]) {
+      if (input.status !== undefined && input.status !== DEFAULT_ACTION_STATUS) {
         const status = input.status;
         await write(() =>
           tx

@@ -5,10 +5,10 @@
 // mêle créations en attente et modifications en attente (HL41 à HL49).
 import {
   ACTION_NOT_FOUND_REFUSAL,
-  ACTION_STATUSES,
   type ActionDto,
   type ActionStatus,
   type CreateActionInput,
+  DEFAULT_ACTION_STATUS,
   type UpdateActionInput,
 } from './actions.js';
 import { actionChanges, type ActionEditDraft } from './action-edit.js';
@@ -276,7 +276,7 @@ export function readPendingSends(stored: string): PendingSends | null {
     owner: by160.owner,
     queue: [...by160.pending]
       .sort((a, b) => (a.savedAt < b.savedAt ? -1 : a.savedAt > b.savedAt ? 1 : 0))
-      .map((p) => ({ kind: 'creation', ...p, status: ACTION_STATUSES[0] })),
+      .map((p) => ({ kind: 'creation', ...p, status: DEFAULT_ACTION_STATUS })),
     refused: by160.refused.map((r) => ({ ...r, kind: 'creation' })),
     sent: by160.sent,
   };
