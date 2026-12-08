@@ -57,3 +57,9 @@ L'essai s'est fait à l'écart de la production, dans un conteneur d'essai mont�
 1. Livraison en **1.7.1**.
 2. Instance personnelle **épinglée** sur la même empreinte que l'assistant d'ACTA.
 3. Rien de particulier à vérifier sur l'instance personnelle.
+
+### 08.12.2026 — Mise en production
+
+- ACTA 1.7.1 déployée : `acta-assistant-1` et `hermes-agent` tournent sur Hermes Agent v1.0.0 (`sha256:f990faa4…`). L'instance personnelle est épinglée par `/home/hermes/hermes-webui/docker-compose.image-epinglee.yml`.
+- Assistant essayé par la responsable fonctionnelle dans ACTA en production : il fonctionne.
+- Anciennes images (Hermes v0.23.4, Ollama 0.40.18, hermes-webui 0.52.751) et conteneur `ollama-ancien` supprimés à sa demande.
