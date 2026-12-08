@@ -60,3 +60,17 @@ Pas encore vérifié : ACTA elle-même sur PostgreSQL 18 (étape 2 ci-dessous).
 3. **Autres dépôts.** Faut-il modifier aussi mesuraTemporis et le modèle d'application (`deployer.sh` et `README.md`) dans le même chantier ?
 
 ## Commentaires
+
+### 08.12.2026 — Décisions de la responsable fonctionnelle
+
+1. Créneau : **tout de suite**.
+2. Ancien volume 17 **supprimé** après la bascule (la sauvegarde complète `pg_dumpall` reste).
+3. mesuraTemporis et le modèle d'application corrigés dans le même chantier.
+
+### 08.12.2026 — Bascule du PC
+
+- Script : `.scratch/mise-a-jour-postgresql-18/essai/bascule-pg18.sh`, lancé depuis le dossier du socle. Coupure de 67 s (18:06:23 – 18:07:30).
+- Sauvegarde complète : `C:\nvm4w\socleApp\backup-socle-2026-12-08-avant-pg18.sql`.
+- Données identiques table par table dans les 7 bases ; Keycloak 26.8.2 démarré en 7 s ; API d'acta et de mesuraTemporis en bonne santé. Caddy a été recréé au passage (quelques secondes, sans effet).
+- `bash scripts/tester-roles.sh` : tous les contrôles passent sur PostgreSQL 18.7.
+- Commits : socle `2a3420a`, mesuraTemporis `c286fb2`, modele-application `60becb4`, acta `16d260b` (branche `mise-a-jour-postgresql-18`). Envoi vers GitHub refusé par les autorisations de Claude Code : en attente de l'accord de la responsable.
