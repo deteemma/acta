@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACTION_DESCRIPTION_MAX_LENGTH,
+  ACTION_STATUSES,
   type ActionDto,
+  DEFAULT_ACTION_STATUS,
   canBeAssignee,
   canCreateActionIn,
   agileTechniqueInput,
@@ -49,6 +51,11 @@ function action(fields: Partial<ActionDto> & { id: string }): ActionDto {
 }
 
 const ids = (actions: ActionDto[]) => actions.map((a) => a.id);
+
+test('statut de départ par défaut : « À faire », le premier statut livré (HL51)', () => {
+  assert.equal(DEFAULT_ACTION_STATUS, 'todo');
+  assert.equal(ACTION_STATUSES[0], DEFAULT_ACTION_STATUS);
+});
 
 test('« Mes actions » par défaut : les statuts non fermés (À faire, En cours, En attente)', () => {
   const actions = [

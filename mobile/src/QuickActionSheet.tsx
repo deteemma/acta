@@ -6,7 +6,6 @@
 // (spécification hors-ligne HL15, HL16). Une création en attente se corrige
 // avec ce même formulaire, « Corriger l'action » (HL50).
 import {
-  ACTION_STATUSES,
   ACTION_TITLE_MAX_LENGTH,
   type ActionDto,
   type ActionStatus,
@@ -17,6 +16,7 @@ import {
   type CreationCorrection,
   creationFailureOutcome,
   creationRequest,
+  DEFAULT_ACTION_STATUS,
   findBabokElement,
   type InitiativeDto,
   type PendingCreation,
@@ -31,6 +31,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { type Api, ApiError } from './api';
 import { sendFailure } from './api-error';
+import { alreadySent, type FormFailure, invalidInput, sendError } from './form-failure';
 import { describeError, useI18n } from './i18n';
 import { type AppTheme, useStyles, useTheme } from './theme';
 import { babokLabel, Chip, initiativeLabel, PendingMark, Sheet, Text, useUiStyles } from './ui';
@@ -88,13 +89,13 @@ export function QuickActionSheet({
   const chosenInitiative = initiativeChoice ?? offered[0]?.id ?? '';
   const [title, setTitle] = useState(correcting?.title ?? '');
   // Statut de départ : « À faire » choisi d'avance (HL51).
-  const [status, setStatus] = useState<ActionStatus>(correcting?.status ?? ACTION_STATUSES[0]);
+  const [status, setStatus] = useState<ActionStatus>(correcting?.status ?? DEFAULT_ACTION_STATUS);
   // Tâche choisie par le BA ; à défaut, la première tâche proposée est présélectionnée.
   const [chosenTask, setChosenTask] = useState<string | null>(correcting?.taskId ?? null);
   const [loadedActions, setLoadedActions] = useState<{ initiativeId: string; hasActions: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   // Erreur gardée telle quelle pour suivre un changement de langue.
-  const [failure, setFailure] = useState<unknown>(null);
+  const [failure, setFailure] = useState<FormFailure | null>(null);
 
   // Aucune tâche n'est suggérée hors ligne : elle se choisit dans le BABOK (HL16). En
   // correction, la tâche est déjà choisie : rien n'est suggéré (maquette du ticket 02, situation 9).
@@ -103,7 +104,7 @@ export function QuickActionSheet({
     if (!chosenInitiative || !suggesting) return;
     api.listActions(chosenInitiative).then(
       (actions) => setLoadedActions({ initiativeId: chosenInitiative, hasActions: actions.length > 0 }),
-      setFailure,
+      (e) => setFailure(sendError(e)),
     );
   }, [api, chosenInitiative, suggesting]);
 
@@ -127,7 +128,7 @@ export function QuickActionSheet({
     const parsed = createActionSchema.safeParse({ title, status, taskId });
     const initiative = offered.find((i) => i.id === chosenInitiative);
     if (!parsed.success || !initiative) {
-      setFailure({ invalid: true });
+      setFailure(invalidInput);
       return null;
     }
     return {
@@ -147,9 +148,9 @@ export function QuickActionSheet({
       // Même identifiant et même place dans la file (HL50).
       if (await mode.onCorrected({ id: mode.creation.id, ...input })) return true;
       // Partie ou refusée entre-temps : rien n'est corrigé (décision de la responsable du 07.12.2026).
-      setFailure({ alreadySent: true });
+      setFailure(alreadySent);
     } catch (e) {
-      setFailure(e);
+      setFailure(sendError(e));
     }
     setSaving(false);
     return false;
@@ -174,7 +175,7 @@ export function QuickActionSheet({
         return true;
       } catch (e) {
         if (creationFailureOutcome(sendFailure(e)).kind === 'refused') {
-          setFailure(e instanceof ApiError && e.status === 400 && !e.refusal ? { invalid: true } : e);
+          setFailure(e instanceof ApiError && e.status === 400 && !e.refusal ? invalidInput : sendError(e));
           setSaving(false);
           return false;
         }
@@ -185,7 +186,7 @@ export function QuickActionSheet({
       await onPending(creation);
       return true;
     } catch (e) {
-      setFailure(e);
+      setFailure(sendError(e));
       setSaving(false);
       return false;
     }
@@ -279,13 +280,7 @@ export function QuickActionSheet({
             ))
           )}
           {failure != null && (
-            <Text style={ui.error}>
-              {isInvalid(failure)
-                ? t('action.invalid')
-                : isAlreadySent(failure)
-                  ? t('correction.alreadySent')
-                  : describeError(t, failure)}
-            </Text>
+            <Text style={ui.error}>{failureText(t, failure)}</Text>
           )}
           <Pressable
             style={[ui.primary, saving && ui.primaryDisabled]}
@@ -301,8 +296,16 @@ export function QuickActionSheet({
   );
 }
 
-const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
-const isAlreadySent = (failure: unknown) => (failure as { alreadySent?: boolean }).alreadySent === true;
+function failureText(t: ReturnType<typeof useI18n>['t'], failure: FormFailure): string {
+  switch (failure.kind) {
+    case 'invalid':
+      return t('action.invalid');
+    case 'alreadySent':
+      return t('correction.alreadySent');
+    case 'error':
+      return describeError(t, failure.error);
+  }
+}
 
 const makeStyles = ({ space }: AppTheme) =>
   StyleSheet.create({

@@ -31,6 +31,7 @@ import { type RefObject, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { Api } from './api';
 import { sendFailure } from './api-error';
+import { type InvalidInput, invalidInput, type SendError, sendError } from './form-failure';
 import { describeError, useI18n } from './i18n';
 import { RichText } from './RichText';
 import { type AppTheme, useStyles, useTheme } from './theme';
@@ -340,9 +341,9 @@ function EditFooter({
   const [saving, setSaving] = useState(false);
   // Échec gardé tel quel pour suivre un changement de langue, avec la saisie
   // qui l'a provoqué : il s'efface dès qu'un champ change (maquette du ticket 02).
-  const [failed, setFailed] = useState<{ draft: ActionEditDraft; failure: unknown } | null>(null);
+  const [failed, setFailed] = useState<{ draft: ActionEditDraft; failure: InvalidInput | SendError } | null>(null);
   const failure = failed?.draft === draft ? failed.failure : null;
-  const setFailure = (error: unknown) => setFailed({ draft, failure: error });
+  const setFailure = (failure: InvalidInput | SendError) => setFailed({ draft, failure });
   const changes = actionChanges(action, draft);
   const unchanged = Object.keys(changes).length === 0;
   // Valeurs de départ : celles de l'action à l'ouverture du formulaire (HL38).
@@ -353,7 +354,7 @@ function EditFooter({
     // Mêmes limites que l'API (@app/shared) ; même texte que la création rapide (HL37).
     const parsed = updateActionSchema.safeParse(changes);
     if (!parsed.success) {
-      setFailure({ invalid: true });
+      setFailure(invalidInput);
       return false;
     }
     setSaving(true);
@@ -367,7 +368,7 @@ function EditFooter({
       } catch (e) {
         if (modificationFailureOutcome(sendFailure(e)).kind === 'refused') {
           // Refus : la raison ici, les valeurs saisies restent, rien n'est gardé en attente (HL40).
-          setFailure(e);
+          setFailure(sendError(e));
           setSaving(false);
           return false;
         }
@@ -378,7 +379,7 @@ function EditFooter({
       await onPending();
       return true;
     } catch (e) {
-      setFailure(e);
+      setFailure(sendError(e));
       setSaving(false);
       return false;
     }
@@ -387,9 +388,9 @@ function EditFooter({
   const message =
     failure == null
       ? null
-      : isInvalid(failure)
+      : failure.kind === 'invalid'
         ? t('action.invalid')
-        : refusalText(t, action, failure);
+        : refusalText(t, action, failure.error);
 
   return (
     <>
@@ -411,8 +412,6 @@ function EditFooter({
     </>
   );
 }
-
-const isInvalid = (failure: unknown) => (failure as { invalid?: boolean }).invalid === true;
 
 /** Raison d'un refus, avec les textes de HL47 ; sinon le message de l'erreur (modification qui n'a pas pu être gardée). */
 function refusalText(t: ReturnType<typeof useI18n>['t'], action: ActionDto, failure: unknown): string {
