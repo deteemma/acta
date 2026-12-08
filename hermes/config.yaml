@@ -1,7 +1,7 @@
 # Configuration de l'instance Hermes d'ACTA (service « assistant » de compose.yaml).
 # Spécification de l'assistant : AS26, AS35, AS36 ; ADR-0022 (points 6 à 11), ADR-0023.
 # Montée en lecture seule dans /opt/data (mémoire vive) à chaque démarrage.
-# Vérifiée sur Hermes Agent v0.23.4 (ticket 10) : à relire à chaque mise à jour
+# Vérifiée sur Hermes Agent v0.23.4 (ticket 10), puis v1.0.0 (08.12.2026) : à relire à chaque mise à jour
 # de Hermes (outils, mémoire, journaux, écritures hors de /opt/data).
 model:
   # Nom du modèle dans Ollama, par variable d'environnement (compose.yaml, OLLAMA_MODEL).
