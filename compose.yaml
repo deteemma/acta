@@ -68,8 +68,9 @@ services:
   # Instance Hermes réservée à ACTA (ADR-0022 points 6 à 11, ADR-0023, AS35-AS36).
   # Ni réseau « socle », ni port publié, ni accès à Internet.
   assistant:
-    # Version vérifiée au ticket 10 (Hermes Agent v0.23.4), épinglée par empreinte.
-    image: ${HERMES_IMAGE:-nousresearch/hermes-agent@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f}
+    # Version vérifiée le 08.12.2026 (Hermes Agent v1.0.0, .scratch/mise-a-jour-hermes),
+    # épinglée par empreinte. Précédente : v0.23.4, sha256:ef0650d5…, ticket 10.
+    image: ${HERMES_IMAGE:-nousresearch/hermes-agent@sha256:f990faa486dcc365a8ac2e7751059926aab05c20780c3d13c802895a913a0eb7}
     profiles: ["assistant"]
     restart: unless-stopped
     # Compte aussi le tmpfs de /opt/data (ADR-0023) : les deux se règlent ensemble.
