@@ -36,7 +36,9 @@ attendre() { # <secondes> <commande…> : vrai dès que la commande réussit
 demarre() { [ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 
 echo "== Essai sur l'émulateur $AVD"
+LANCE_ICI=non
 if ! adb devices 2>/dev/null | grep -q '^emulator-'; then
+  LANCE_ICI=oui
   "$EMULATEUR" -list-avds | tr -d '\r' | grep -qx "$AVD" ||
     { echo "Émulateur $AVD absent : le créer (mobile/AGENTS.md, « Essayer un APK »)." >&2; exit 1; }
   nohup "$EMULATEUR" -avd "$AVD" -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /dev/null 2>&1 &
@@ -60,3 +62,10 @@ fi
 ECRAN="$(dirname "$APK")/ecran-accueil.png"
 adb -e exec-out screencap -p > "$ECRAN"
 echo "• L'APK démarre et reste ouvert. Écran d'accueil : $ECRAN"
+# L'émulateur garde plusieurs Go de mémoire : laissé ouvert, il a fait échouer
+# le lint du commit suivant (rétrospective du second lot du mobile). Ouvert
+# après un échec, il reste disponible pour lire son journal.
+if [ "$LANCE_ICI" = oui ]; then
+  adb -e emu kill > /dev/null 2>&1 || true
+  echo "• Émulateur arrêté."
+fi

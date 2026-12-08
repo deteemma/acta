@@ -23,7 +23,7 @@ Outil Bash (Git Bash) par défaut ; la construction Docker seule passe par l'out
 |---|---|
 | Installer | `pnpm install` |
 | Lint (+ RLS des migrations) / types | `pnpm lint` · `pnpm --filter @app/shared build && pnpm typecheck` |
-| Démarrer (Docker, socle démarré) | **outil PowerShell** : `docker compose up -d --build` |
+| Démarrer (socle démarré) | **outil PowerShell** : `& scripts\demarrer-docker.ps1` (lance Docker Desktop s'il est arrêté, puis `docker compose up -d --build`) |
 | Tester les permissions | `bash scripts/tester-roles.sh 2>&1 \| tail -20` (échecs récapitulés à la fin ; une section par fichier dans `scripts/roles/`) |
 | Lire la base locale (diagnostic) | `bash scripts/sql.sh "SELECT …"` (lecture seule, toutes les lignes) |
 | Web en rechargement à chaud | `pnpm dev:web` (http://localhost:5173) |
