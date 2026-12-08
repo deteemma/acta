@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** needs-info
+**Status:** ready-for-human (production basculée le 08.12.2026, essai de la responsable fonctionnelle attendu)
 
 ## Ce qui rend ce passage différent d'une mise à jour mineure
 
@@ -74,3 +74,11 @@ Pas encore vérifié : ACTA elle-même sur PostgreSQL 18 (étape 2 ci-dessous).
 - Données identiques table par table dans les 7 bases ; Keycloak 26.8.2 démarré en 7 s ; API d'acta et de mesuraTemporis en bonne santé. Caddy a été recréé au passage (quelques secondes, sans effet).
 - `bash scripts/tester-roles.sh` : tous les contrôles passent sur PostgreSQL 18.7.
 - Commits : socle `2a3420a`, mesuraTemporis `c286fb2`, modele-application `60becb4`, acta `16d260b` (branche `mise-a-jour-postgresql-18`). Envoi vers GitHub refusé par les autorisations de Claude Code : en attente de l'accord de la responsable.
+
+### 08.12.2026 — Bascule de la production
+
+- Envoi des quatre dépôts autorisé par la responsable ; acta fusionnée dans `main` (`4730168`). Ancien volume 17 du PC supprimé à sa demande.
+- Le dépôt du socle est **privé** sur GitHub et le serveur n'a pas d'accès en lecture : le commit `2a3420a` lui a été transmis par un paquet git (`git bundle`, contrôlé par md5), puis `git pull --ff-only` depuis ce paquet.
+- Bascule lancée à 17:14 (heure du serveur). Sauvegarde complète : `/home/ubuntu/backup-socle-2026-12-08-avant-pg18.sql` (972 Ko). Données identiques table par table : acta (54 tables, 688 lignes), keycloak (101 tables, 2 600 lignes), mesuratemporis (8 tables, 18 lignes).
+- **Incident : coupure de 2 h 26 au lieu d'environ 1 minute.** Le script, lancé par `nohup` dans une connexion SSH restée ouverte, a été tué quand cette connexion a été coupée, juste après le redémarrage de Keycloak. Les API d'acta et de mesuraTemporis sont restées arrêtées. La relecture prévue du journal est tombée sur une coupure réseau passagère du PC, et l'arrêt n'a été vu qu'à 19:40. Les API ont été relancées à 19:40 ; acta, mesuraTemporis et la connexion répondent. Les fournisseurs de connexion ont été réappliqués à Keycloak sans erreur. Leçon : un traitement long sur le serveur se lance avec `setsid`, par une connexion SSH qui rend la main aussitôt ; la fin se vérifie par le résultat attendu (ici, les API en service), pas seulement par le journal.
+- Ancien volume `socle_postgres-data` supprimé, à la demande de la responsable.
