@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** needs-triage
+**Status:** done (validé par la responsable fonctionnelle le 08.12.2026)
 
 ## Changements dans le dépôt (branche `mise-a-jour-hermes-v1`)
 
@@ -49,3 +49,11 @@ L'essai s'est fait à l'écart de la production, dans un conteneur d'essai mont�
 1. **Numéro de version.** Faut-il livrer ce changement en **1.7.1**, puisque seule l'image de l'assistant change ?
 2. **Rester sur la même image.** L'instance personnelle suit `latest`, qui changera à la prochaine version de Hermes alors que l'assistant d'ACTA reste épinglé. Pour que les deux restent sur la même image, il faut aussi épingler l'instance personnelle sur l'empreinte, avec un petit fichier compose ajouté à côté du sien. Faut-il le faire ?
 3. **Instance personnelle.** La v1.0.0 migrera sa configuration au premier démarrage, après la copie de sauvegarde. Y a-t-il des réglages, des sessions ou une mémoire de cette instance à vérifier en particulier après la mise à jour ?
+
+## Commentaires
+
+### 08.12.2026 — Décisions de la responsable fonctionnelle
+
+1. Livraison en **1.7.1**.
+2. Instance personnelle **épinglée** sur la même empreinte que l'assistant d'ACTA.
+3. Rien de particulier à vérifier sur l'instance personnelle.
