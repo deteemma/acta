@@ -78,6 +78,8 @@ cd android
   -Pandroid.injected.signing.store.password="$MOT_DE_PASSE" \
   -Pandroid.injected.signing.key.alias="$ALIAS" \
   -Pandroid.injected.signing.key.password="$MOT_DE_PASSE"
+# Le démon Gradle garde sa mémoire après la construction (voir essayer-apk-emulateur.sh).
+./gradlew --stop --console=plain > /dev/null 2>&1 || true
 
 APK="$RACINE/mobile/android/app/build/outputs/apk/release/app-release.apk"
 [ -f "$APK" ] || { echo "APK introuvable : $APK" >&2; exit 1; }
