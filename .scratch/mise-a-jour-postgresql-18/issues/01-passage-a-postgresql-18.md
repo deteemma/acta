@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** ready-for-human (production basculée le 08.12.2026, essai de la responsable fonctionnelle attendu)
+**Status:** done (validé par la responsable fonctionnelle le 08.12.2026)
 
 ## Ce qui rend ce passage différent d'une mise à jour mineure
 
@@ -82,3 +82,7 @@ Pas encore vérifié : ACTA elle-même sur PostgreSQL 18 (étape 2 ci-dessous).
 - Bascule lancée à 17:14 (heure du serveur). Sauvegarde complète : `/home/ubuntu/backup-socle-2026-12-08-avant-pg18.sql` (972 Ko). Données identiques table par table : acta (54 tables, 688 lignes), keycloak (101 tables, 2 600 lignes), mesuratemporis (8 tables, 18 lignes).
 - **Incident : coupure de 2 h 26 au lieu d'environ 1 minute.** Le script, lancé par `nohup` dans une connexion SSH restée ouverte, a été tué quand cette connexion a été coupée, juste après le redémarrage de Keycloak. Les API d'acta et de mesuraTemporis sont restées arrêtées. La relecture prévue du journal est tombée sur une coupure réseau passagère du PC, et l'arrêt n'a été vu qu'à 19:40. Les API ont été relancées à 19:40 ; acta, mesuraTemporis et la connexion répondent. Les fournisseurs de connexion ont été réappliqués à Keycloak sans erreur. Leçon : un traitement long sur le serveur se lance avec `setsid`, par une connexion SSH qui rend la main aussitôt ; la fin se vérifie par le résultat attendu (ici, les API en service), pas seulement par le journal.
 - Ancien volume `socle_postgres-data` supprimé, à la demande de la responsable.
+
+### 08.12.2026 — Validation
+
+Essai de la responsable fonctionnelle dans ACTA en production : tout fonctionne. Ticket validé.
