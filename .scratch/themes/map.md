@@ -1,0 +1,37 @@
+# Carte : simplifier l'initiative par thèmes
+
+Label: wayfinder:map
+
+## Destination
+
+Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fonctionnelle et prête à découper en tickets de réalisation. Elle est accompagnée d'un nouvel ADR si la maquette retient le remplacement de l'arborescence de l'initiative (ADR-0021).
+
+## Notes
+
+- **Domaine** : l'écran d'une initiative sur le web (arborescence, tableau de bord, actions suggérées, référentiel BABOK). Glossaire : `CONTEXT.md`, sections « Parcours de l'initiative » (Thème, Parcours), « Référentiel BABOK » et « Suivi du travail ».
+- **Skills à consulter** : `grilling` et `domain-modeling` pour chaque ticket d'échange ; `prototype` pour la maquette.
+- **Intention de la responsable (10.12.2026)** : un utilisateur a du mal à comprendre comment fonctionne ACTA. En choisissant un **thème**, il doit comprendre ce qu'on attend de lui. Un thème est une étape d'un parcours fondé sur les tâches BABOK ; le BABOK n'étant pas linéaire, on peut revenir à un thème.
+- **Utilisateurs visés** : le BA qui connaît mal le BABOK et ne sait pas par où commencer, et le BA expérimenté gêné par le nombre d'écrans.
+- **Cadre fixé au démarrage (10.12.2026)** :
+  - le web seulement ; le mobile garde sa navigation ;
+  - remplacer l'arborescence ou s'y ajouter se tranche sur une maquette ;
+  - l'assistant qui questionne le BA pour faire ressortir des éléments pertinents relève de la carte de l'assistant (à tracer), pas de celle-ci.
+- **Cadre technique** : ADR-0021 (navigation par arborescence), ADR-0013 (multilingue : tout texte en français et en anglais), ADR-0012 (référentiel BABOK). Un ADR accepté ne se modifie pas : on en propose un nouveau.
+- **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes.
+
+## Décisions prises
+
+<!-- une ligne par ticket résolu : [titre](lien) : résumé -->
+
+## Zones floues
+
+- **Thèmes, actions suggérées et tableau de bord** : les actions suggérées (R1 à R15) se rangent-elles par thème ? Le tableau de bord devient-il une vue du parcours ?
+- **Textes d'explication** : ce qui dit à l'utilisateur « ce qui est attendu » dans chaque thème, en français et en anglais.
+- **Initiatives existantes** : comment elles apparaissent dans le parcours (thèmes déjà entamés, sans rien à faire de leur côté ?).
+- **Lecteur et partie prenante invitée** : ce qu'ils voient du parcours.
+- **Apport de l'assistant dans un thème** (« éléments pertinents » proposés au BA) : dépend de la carte de l'assistant.
+
+## Hors périmètre
+
+- **Le mobile** : il garde sa navigation (décision du 10.12.2026).
+- **L'avis d'orientation automatique et partagé, et le questionnement du BA par l'assistant** : carte distincte de l'assistant, à tracer lors d'une prochaine séance `/wayfinder` (décision du 10.12.2026).

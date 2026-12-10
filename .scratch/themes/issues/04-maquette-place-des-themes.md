@@ -1,0 +1,16 @@
+# Maquette : place des thèmes dans l'écran
+
+Type: prototype
+Status: open
+Label: wayfinder:prototype
+Blocked by: 01, 02
+
+## Question
+
+Sur une maquette jetable du web, où vivent les thèmes ?
+
+- (a) ils **remplacent** l'arborescence de l'initiative (ADR-0021) : un nouvel ADR serait alors nécessaire ;
+- (b) ils **s'y ajoutent**, par exemple comme écran d'accueil de l'initiative à la place du tableau de bord, l'arborescence restant à côté ;
+- ou une autre variante que la maquette fera apparaître.
+
+La maquette doit montrer, pour un BA novice comme pour un BA expérimenté, comment on choisit un thème, ce qu'il affiche (« ce qui est attendu »), son avancement, et comment on passe d'un thème aux objets qu'il regroupe.
