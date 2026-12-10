@@ -4,7 +4,7 @@ Label: wayfinder:map
 
 ## Destination
 
-Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fonctionnelle et prête à découper en tickets de réalisation. Elle est accompagnée d'un nouvel ADR si la maquette retient le remplacement de l'arborescence de l'initiative (ADR-0021).
+Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fonctionnelle et prête à découper en tickets de réalisation. Elle est accompagnée d'un nouvel ADR qui remplace le point 3 de l'ADR-0021 (le Tableau de bord devient des onglets du Parcours ; décision de la maquette).
 
 ## Notes
 
@@ -14,7 +14,7 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 - **Utilisateurs visés** : le BA qui connaît mal le BABOK et ne sait pas par où commencer, et le BA expérimenté gêné par le nombre d'écrans.
 - **Cadre fixé au démarrage (10.12.2026)** :
   - le web seulement ; le mobile garde sa navigation ;
-  - remplacer l'arborescence ou s'y ajouter se tranche sur une maquette ;
+  - remplacer l'arborescence ou s'y ajouter se tranche sur une maquette (tranché : les thèmes s'y ajoutent) ;
   - l'assistant qui questionne le BA pour faire ressortir des éléments pertinents relève de la carte de l'assistant (à tracer), pas de celle-ci.
 - **Cadre technique** : ADR-0021 (navigation par arborescence), ADR-0013 (multilingue : tout texte en français et en anglais), ADR-0012 (référentiel BABOK). Un ADR accepté ne se modifie pas : on en propose un nouveau.
 - **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes.
@@ -25,10 +25,10 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 
 - [Liste des thèmes et leur contenu](issues/01-liste-des-themes.md) : huit thèmes livrés avec ACTA, dans un ordre conseillé et jamais verrouillé ; chaque tâche BABOK dans un seul thème, objets visibles depuis plusieurs, modèles de page proposés sans obligation.
 - [Avancement d'un thème](issues/02-avancement-d-un-theme.md) : aucun état et rien à déclarer ; ACTA constate qu'un thème est utilisé ou non d'après son contenu et affiche un nombre par sorte d'élément, sans pourcentage ; vaut aussi pour les initiatives existantes.
+- [Maquette : place des thèmes dans l'écran](issues/04-maquette-place-des-themes.md) : variante B, le Parcours en écran d'accueil et l'arborescence à côté ; le tableau de bord devient deux onglets du Parcours (nouvel ADR à proposer sur le point 3 de l'ADR-0021) ; bulles d'aide sur la colonne de gauche, désactivables par personne.
 
 ## Zones floues
 
-- **Thèmes, actions suggérées et tableau de bord** : les actions suggérées (R1 à R15) se rangent-elles par thème ? Le tableau de bord devient-il une vue du parcours ?
 - **Lecteur et partie prenante invitée** : ce qu'ils voient du parcours.
 - **Apport de l'assistant dans un thème** (« éléments pertinents » proposés au BA) : dépend de la carte de l'assistant.
 
