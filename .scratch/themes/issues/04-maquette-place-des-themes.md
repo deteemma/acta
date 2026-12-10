@@ -1,7 +1,7 @@
 # Maquette : place des thèmes dans l'écran
 
 Type: prototype
-Status: open
+Status: claimed
 Label: wayfinder:prototype
 Blocked by: 01, 02
 
