@@ -3,7 +3,7 @@
 Type: task
 Status: open
 Label: wayfinder:task
-Blocked by: 02, 03, 04
+Blocked by: 02, 03, 04, 06
 
 ## Question
 

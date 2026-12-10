@@ -23,10 +23,11 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 
 <!-- une ligne par ticket résolu : [titre](lien) : résumé -->
 
+- [Liste des thèmes et leur contenu](issues/01-liste-des-themes.md) : huit thèmes livrés avec ACTA, dans un ordre conseillé et jamais verrouillé ; chaque tâche BABOK dans un seul thème, objets visibles depuis plusieurs, modèles de page proposés sans obligation.
+
 ## Zones floues
 
 - **Thèmes, actions suggérées et tableau de bord** : les actions suggérées (R1 à R15) se rangent-elles par thème ? Le tableau de bord devient-il une vue du parcours ?
-- **Textes d'explication** : ce qui dit à l'utilisateur « ce qui est attendu » dans chaque thème, en français et en anglais.
 - **Initiatives existantes** : comment elles apparaissent dans le parcours (thèmes déjà entamés, sans rien à faire de leur côté ?).
 - **Lecteur et partie prenante invitée** : ce qu'ils voient du parcours.
 - **Apport de l'assistant dans un thème** (« éléments pertinents » proposés au BA) : dépend de la carte de l'assistant.

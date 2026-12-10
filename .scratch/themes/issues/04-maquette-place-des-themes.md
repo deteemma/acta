@@ -13,4 +13,4 @@ Sur une maquette jetable du web, où vivent les thèmes ?
 - (b) ils **s'y ajoutent**, par exemple comme écran d'accueil de l'initiative à la place du tableau de bord, l'arborescence restant à côté ;
 - ou une autre variante que la maquette fera apparaître.
 
-La maquette doit montrer, pour un BA novice comme pour un BA expérimenté, comment on choisit un thème, ce qu'il affiche (« ce qui est attendu »), son avancement, et comment on passe d'un thème aux objets qu'il regroupe.
+La maquette doit montrer, pour un BA novice comme pour un BA expérimenté, comment on choisit un thème, ce qu'il affiche (« ce qui est attendu »), son avancement, et comment on passe d'un thème aux objets qu'il regroupe. Elle montre aussi où se trouvent les éléments hors des thèmes (ticket 01, règle 6).
