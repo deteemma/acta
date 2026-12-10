@@ -121,6 +121,7 @@ complété au démarrage de chaque application (étape 2 du skill `nouvelle-appl
 | Français | Code (anglais) | Définition |
 |---|---|---|
 | Thème | `theme` | Regroupement, en langage simple, de ce qui est attendu à un moment du travail d'analyse sur une initiative : tâches BABOK, objets et livrables. En choisissant un thème, l'utilisateur comprend ce qu'on attend de lui. Le BABOK n'étant pas linéaire, on peut revenir à un thème déjà parcouru. Une tâche BABOK appartient à un seul thème, et une action suit le thème de sa tâche ; un objet peut être visible depuis plusieurs thèmes. Les huit thèmes : Organiser le travail, Connaître les parties prenantes, Recueillir l'information, Comprendre le besoin et fixer le cap, Décrire les exigences, Faire accepter les exigences, Choisir la solution, Mesurer les résultats et faire le bilan. _À éviter_ : étape, phase. _À ne pas confondre avec_ Domaine de connaissance (regroupement du BABOK) ni avec Horizon (Extension Agile). (Cadrage en cours, `.scratch/themes/`.) |
+| Thème utilisé | `used` | Thème qui contient au moins un élément de l'initiative, quel qu'en soit le statut ; la fiche de l'initiative et l'Équipe ne comptent pas. Constaté par ACTA, jamais déclaré : un thème n'a pas d'état et n'est jamais « fait ». Il redevient non utilisé si son dernier élément disparaît. _À ne pas confondre avec_ Tâche couverte (au moins une action). |
 | Parcours | `journey` | Ensemble ordonné des thèmes d'une initiative. L'ordre est un conseil : tous les thèmes sont ouverts dès la création de l'initiative. |
 
 ### Aide à la décision
