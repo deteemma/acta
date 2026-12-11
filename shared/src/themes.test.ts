@@ -66,6 +66,7 @@ test('un Epic et un ticket d’un type ajouté par l’administration sont hors 
   assert.deepEqual(themePlacesOf({ kind: 'otherTicket' }), ['outside']);
 });
 
+// Écrit d'après la migration 0026, et non importé : le test vérifie aussi la constante.
 const DESIGN = '5f1e2d3c-0028-4a00-8000-000000000008';
 const ADDED = '00000000-0000-4000-8000-0000000000aa';
 

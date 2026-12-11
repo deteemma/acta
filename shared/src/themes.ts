@@ -3,26 +3,26 @@
 // utilisées par le web ; le mobile ne s'en sert pas.
 import { type Locale, pluralForm, translate } from './i18n.js';
 import { isOfferedPageTemplate, type PageTemplateDto } from './page-templates.js';
+import type { PageRow } from './pages.js';
+import { isDeliveredTicketType, type TicketType } from './ticket-type-catalog.js';
 
 /** Numéro d'un thème, dans l'ordre du Parcours (TH1). */
 export type ThemeNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /** Sortes d'éléments qu'un thème liste et compte. */
-export const THEME_ELEMENT_KINDS = [
-  'action',
-  'stakeholder',
-  'question',
-  'need',
-  'risk',
-  'requirement',
-  'scenario',
-  'decision',
-  'changeRequest',
-  'epic',
-  'otherTicket',
-  'page',
-] as const;
-export type ThemeElementKind = (typeof THEME_ELEMENT_KINDS)[number];
+export type ThemeElementKind =
+  | 'action'
+  | 'stakeholder'
+  | 'question'
+  | 'need'
+  | 'risk'
+  | 'requirement'
+  | 'scenario'
+  | 'decision'
+  | 'changeRequest'
+  | 'epic'
+  | 'otherTicket'
+  | 'page';
 
 export interface ThemeDefinition {
   number: ThemeNumber;
@@ -62,37 +62,32 @@ export type ThemePlace = ThemeNumber | typeof OUTSIDE_THEMES;
 export const OUTSIDE_THEMES_KINDS: readonly ThemeElementKind[] = ['epic', 'otherTicket', 'page'];
 
 /** Sorte d'élément d'un ticket : son type livré, ou « autre ticket » pour un type ajouté par l'administration. */
-export function themeElementKindOfTicketType(type: string): ThemeElementKind {
-  switch (type) {
-    case 'action':
-    case 'question':
-    case 'risk':
-    case 'decision':
-    case 'epic':
-      return type;
-    case 'change_request':
-      return 'changeRequest';
-    default:
-      return 'otherTicket';
-  }
+export function themeElementKindOfTicketType(type: TicketType): ThemeElementKind {
+  if (!isDeliveredTicketType(type)) return 'otherTicket';
+  return type === 'change_request' ? 'changeRequest' : type;
 }
+
+/** Ce qui range une page : la tâche et le modèle reçus à sa création, figés ensuite (PageDto). */
+export type PageThemeSource = Pick<PageRow, 'taskId' | 'templateId'>;
 
 /**
  * Élément d'une initiative, tel que le module le lit pour le ranger : une action
- * par sa tâche ; les autres objets par leur seule sorte.
+ * par sa tâche ; une page par sa tâche et son modèle ; les autres objets par leur seule sorte.
  */
 export type ThemeElement =
   | { kind: 'action'; taskId: string }
-  /** Tâche et modèle reçus à la création de la page, figés ensuite (PageDto). */
-  | { kind: 'page'; taskId: string | null; templateId: string | null }
+  | ({ kind: 'page' } & PageThemeSource)
   | { kind: Exclude<ThemeElementKind, 'action' | 'page'> };
 
 /** Modèle livré « Conception » (tâche 5.1, migration 0026) : seule exception, rangé au thème 7 (TH6, TH8). */
 export const DESIGN_PAGE_TEMPLATE_ID = '5f1e2d3c-0028-4a00-8000-000000000008';
 const DESIGN_THEME: ThemeNumber = 7;
 
-/** Thème d'un modèle de page, ou de la page qui en vient : celui de sa tâche, sauf « Conception ». */
-function themeOfTemplate(templateId: string | null, taskId: string | null): ThemeNumber | null {
+/**
+ * Thème d'une tâche et d'un modèle de page : celui de la tâche, sauf pour « Conception ».
+ * Sert au modèle (proposé dans le thème) comme à la page qui en vient (rangée dans le thème).
+ */
+function themeOfTaskAndTemplate({ taskId, templateId }: PageThemeSource): ThemeNumber | null {
   return templateId === DESIGN_PAGE_TEMPLATE_ID ? DESIGN_THEME : themeOfTask(taskId);
 }
 
@@ -102,7 +97,7 @@ export function themePlacesOf(element: ThemeElement): ThemePlace[] {
     const theme = themeOfTask(element.taskId);
     return theme === null ? [] : [theme];
   }
-  if (element.kind === 'page') return [themeOfTemplate(element.templateId, element.taskId) ?? OUTSIDE_THEMES];
+  if (element.kind === 'page') return [themeOfTaskAndTemplate(element) ?? OUTSIDE_THEMES];
   if (OUTSIDE_THEMES_KINDS.includes(element.kind)) return [OUTSIDE_THEMES];
   return JOURNEY_THEMES.filter((theme) => theme.kinds.includes(element.kind)).map((theme) => theme.number);
 }
@@ -110,16 +105,21 @@ export function themePlacesOf(element: ThemeElement): ThemePlace[] {
 /**
  * Ce que le module lit d'une initiative pour remplir ses thèmes : toutes ses
  * listes, tickets ouverts et fermés compris (TH11). La tâche d'une action vient
- * de la liste des actions ; celle d'une page, de la liste des pages (figée à sa création).
+ * de la liste des actions, qui doit contenir toutes les actions de `tickets` :
+ * une action qui y manquerait ne serait rangée dans aucun thème. La tâche et le
+ * modèle d'une page viennent de la liste des pages (figés à sa création).
+ *
+ * Les éléments sont rendus tels que fournis (générique `D`), pour que l'écran
+ * d'un thème affiche leur référence, leur titre et leur statut.
  */
 export interface ThemeSourceData {
   stakeholders: readonly { id: string }[];
   needs: readonly { id: string }[];
   requirements: readonly { id: string }[];
   scenarios: readonly { id: string }[];
-  tickets: readonly { id: string; type: string }[];
+  tickets: readonly { id: string; type: TicketType }[];
   actions: readonly { id: string; taskId: string }[];
-  pages: readonly { id: string; taskId: string | null; templateId: string | null }[];
+  pages: readonly ({ id: string } & PageThemeSource)[];
 }
 
 type TicketItem<D extends ThemeSourceData> = D['tickets'][number];
@@ -212,5 +212,5 @@ export function suggestedPageTemplates<T extends Pick<PageTemplateDto, 'id' | 't
   theme: ThemeNumber,
   templates: readonly T[],
 ): T[] {
-  return templates.filter((t) => isOfferedPageTemplate(t) && themeOfTemplate(t.id, t.taskId) === theme);
+  return templates.filter((t) => isOfferedPageTemplate(t) && themeOfTaskAndTemplate({ taskId: t.taskId, templateId: t.id }) === theme);
 }
