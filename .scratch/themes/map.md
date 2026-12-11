@@ -27,6 +27,7 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 - [Avancement d'un thème](issues/02-avancement-d-un-theme.md) : aucun état et rien à déclarer ; ACTA constate qu'un thème est utilisé ou non d'après son contenu et affiche un nombre par sorte d'élément, sans pourcentage ; vaut aussi pour les initiatives existantes.
 - [Parcours unique ou adapté](issues/03-parcours-unique-ou-adapte.md) : un seul parcours pour toutes les initiatives, quelles que soient l'approche d'analyse et l'Extension Agile ; un seul texte d'explication par thème ; l'Extension Agile n'ajoute rien au Parcours.
 - [Maquette : place des thèmes dans l'écran](issues/04-maquette-place-des-themes.md) : variante B, le Parcours en écran d'accueil et l'arborescence à côté ; le tableau de bord devient deux onglets du Parcours (nouvel ADR à proposer sur le point 3 de l'ADR-0021) ; bulles d'aide sur la colonne de gauche, désactivables par personne.
+- [Textes d'explication des thèmes](issues/06-textes-d-explication.md) : textes des neuf blocs et des bulles validés en français et en anglais ([textes](assets/06-textes-des-themes.md)) ; deux ou trois phrases au vouvoiement, langage simple avec le terme du BABOK entre parenthèses, une phrase sur l'approche adaptative dans les thèmes 3, 5, 6 et 8.
 
 ## Zones floues
 
