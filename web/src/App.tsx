@@ -265,6 +265,13 @@ function Shell({ user }: { user: User }) {
         }
       : undefined;
 
+  // Repli de « Ce qui est attendu de vous » : aussitôt à l'écran, puis gardé pour la
+  // personne sur tous ses appareils (TH20) ; sans réponse, il vaut pour cette session.
+  const changeExpectedOfYouCollapsed = (collapsed: boolean) => {
+    setMe((current) => current && { ...current, expectedOfYouCollapsed: collapsed });
+    api.updateMe({ expectedOfYouCollapsed: collapsed }).then(setMe, () => undefined);
+  };
+
   const initiativeChanged = (changed: InitiativeDto) => {
     setInitiatives((list) => list && list.map((i) => (i.id === changed.id ? changed : i)));
     setInitiativeVersion((v) => v + 1);
@@ -362,6 +369,9 @@ function Shell({ user }: { user: User }) {
           editPageId={editPageId}
           onPageEditStarted={() => setEditPageId(null)}
           onLinksChanged={actionsChanged}
+          // Réglage jamais lu ou absent d'un serveur d'avant les thèmes : déplié (TH20).
+          expectedOfYouCollapsed={me?.expectedOfYouCollapsed ?? false}
+          onExpectedOfYouCollapsed={changeExpectedOfYouCollapsed}
         />
     );
   })();

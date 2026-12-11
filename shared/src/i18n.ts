@@ -1606,6 +1606,47 @@ const fr = {
   'theme.count.otherTicket.other': '{count} autres tickets',
   'theme.count.page.one': '{count} page',
   'theme.count.page.other': '{count} pages',
+  // Écran d'un thème (TH19 à TH25, TH40, TH42).
+  'theme.expectedOfYou': 'Ce qui est attendu de vous',
+  'theme.outsideBlock': 'Ce que vous trouvez ici',
+  'theme.expected.1':
+    'Décidez comment vous mènerez l’analyse (approche de l’analyse métier), qui décide de quoi (gouvernance) et où l’information sera rangée (gestion de l’information). Complétez la fiche de l’initiative et l’Équipe : les autres thèmes s’appuient sur ces choix.',
+  'theme.expected.2':
+    'Listez les personnes et les groupes concernés par le changement (Parties prenantes) et situez chacun selon son influence et son intérêt. Convenez de la manière de travailler avec chacun (engagement), puis entretenez cette relation tout au long de l’initiative (collaboration).',
+  'theme.expected.3':
+    'Préparez vos entretiens et vos ateliers, menez-les, puis faites confirmer ce que vous avez compris (élicitation). Notez les Questions restées sans réponse et transmettez à chacun l’information qui le concerne (communication).',
+  'theme.expected.4':
+    'Décrivez la situation d’aujourd’hui (état actuel) et celle que vous visez une fois le besoin satisfait (état futur). Notez les Besoins et les Risques qui pourraient vous empêcher d’y arriver, puis proposez le chemin de l’une à l’autre (stratégie de changement).',
+  'theme.expected.5':
+    'Rédigez ce que la solution doit permettre (spécifier et modéliser les exigences), reliez chaque Exigence au Besoin dont elle vient (traçabilité) et illustrez-la si nécessaire par des scénarios. Veillez à ce que l’ensemble couvre tout le périmètre, sans trou ni doublon (architecture des exigences).',
+  'theme.expected.6':
+    'Vérifiez que chaque Exigence est bien rédigée (vérification) et qu’elle sert vraiment le besoin (validation), puis classez-les avec les parties prenantes (priorisation). Faites-les approuver par les personnes habilitées et notez les Décisions ; pour chaque Demande de changement, mesurez ce qu’elle toucherait avant de trancher.',
+  'theme.expected.7':
+    'Imaginez plusieurs manières de satisfaire les exigences (options de conception). Comparez ce que chacune apporte et ce qu’elle coûte (valeur potentielle), recommandez-en une et notez la Décision.',
+  'theme.expected.8':
+    'Une fois la solution en service, mesurez ce qu’elle apporte réellement (performance de la solution) et cherchez ce qui la freine, en elle ou autour d’elle (limites de la solution, limites de l’entreprise). Proposez des actions pour en tirer plus de valeur, et faites le bilan de votre propre travail d’analyse (amélioration de la performance de l’analyse métier).',
+  'theme.expected.outside':
+    'Ce qui ne dépend d’aucun thème : les Epics, les tickets d’un type ajouté par votre organisation et les pages qui ne suivent aucun modèle d’un thème. Vous les retrouvez aussi dans l’arborescence.',
+  'theme.adaptive.3': 'En approche adaptative, vous y revenez à chaque cycle, pour le travail de ce cycle.',
+  'theme.adaptive.5': 'En approche adaptative, détaillez seulement les exigences du prochain cycle ; les autres peuvent rester succinctes.',
+  'theme.adaptive.6': 'En approche adaptative, vous revoyez ce classement à chaque cycle.',
+  'theme.adaptive.8': 'En approche adaptative, faites ce bilan à la fin de chaque cycle.',
+  'theme.initiativeRecord': 'Fiche de l’initiative',
+  'theme.openFullList': 'Ouvrir la liste complète',
+  'theme.stakeholdersFullList': 'Liste et matrice influence × intérêt',
+  'theme.noActions': 'Aucune action dans ce thème.',
+  'theme.section.action': 'Actions',
+  'theme.section.stakeholder': 'Parties prenantes',
+  'theme.section.question': 'Questions',
+  'theme.section.need': 'Besoins',
+  'theme.section.risk': 'Risques',
+  'theme.section.requirement': 'Exigences',
+  'theme.section.scenario': 'Scénarios Gherkin',
+  'theme.section.decision': 'Décisions',
+  'theme.section.changeRequest': 'Demandes de changement',
+  'theme.section.epic': 'Epics',
+  'theme.section.otherTicket': 'Autres tickets',
+  'theme.section.page': 'Pages',
 } as const;
 
 export type MessageKey = keyof typeof fr;
@@ -3158,6 +3199,46 @@ const en: Record<MessageKey, string> = {
   'theme.count.otherTicket.other': '{count} other tickets',
   'theme.count.page.one': '{count} page',
   'theme.count.page.other': '{count} pages',
+  'theme.expectedOfYou': 'What is expected of you',
+  'theme.outsideBlock': 'What you will find here',
+  'theme.expected.1':
+    'Decide how you will run the analysis (business analysis approach), who decides what (governance) and where information will be kept (information management). Complete the initiative record and the Team: the other themes build on these choices.',
+  'theme.expected.2':
+    'List the people and groups affected by the change (Stakeholders) and place each one by influence and interest. Agree how to work with each of them (engagement), then keep that relationship going throughout the initiative (collaboration).',
+  'theme.expected.3':
+    'Prepare your interviews and workshops, run them, then have what you understood confirmed (elicitation). Record the Questions still unanswered and give each person the information that concerns them (communication).',
+  'theme.expected.4':
+    'Describe today’s situation (current state) and the one you are aiming for once the need is met (future state). Record the Needs and the Risks that could stand in the way, then propose how to get from one to the other (change strategy).',
+  'theme.expected.5':
+    'Write what the solution must make possible (specify and model requirements), link each Requirement to the Need it comes from (traceability) and illustrate it with scenarios where useful. Make sure that together they cover the whole scope, with no gaps or overlaps (requirements architecture).',
+  'theme.expected.6':
+    'Check that each Requirement is well written (verification) and truly serves the need (validation), then rank them with the stakeholders (prioritisation). Have them approved by the people entitled to decide and record the Decisions; for each Change request, work out what it would affect before deciding.',
+  'theme.expected.7':
+    'Come up with several ways of meeting the requirements (design options). Compare what each one brings and what it costs (potential value), recommend one and record the Decision.',
+  'theme.expected.8':
+    'Once the solution is in use, measure what it really delivers (solution performance) and look for what holds it back, within it or around it (solution limitations, enterprise limitations). Propose actions to get more value from it, and review your own analysis work (business analysis performance improvement).',
+  'theme.expected.outside':
+    'What belongs to no theme: Epics, tickets of a type added by your organisation, and pages that follow no theme template. You can also find them in the tree.',
+  'theme.adaptive.3': 'In an adaptive approach, you come back here at every cycle, for that cycle’s work.',
+  'theme.adaptive.5': 'In an adaptive approach, detail only the requirements for the next cycle; the others can stay brief.',
+  'theme.adaptive.6': 'In an adaptive approach, you revisit this ranking at every cycle.',
+  'theme.adaptive.8': 'In an adaptive approach, carry out this review at the end of every cycle.',
+  'theme.initiativeRecord': 'Initiative record',
+  'theme.openFullList': 'Open the full list',
+  'theme.stakeholdersFullList': 'List and influence × interest matrix',
+  'theme.noActions': 'No actions in this theme.',
+  'theme.section.action': 'Actions',
+  'theme.section.stakeholder': 'Stakeholders',
+  'theme.section.question': 'Questions',
+  'theme.section.need': 'Needs',
+  'theme.section.risk': 'Risks',
+  'theme.section.requirement': 'Requirements',
+  'theme.section.scenario': 'Gherkin scenarios',
+  'theme.section.decision': 'Decisions',
+  'theme.section.changeRequest': 'Change requests',
+  'theme.section.epic': 'Epics',
+  'theme.section.otherTicket': 'Other tickets',
+  'theme.section.page': 'Pages',
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { fr, en };

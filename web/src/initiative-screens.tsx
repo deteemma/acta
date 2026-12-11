@@ -9,7 +9,7 @@ import {
   can,
   canCreateActionIn,
   INITIATIVE_TABS,
-  journeyHome,
+  screenPath,
   JOURNEY_TABS,
   requestsOnInitiative,
   requestsOnRequirement,
@@ -99,6 +99,8 @@ export function InitiativeDataScreen({
   editPageId,
   onPageEditStarted,
   onLinksChanged,
+  expectedOfYouCollapsed,
+  onExpectedOfYouCollapsed,
 }: {
   screen: InitiativeScreen;
   data: InitiativeData;
@@ -134,6 +136,9 @@ export function InitiativeDataScreen({
   onPageEditStarted: () => void;
   /** Un lien avec un ticket a été créé ou retiré. */
   onLinksChanged: () => void;
+  /** « Ce qui est attendu de vous » replié, réglage de la personne (TH20). */
+  expectedOfYouCollapsed: boolean;
+  onExpectedOfYouCollapsed: (collapsed: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const { open } = useDialogs();
@@ -281,13 +286,13 @@ export function InitiativeDataScreen({
         </DataScreen>
       );
     case 'theme':
-      // Page provisoire d'un thème : son écran arrive au ticket 11 de la carte « thèmes ».
       return (
         <ThemeScreen
           data={data}
           place={screen.theme}
-          onInitiative={() => onSelectNode(tree)}
-          onJourney={() => onNavigate(journeyHome(initiativeId))}
+          babok={babok}
+          collapsed={expectedOfYouCollapsed}
+          onCollapsedChange={onExpectedOfYouCollapsed}
         />
       );
     case 'team':
@@ -523,7 +528,14 @@ export function InitiativeDataScreen({
               </button>
             )}
           </BranchToolbar>
-          <TicketList initiative={initiative} tickets={data.tickets} onChanged={onTicketsChanged} />
+          {/* Ouverte depuis un thème, filtrée (TH22) : une autre adresse, des filtres repartis de zéro. */}
+          <TicketList
+            key={screenPath(screen)}
+            initiative={initiative}
+            tickets={data.tickets}
+            filter={screen.filter}
+            onChanged={onTicketsChanged}
+          />
         </DataScreen>
       );
     case 'ticket': {

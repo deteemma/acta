@@ -6,7 +6,16 @@
 // encore dans leur panneau, sans adresse.
 // Un scénario n'a pas d'écran propre : son adresse ouvre l'onglet Scénarios de
 // son exigence, le scénario mis en évidence (N16).
-import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemePlace } from './themes.js';
+import type { TicketType } from './ticket-type-catalog.js';
+import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemeElementKind, type ThemePlace } from './themes.js';
+
+/**
+ * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) :
+ * état « Ouverts et fermés », filtrée sur un type, ou sur aucun (« Autres tickets »).
+ */
+export interface TicketListFilter {
+  type: TicketType | null;
+}
 
 /**
  * Onglets de l'initiative (N11) ; le premier est celui de l'adresse nue.
@@ -114,7 +123,8 @@ export type Screen =
   | { kind: 'requirement'; initiativeId: string; requirementId: string; tab: RequirementTab }
   /** Onglet Scénarios de son exigence, le scénario mis en évidence (N16). */
   | { kind: 'scenario'; initiativeId: string; requirementId: string; scenarioId: string }
-  | { kind: 'tickets'; initiativeId: string }
+  /** Liste des tickets ; filtrée si elle est ouverte depuis un thème (TH22). */
+  | { kind: 'tickets'; initiativeId: string; filter?: TicketListFilter }
   /** Ticket de tout type, ouvert ou fermé (N8). */
   | { kind: 'ticket'; initiativeId: string; ticketId: string; tab: TicketTab }
   /** Nœud Pages : la liste des pages. */
@@ -146,6 +156,8 @@ function readThemePlace(segment: string): ThemePlace | null {
   if (segment === OUTSIDE_THEMES) return OUTSIDE_THEMES;
   return JOURNEY_THEMES.find((theme) => String(theme.number) === segment)?.number ?? null;
 }
+/** Segment de la liste des tickets ouverts et fermés, ouverte depuis un thème (TH22). */
+const ALL_TICKETS = 'all';
 /** Segment de l'ajout d'un modèle de page. */
 const NEW_TEMPLATE = 'new';
 /** Identifiant d'un élément du référentiel : sa section, précédée de « ae- » pour l'Extension Agile. */
@@ -197,9 +209,13 @@ export function screenPath(screen: Screen): string {
       return `${base}/tickets/${screen.ticketId}${tabSegment(TICKET_TABS, screen.tab)}`;
     case 'page':
       return `${base}/pages/${screen.pageId}${tabSegment(PAGE_TABS, screen.tab)}`;
+    case 'tickets': {
+      if (!screen.filter) return `${base}/tickets`;
+      const { type } = screen.filter;
+      return `${base}/tickets/${ALL_TICKETS}${type === null ? '' : `/${encodeURIComponent(type)}`}`;
+    }
     case 'needs':
     case 'requirements':
-    case 'tickets':
     case 'pages':
       return `${base}/${screen.kind}`;
   }
@@ -305,6 +321,11 @@ function parseInitiativePath(path: string): Screen | null {
     case 'tickets': {
       const [ticketId, ...tabs] = rest;
       if (!ticketId) return { kind: 'tickets', initiativeId };
+      if (ticketId === ALL_TICKETS) {
+        const [type, ...extra] = tabs;
+        if (extra.length > 0) return null;
+        return { kind: 'tickets', initiativeId, filter: { type: type === undefined ? null : decodeURIComponent(type) } };
+      }
       if (!ID.test(ticketId)) return null;
       const tab = readTab(TICKET_TABS, tabs);
       return tab && { kind: 'ticket', initiativeId, ticketId, tab };
@@ -320,6 +341,32 @@ function parseInitiativePath(path: string): Screen | null {
       const tab = readTab(INITIATIVE_TABS, segments);
       return tab && { kind: 'initiative', initiativeId, tab };
     }
+  }
+}
+
+/**
+ * « Ouvrir la liste complète » d'une section d'un thème (TH22) : la liste de
+ * l'arborescence pour cette sorte, qui montre toute l'initiative ; pour un ticket,
+ * la liste des tickets filtrée sur son type, ouverts et fermés ; pour les « Autres
+ * tickets », sur aucun type (tranché le 11.12.2026).
+ */
+export function themeFullList(initiativeId: string, kind: ThemeElementKind): InitiativeScreen {
+  switch (kind) {
+    case 'stakeholder':
+      return { kind: 'stakeholders', initiativeId, tab: 'list' };
+    case 'need':
+      return { kind: 'needs', initiativeId };
+    case 'requirement':
+    case 'scenario':
+      return { kind: 'requirements', initiativeId };
+    case 'page':
+      return { kind: 'pages', initiativeId };
+    case 'otherTicket':
+      return { kind: 'tickets', initiativeId, filter: { type: null } };
+    case 'changeRequest':
+      return { kind: 'tickets', initiativeId, filter: { type: 'change_request' } };
+    default:
+      return { kind: 'tickets', initiativeId, filter: { type: kind } };
   }
 }
 

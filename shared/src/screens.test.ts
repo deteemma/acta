@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BABOK_TABS, isAgileBabokTab, parseScreenPath, sameScreen, screenInitiativeId, screenPath } from './screens.js';
+import { BABOK_TABS, isAgileBabokTab, parseScreenPath, sameScreen, screenInitiativeId, screenPath, themeFullList } from './screens.js';
 
 const ID = '3f2b8c1e-5a7d-4e21-9c44-0d1e2f3a4b5c';
 
@@ -13,6 +13,39 @@ test('une adresse redonne son écran, ce qui permet de recharger la page au mêm
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/tickets`), { kind: 'tickets', initiativeId: ID });
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/tickets/`), { kind: 'tickets', initiativeId: ID });
   assert.deepEqual(parseScreenPath('/'), { kind: 'myActions' });
+});
+
+test('la liste des tickets ouverte depuis un thème a son adresse : ouverts et fermés, sur un type ou sur tous', () => {
+  const cases = [
+    [{ kind: 'tickets', initiativeId: ID, filter: { type: 'action' } }, `/initiatives/${ID}/tickets/all/action`],
+    [{ kind: 'tickets', initiativeId: ID, filter: { type: 'change_request' } }, `/initiatives/${ID}/tickets/all/change_request`],
+    [{ kind: 'tickets', initiativeId: ID, filter: { type: null } }, `/initiatives/${ID}/tickets/all`],
+  ] as const;
+  for (const [screen, path] of cases) {
+    assert.equal(screenPath(screen), path);
+    assert.deepEqual(parseScreenPath(path), screen, path);
+  }
+  assert.equal(sameScreen(cases[0][0], { kind: 'tickets', initiativeId: ID }), false);
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/tickets/all/action/x`), { kind: 'myActions' });
+});
+
+test('« Ouvrir la liste complète » d’un thème mène à la liste de l’arborescence ; pour un ticket, filtrée sur son type, ouverts et fermés', () => {
+  const cases = [
+    ['stakeholder', `/initiatives/${ID}/stakeholders`],
+    ['need', `/initiatives/${ID}/needs`],
+    ['requirement', `/initiatives/${ID}/requirements`],
+    ['scenario', `/initiatives/${ID}/requirements`],
+    ['page', `/initiatives/${ID}/pages`],
+    ['action', `/initiatives/${ID}/tickets/all/action`],
+    ['question', `/initiatives/${ID}/tickets/all/question`],
+    ['risk', `/initiatives/${ID}/tickets/all/risk`],
+    ['decision', `/initiatives/${ID}/tickets/all/decision`],
+    ['changeRequest', `/initiatives/${ID}/tickets/all/change_request`],
+    ['epic', `/initiatives/${ID}/tickets/all/epic`],
+    // Autres tickets : tous types, ouverts et fermés (tranché le 11.12.2026).
+    ['otherTicket', `/initiatives/${ID}/tickets/all`],
+  ] as const;
+  for (const [kind, path] of cases) assert.equal(screenPath(themeFullList(ID, kind)), path, kind);
 });
 
 test('une adresse inconnue ou mal formée mène à l’accueil', () => {

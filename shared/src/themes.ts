@@ -188,6 +188,27 @@ export function themeContents<D extends ThemeSourceData>(data: D): ThemeContent<
 export const isThemeUsed = (content: Pick<ThemeContent, 'groups'>): boolean =>
   content.groups.some((group) => group.items.length > 0);
 
+/** Thèmes où l'approche adaptative change la manière de travailler (06-textes-des-themes, règle 2). */
+const ADAPTIVE_THEMES = [3, 5, 6, 8] as const;
+const hasAdaptiveSentence = (place: ThemePlace): place is (typeof ADAPTIVE_THEMES)[number] =>
+  ADAPTIVE_THEMES.some((theme) => theme === place);
+
+/**
+ * « Ce qui est attendu de vous » (TH20, TH40), ou « Ce que vous trouvez ici » pour
+ * « Hors des thèmes » (TH25) : le texte, suivi dans le même paragraphe de la phrase
+ * « En approche adaptative… » aux thèmes 3, 5, 6 et 8, la même pour toutes les initiatives (TH37).
+ */
+export function themeExpectedText(locale: Locale, place: ThemePlace): string {
+  const text = translate(locale, `theme.expected.${place}`);
+  return hasAdaptiveSentence(place) ? `${text} ${translate(locale, `theme.adaptive.${place}`)}` : text;
+}
+
+/** Thèmes voisins, en bas de l'écran d'un thème (TH24) : ni précédent au thème 1, ni suivant au thème 8. */
+export function themeNeighbours(theme: ThemeNumber): { previous: ThemeNumber | null; next: ThemeNumber | null } {
+  const index = JOURNEY_THEMES.findIndex((t) => t.number === theme);
+  return { previous: JOURNEY_THEMES[index - 1]?.number ?? null, next: JOURNEY_THEMES[index + 1]?.number ?? null };
+}
+
 /** Nom d'un thème, ou de « Hors des thèmes », dans la langue de l'interface (TH1). */
 export const themeName = (locale: Locale, place: ThemePlace): string => translate(locale, `theme.name.${place}`);
 

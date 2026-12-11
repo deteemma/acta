@@ -7,7 +7,9 @@ import {
   type ThemeContent,
   themeContents,
   themeCountsLabel,
+  themeExpectedText,
   themeName,
+  themeNeighbours,
   type ThemeElementKind,
   themeElementKindOfTicketType,
   JOURNEY_THEMES,
@@ -261,4 +263,30 @@ test('la sorte d’un ticket suit son type ; un type ajouté donne « autre tick
   assert.equal(themeElementKindOfTicketType('change_request'), 'changeRequest');
   assert.equal(themeElementKindOfTicketType('epic'), 'epic');
   assert.equal(themeElementKindOfTicketType('incident'), 'otherTicket');
+});
+
+test('« Ce qui est attendu de vous » : le texte du thème, suivi dans le même paragraphe de la phrase adaptative aux thèmes 3, 5, 6 et 8 (TH40)', () => {
+  assert.equal(
+    themeExpectedText('fr', 3),
+    'Préparez vos entretiens et vos ateliers, menez-les, puis faites confirmer ce que vous avez compris (élicitation). Notez les Questions restées sans réponse et transmettez à chacun l’information qui le concerne (communication). En approche adaptative, vous y revenez à chaque cycle, pour le travail de ce cycle.',
+  );
+  assert.equal(
+    themeExpectedText('en', 7),
+    'Come up with several ways of meeting the requirements (design options). Compare what each one brings and what it costs (potential value), recommend one and record the Decision.',
+  );
+  assert.equal(
+    themeExpectedText('en', 'outside'),
+    'What belongs to no theme: Epics, tickets of a type added by your organisation, and pages that follow no theme template. You can also find them in the tree.',
+  );
+  const adaptive = { fr: 'En approche adaptative', en: 'In an adaptive approach' } as const;
+  for (const locale of ['fr', 'en'] as const) {
+    const withAdaptive = JOURNEY_THEMES.filter((theme) => themeExpectedText(locale, theme.number).includes(adaptive[locale]));
+    assert.deepEqual(withAdaptive.map((theme) => theme.number), [3, 5, 6, 8], locale);
+  }
+});
+
+test('un thème a pour voisins le précédent et le suivant ; ni précédent au thème 1, ni suivant au thème 8 (TH24)', () => {
+  assert.deepEqual(themeNeighbours(1), { previous: null, next: 2 });
+  assert.deepEqual(themeNeighbours(5), { previous: 4, next: 6 });
+  assert.deepEqual(themeNeighbours(8), { previous: 7, next: null });
 });

@@ -40,6 +40,20 @@ type ScreenProps<T extends string> = {
   children: ReactNode;
 };
 
+/**
+ * Étapes du fil d'Ariane depuis l'initiative : « CRM · Nom » pour elle, le
+ * libellé du nœud ensuite.
+ */
+export function useTreeCrumbs(): (nodes: InitiativeTreeNode[], onCrumb: (node: InitiativeTreeNode) => void) => Crumb[] {
+  const label = useNodeLabel();
+  return (nodes, onCrumb) =>
+    nodes.map((node, index) => ({
+      key: node.key,
+      label: index === 0 ? `${node.reference} · ${label(node)}` : label(node),
+      onSelect: () => onCrumb(node),
+    }));
+}
+
 /** Écran d'un élément de l'initiative : le fil d'Ariane part de l'initiative. */
 export function DataScreen<T extends string>({
   crumbs,
@@ -50,17 +64,8 @@ export function DataScreen<T extends string>({
   crumbs: InitiativeTreeNode[];
   onCrumb: (node: InitiativeTreeNode) => void;
 }) {
-  const label = useNodeLabel();
-  return (
-    <ScreenLayout
-      {...props}
-      crumbs={crumbs.map((node, index) => ({
-        key: node.key,
-        label: index === 0 ? `${node.reference} · ${label(node)}` : label(node),
-        onSelect: () => onCrumb(node),
-      }))}
-    />
-  );
+  const treeCrumbs = useTreeCrumbs();
+  return <ScreenLayout {...props} crumbs={treeCrumbs(crumbs, onCrumb)} />;
 }
 
 /** Fil d'Ariane, en-tête et onglets d'un écran de la zone de droite. */

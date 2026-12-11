@@ -26,6 +26,7 @@ import {
   ticketEpicOptions,
   type TicketEpicGroup,
   type TicketFilters,
+  type TicketListFilter,
   type TicketRow,
   type TicketSort,
   type TicketSortKey,
@@ -47,18 +48,23 @@ import { useUnsavedForm } from './unsaved-changes';
 export function TicketList({
   initiative,
   tickets,
+  filter,
   onChanged,
 }: {
   initiative: InitiativeDto;
   /** Tous les tickets de l'initiative, ouverts et fermés. */
   tickets: TicketRow[];
+  /** Liste ouverte depuis un thème (TH22) : « Ouverts et fermés », sur son type s'il en a un. */
+  filter?: TicketListFilter;
   /** Un ticket vient d'être créé : les listes et l'arborescence se rechargent. */
   onChanged: () => void;
 }) {
   const { t, locale } = useI18n();
   const ticketTypes = useTicketTypes({ fresh: true });
   const [grouped, setGrouped] = useState(false);
-  const [filters, setFilters] = useState(DEFAULT_TICKET_FILTERS);
+  const [filters, setFilters] = useState<TicketFilters>(() =>
+    filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS,
+  );
   const [sort, setSort] = useState(DEFAULT_TICKET_SORT);
   const initiativeId = initiative.id;
 

@@ -3253,3 +3253,93 @@ details.ticket-type h5 {
   padding: var(--space-3);
   border-top: 1px solid var(--border);
 }
+
+/* Écran d'un thème et de « Hors des thèmes » (TH19 à TH25 ; maquette du ticket 04). */
+.theme-expected {
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+.theme-expected summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.theme-expected p {
+  max-width: 75ch;
+}
+.theme-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.theme-links {
+  display: flex;
+  gap: var(--space-2);
+}
+.theme-section {
+  margin-bottom: var(--space-6);
+}
+.theme-section header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.theme-section h2 {
+  margin: 0;
+  font-size: var(--text-section-title);
+}
+.theme-full-list {
+  margin-inline-start: auto;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.theme-section > p {
+  margin: var(--space-1) 0;
+}
+.theme-items {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.theme-items li + li {
+  border-top: 1px solid var(--border);
+}
+.theme-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+.theme-item:hover {
+  background: var(--bg);
+}
+.theme-item .code {
+  flex: none;
+  min-width: 7ch;
+}
+.theme-item-title {
+  flex: 1;
+  min-width: 0;
+}
+.theme-neighbours {
+  display: flex;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.theme-next {
+  margin-inline-start: auto;
+}
