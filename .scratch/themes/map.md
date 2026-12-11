@@ -28,6 +28,7 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 - [Parcours unique ou adapté](issues/03-parcours-unique-ou-adapte.md) : un seul parcours pour toutes les initiatives, quelles que soient l'approche d'analyse et l'Extension Agile ; un seul texte d'explication par thème ; l'Extension Agile n'ajoute rien au Parcours.
 - [Maquette : place des thèmes dans l'écran](issues/04-maquette-place-des-themes.md) : variante B, le Parcours en écran d'accueil et l'arborescence à côté ; le tableau de bord devient deux onglets du Parcours (nouvel ADR à proposer sur le point 3 de l'ADR-0021) ; bulles d'aide sur la colonne de gauche, désactivables par personne.
 - [Textes d'explication des thèmes](issues/06-textes-d-explication.md) : textes des neuf blocs et des bulles validés en français et en anglais ([textes](assets/06-textes-des-themes.md)) ; deux ou trois phrases au vouvoiement, langage simple avec le terme du BABOK entre parenthèses, une phrase sur l'approche adaptative dans les thèmes 3, 5, 6 et 8.
+- [Approche d'analyse et Extension Agile visibles dans l'initiative](issues/07-approche-et-extension-agile-visibles.md) : deux icônes dans la colonne de gauche, sous le choix de l'initiative, sur tous ses écrans ; icône seule, en pointillés si l'approche n'est pas choisie ou l'Extension désactivée ; bulle validée en français et en anglais ; un clic ouvre la fiche de l'initiative. Trois points de détail laissés à la spécification.
 
 ## Zones floues
 
