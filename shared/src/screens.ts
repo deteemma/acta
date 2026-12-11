@@ -7,7 +7,8 @@
 // Un scénario n'a pas d'écran propre : son adresse ouvre l'onglet Scénarios de
 // son exigence, le scénario mis en évidence (N16).
 import type { TicketType } from './ticket-type-catalog.js';
-import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemeElementKind, type ThemePlace } from './themes.js';
+import { DEFAULT_TICKET_FILTERS, type TicketFilters } from './tickets.js';
+import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemeElementKind, type ThemePlace, ticketTypeOfThemeElementKind } from './themes.js';
 
 /**
  * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) :
@@ -361,13 +362,14 @@ export function themeFullList(initiativeId: string, kind: ThemeElementKind): Ini
       return { kind: 'requirements', initiativeId };
     case 'page':
       return { kind: 'pages', initiativeId };
-    case 'otherTicket':
-      return { kind: 'tickets', initiativeId, filter: { type: null } };
-    case 'changeRequest':
-      return { kind: 'tickets', initiativeId, filter: { type: 'change_request' } };
     default:
-      return { kind: 'tickets', initiativeId, filter: { type: kind } };
+      return { kind: 'tickets', initiativeId, filter: { type: ticketTypeOfThemeElementKind(kind) } };
   }
+}
+
+/** Filtres de départ de la liste des tickets : ceux d'une liste ouverte depuis un thème (TH22), sinon les habituels. */
+export function initialTicketFilters(filter: TicketListFilter | undefined): TicketFilters {
+  return filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS;
 }
 
 /** Le Parcours de l'initiative, onglet « Thèmes » : son écran d'accueil (TH13). */

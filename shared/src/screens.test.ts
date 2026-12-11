@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BABOK_TABS, isAgileBabokTab, parseScreenPath, sameScreen, screenInitiativeId, screenPath, themeFullList } from './screens.js';
+import { BABOK_TABS, initialTicketFilters, isAgileBabokTab, parseScreenPath, sameScreen, screenInitiativeId, screenPath, themeFullList } from './screens.js';
 
 const ID = '3f2b8c1e-5a7d-4e21-9c44-0d1e2f3a4b5c';
 
@@ -46,6 +46,12 @@ test('« Ouvrir la liste complète » d’un thème mène à la liste de l’arb
     ['otherTicket', `/initiatives/${ID}/tickets/all`],
   ] as const;
   for (const [kind, path] of cases) assert.equal(screenPath(themeFullList(ID, kind)), path, kind);
+});
+
+test('la liste des tickets ouverte depuis un thème part de « Ouverts et fermés », sur son type ; sinon des filtres habituels', () => {
+  assert.deepEqual(initialTicketFilters({ type: 'risk' }), { text: '', type: 'risk', state: 'all', status: '', assignee: '', epic: '' });
+  assert.deepEqual(initialTicketFilters({ type: null }), { text: '', type: '', state: 'all', status: '', assignee: '', epic: '' });
+  assert.deepEqual(initialTicketFilters(undefined), { text: '', type: '', state: 'open', status: '', assignee: '', epic: '' });
 });
 
 test('une adresse inconnue ou mal formée mène à l’accueil', () => {

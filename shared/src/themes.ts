@@ -4,7 +4,7 @@
 import { type Locale, pluralForm, translate } from './i18n.js';
 import { isOfferedPageTemplate, type PageTemplateDto } from './page-templates.js';
 import type { PageRow } from './pages.js';
-import { isDeliveredTicketType, type TicketType } from './ticket-type-catalog.js';
+import { type DeliveredTicketType, isDeliveredTicketType, TICKET_TYPES, type TicketType } from './ticket-type-catalog.js';
 
 /** Numéro d'un thème, dans l'ordre du Parcours (TH1). */
 export type ThemeNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -61,10 +61,24 @@ export type ThemePlace = ThemeNumber | typeof OUTSIDE_THEMES;
 /** Sortes d'éléments de « Hors des thèmes », dans l'ordre d'affichage (TH25). */
 export const OUTSIDE_THEMES_KINDS: readonly ThemeElementKind[] = ['epic', 'otherTicket', 'page'];
 
+/** Sorte d'élément de chaque type de ticket livré ; un type ajouté est un « autre ticket ». */
+const KIND_OF_DELIVERED_TICKET_TYPE = {
+  action: 'action',
+  question: 'question',
+  decision: 'decision',
+  risk: 'risk',
+  change_request: 'changeRequest',
+  epic: 'epic',
+} as const satisfies Record<DeliveredTicketType, ThemeElementKind>;
+
 /** Sorte d'élément d'un ticket : son type livré, ou « autre ticket » pour un type ajouté par l'administration. */
 export function themeElementKindOfTicketType(type: TicketType): ThemeElementKind {
-  if (!isDeliveredTicketType(type)) return 'otherTicket';
-  return type === 'change_request' ? 'changeRequest' : type;
+  return isDeliveredTicketType(type) ? KIND_OF_DELIVERED_TICKET_TYPE[type] : 'otherTicket';
+}
+
+/** Type de ticket d'une sorte d'élément ; null pour une sorte qui n'est pas un ticket livré (« autre ticket » compris). */
+export function ticketTypeOfThemeElementKind(kind: ThemeElementKind): DeliveredTicketType | null {
+  return TICKET_TYPES.find((type) => KIND_OF_DELIVERED_TICKET_TYPE[type] === kind) ?? null;
 }
 
 /** Ce qui range une page : la tâche et le modèle reçus à sa création, figés ensuite (PageDto). */

@@ -8,7 +8,7 @@ import {
   canCreateActionIn,
   changeTicketFilters,
   createTicketSchema,
-  DEFAULT_TICKET_FILTERS,
+  initialTicketFilters,
   DEFAULT_TICKET_SORT,
   findTicketType,
   groupTicketsByEpic,
@@ -62,9 +62,7 @@ export function TicketList({
   const { t, locale } = useI18n();
   const ticketTypes = useTicketTypes({ fresh: true });
   const [grouped, setGrouped] = useState(false);
-  const [filters, setFilters] = useState<TicketFilters>(() =>
-    filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS,
-  );
+  const [filters, setFilters] = useState(() => initialTicketFilters(filter));
   const [sort, setSort] = useState(DEFAULT_TICKET_SORT);
   const initiativeId = initiative.id;
 
