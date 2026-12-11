@@ -9,6 +9,7 @@ import {
   can,
   canCreateActionIn,
   INITIATIVE_TABS,
+  journeyHome,
   JOURNEY_TABS,
   requestsOnInitiative,
   requestsOnRequirement,
@@ -286,7 +287,7 @@ export function InitiativeDataScreen({
           data={data}
           place={screen.theme}
           onInitiative={() => onSelectNode(tree)}
-          onJourney={() => onNavigate({ kind: 'journey', initiativeId, tab: 'themes' })}
+          onJourney={() => onNavigate(journeyHome(initiativeId))}
         />
       );
     case 'team':

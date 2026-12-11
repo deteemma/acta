@@ -1,6 +1,6 @@
 # 09: Le Parcours, écran d'accueil de l'initiative
 
-**What to build:** Sur le web, choisir une initiative ouvre son Parcours. Une entrée « Parcours » se trouve au-dessus de l'arborescence. Le Parcours a trois onglets : « Thèmes » montre les huit thèmes reliés par un fil, avec leurs nombres, utilisés ou non, puis « Hors des thèmes » ; « Tâches BABOK » et « Actions suggérées » reprennent le tableau de bord, qui quitte l'arborescence. Les anciennes adresses du tableau de bord mènent au bon onglet. Choisir un thème ouvre une page provisoire du thème (son écran arrive au ticket 10).
+**What to build:** Sur le web, choisir une initiative ouvre son Parcours. Une entrée « Parcours » se trouve au-dessus de l'arborescence. Le Parcours a trois onglets : « Thèmes » montre les huit thèmes reliés par un fil, avec leurs nombres, utilisés ou non, puis « Hors des thèmes » ; « Tâches BABOK » et « Actions suggérées » reprennent le tableau de bord, qui quitte l'arborescence. Les anciennes adresses du tableau de bord mènent au bon onglet. Choisir un thème ouvre une page provisoire du thème (son écran arrive au ticket 11).
 
 **Blocked by:** 08 — Module commun des thèmes
 

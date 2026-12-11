@@ -134,7 +134,10 @@ const ASSISTANT_THREAD = 'assistant-thread';
 /** Segments du Parcours et de ses thèmes. */
 const JOURNEY = 'journey';
 const THEMES = 'themes';
-/** Ancien nœud Tableau de bord (ADR-0033) : son adresse nue était l'onglet Tâches BABOK. */
+/**
+ * Ancien nœud Tableau de bord (ADR-0033) : son adresse nue était l'onglet Tâches BABOK.
+ * Liste figée à dessein, indépendante de JOURNEY_TABS : elle décrit des adresses déjà envoyées.
+ */
 const OLD_DASHBOARD = 'dashboard';
 const OLD_DASHBOARD_TABS = ['tasks', 'suggested'] as const;
 
@@ -320,7 +323,10 @@ function parseInitiativePath(path: string): Screen | null {
   }
 }
 
-export const sameScreen = (a: Screen, b: Screen) => screenPath(a) === screenPath(b);
+/** Le Parcours de l'initiative, onglet « Thèmes » : son écran d'accueil (TH13). */
+export const journeyHome = (initiativeId: string): Extract<Screen, { kind: 'journey' }> => ({ kind: 'journey', initiativeId, tab: 'themes' });
+
+export const sameScreen =(a: Screen, b: Screen) => screenPath(a) === screenPath(b);
 
 /** Initiative que montre l'écran, null hors de toute initiative (« Mes actions », alertes…). */
 export const screenInitiativeId = (screen: Screen): string | null =>

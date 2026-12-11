@@ -7,6 +7,7 @@ import {
   type InitiativeTreeNode,
   type MeDto,
   type Screen,
+  journeyHome,
   screenInitiativeId,
   screenNodeKey,
 } from '@app/shared';
@@ -391,7 +392,7 @@ function Shell({ user }: { user: User }) {
                     onChange={(e) => {
                       setTreeOpen(false);
                       // Le Parcours, écran d'accueil de l'initiative (TH13).
-                      void goTo({ kind: 'journey', initiativeId: e.target.value, tab: 'themes' });
+                      void goTo(journeyHome(e.target.value));
                     }}
                   >
                     {!shownId && <option value="">{t('initiatives.title')}</option>}
@@ -434,7 +435,7 @@ function Shell({ user }: { user: User }) {
                   aria-current={screenInitiative === shownId && (screen.kind === 'journey' || screen.kind === 'theme') ? 'page' : undefined}
                   onClick={() => {
                     setTreeOpen(false);
-                    void goTo({ kind: 'journey', initiativeId: shownId, tab: 'themes' });
+                    void goTo(journeyHome(shownId));
                   }}
                 >
                   <Route />
