@@ -32,10 +32,10 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 
 ## Zones floues
 
-- **Lecteur et partie prenante invitée** : ce qu'ils voient du parcours.
-- **Apport de l'assistant dans un thème** (« éléments pertinents » proposés au BA) : dépend de la carte de l'assistant.
+Aucune (11.12.2026) : le lecteur et la partie prenante invitée sont tranchés dans la spécification (TH27, TH28) ; l'apport de l'assistant dans un thème est hors périmètre.
 
 ## Hors périmètre
 
 - **Le mobile** : il garde sa navigation (décision du 10.12.2026).
 - **L'avis d'orientation automatique et partagé, et le questionnement du BA par l'assistant** : carte distincte de l'assistant, à tracer lors d'une prochaine séance `/wayfinder` (décision du 10.12.2026).
+- **L'apport de l'assistant dans un thème** (éléments pertinents proposés au BA) : même carte de l'assistant ; le Parcours garde seulement le bouton « Demander à l'assistant » et le dernier avis (décision du 11.12.2026, ticket [Rédiger la spécification](issues/05-rediger-la-specification.md)).
