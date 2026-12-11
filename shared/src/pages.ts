@@ -241,8 +241,14 @@ export interface PageDto {
   taskId: string | null;
 }
 
-/** Ligne de l'arborescence : sans le contenu. */
-export type PageRow = Pick<PageDto, 'id' | 'reference' | 'title' | 'parentId' | 'position'>;
+/**
+ * Ligne de l'arborescence : sans le contenu. Avec la tâche et le modèle reçus à
+ * la création, figés, qui donnent le thème de la page (spécification « thèmes », TH6).
+ */
+export type PageRow = Pick<PageDto, 'id' | 'reference' | 'title' | 'parentId' | 'position' | 'taskId'> & {
+  /** Identifiant du modèle d'origine ; null pour une page créée sans modèle. */
+  templateId: string | null;
+};
 
 // ── Arborescence ─────────────────────────────────────────────────────────────
 

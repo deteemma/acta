@@ -456,11 +456,19 @@ export class PagesService {
   private async selectTree(tx: Tx, initiativeId: string): Promise<PageRow[]> {
     const rows = await tx
       .selectFrom('page')
-      .select(['id', 'reference', 'title', 'parent_id', 'position'])
+      .select(['id', 'reference', 'title', 'parent_id', 'position', 'task_id', 'template_id'])
       .where('initiative_id', '=', initiativeId)
       .orderBy('position')
       .execute();
-    return rows.map((r) => ({ id: r.id, reference: r.reference, title: r.title, parentId: r.parent_id, position: r.position }));
+    return rows.map((r) => ({
+      id: r.id,
+      reference: r.reference,
+      title: r.title,
+      parentId: r.parent_id,
+      position: r.position,
+      taskId: r.task_id,
+      templateId: r.template_id,
+    }));
   }
 
   private async loadPage(tx: Tx, initiativeId: string, pageId: string): Promise<PageDto> {

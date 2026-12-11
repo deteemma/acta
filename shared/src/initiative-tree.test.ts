@@ -135,9 +135,9 @@ test('les pages suivent leurs sous-pages, dans leur ordre de rangement', () => {
   const tree = buildInitiativeTree({
     ...EMPTY,
     pages: [
-      { id: 'p2', reference: 'CRM-PA-002', title: 'Deux', parentId: null, position: 1 },
-      { id: 'p1', reference: 'CRM-PA-001', title: 'Un', parentId: null, position: 0 },
-      { id: 'p3', reference: 'CRM-PA-003', title: 'Sous-page', parentId: 'p1', position: 0 },
+      { id: 'p2', reference: 'CRM-PA-002', title: 'Deux', parentId: null, position: 1, taskId: null, templateId: null },
+      { id: 'p1', reference: 'CRM-PA-001', title: 'Un', parentId: null, position: 0, taskId: null, templateId: null },
+      { id: 'p3', reference: 'CRM-PA-003', title: 'Sous-page', parentId: 'p1', position: 0, taskId: null, templateId: null },
     ],
   });
   assert.deepEqual(shape(tree.children[5]!), {

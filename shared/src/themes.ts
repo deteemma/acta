@@ -1,0 +1,216 @@
+// Thèmes du Parcours de l'initiative (spécification « thèmes », TH1 à TH11) :
+// les huit thèmes livrés avec ACTA, et ce que chacun contient. Fonctions pures,
+// utilisées par le web ; le mobile ne s'en sert pas.
+import { type Locale, pluralForm, translate } from './i18n.js';
+import { isOfferedPageTemplate, type PageTemplateDto } from './page-templates.js';
+
+/** Numéro d'un thème, dans l'ordre du Parcours (TH1). */
+export type ThemeNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+/** Sortes d'éléments qu'un thème liste et compte. */
+export const THEME_ELEMENT_KINDS = [
+  'action',
+  'stakeholder',
+  'question',
+  'need',
+  'risk',
+  'requirement',
+  'scenario',
+  'decision',
+  'changeRequest',
+  'epic',
+  'otherTicket',
+  'page',
+] as const;
+export type ThemeElementKind = (typeof THEME_ELEMENT_KINDS)[number];
+
+export interface ThemeDefinition {
+  number: ThemeNumber;
+  /** Tâches BABOK du thème : chacune n'appartient qu'à lui (TH4). */
+  taskIds: readonly string[];
+  /** Sortes d'éléments, dans l'ordre d'affichage (TH1). */
+  kinds: readonly ThemeElementKind[];
+}
+
+/** Les huit thèmes, dans l'ordre (TH1) ; leur nom est dans i18n.ts (`theme.name.{n}`). */
+export const JOURNEY_THEMES: readonly ThemeDefinition[] = [
+  { number: 1, taskIds: ['3.1', '3.3', '3.4'], kinds: ['action', 'page'] },
+  { number: 2, taskIds: ['3.2', '4.5'], kinds: ['stakeholder', 'action', 'page'] },
+  { number: 3, taskIds: ['4.1', '4.2', '4.3', '4.4'], kinds: ['question', 'action', 'page'] },
+  { number: 4, taskIds: ['6.1', '6.2', '6.3', '6.4'], kinds: ['need', 'risk', 'action', 'page'] },
+  { number: 5, taskIds: ['5.1', '5.2', '7.1', '7.4'], kinds: ['requirement', 'scenario', 'action', 'page'] },
+  {
+    number: 6,
+    taskIds: ['5.3', '5.4', '5.5', '7.2', '7.3'],
+    kinds: ['requirement', 'decision', 'changeRequest', 'action', 'page'],
+  },
+  { number: 7, taskIds: ['7.5', '7.6'], kinds: ['decision', 'action', 'page'] },
+  { number: 8, taskIds: ['3.5', '8.1', '8.2', '8.3', '8.4', '8.5'], kinds: ['action', 'page'] },
+];
+
+/** Thème d'une tâche BABOK ; null si elle n'est d'aucun thème (TH4). */
+export function themeOfTask(taskId: string | null | undefined): ThemeNumber | null {
+  return JOURNEY_THEMES.find((theme) => taskId != null && theme.taskIds.includes(taskId))?.number ?? null;
+}
+
+/** « Hors des thèmes » (TH7) : ce qui n'appartient à aucun des huit thèmes. */
+export const OUTSIDE_THEMES = 'outside';
+/** Où se range un élément : un thème, ou « Hors des thèmes ». */
+export type ThemePlace = ThemeNumber | typeof OUTSIDE_THEMES;
+
+/** Sortes d'éléments de « Hors des thèmes », dans l'ordre d'affichage (TH25). */
+export const OUTSIDE_THEMES_KINDS: readonly ThemeElementKind[] = ['epic', 'otherTicket', 'page'];
+
+/** Sorte d'élément d'un ticket : son type livré, ou « autre ticket » pour un type ajouté par l'administration. */
+export function themeElementKindOfTicketType(type: string): ThemeElementKind {
+  switch (type) {
+    case 'action':
+    case 'question':
+    case 'risk':
+    case 'decision':
+    case 'epic':
+      return type;
+    case 'change_request':
+      return 'changeRequest';
+    default:
+      return 'otherTicket';
+  }
+}
+
+/**
+ * Élément d'une initiative, tel que le module le lit pour le ranger : une action
+ * par sa tâche ; les autres objets par leur seule sorte.
+ */
+export type ThemeElement =
+  | { kind: 'action'; taskId: string }
+  /** Tâche et modèle reçus à la création de la page, figés ensuite (PageDto). */
+  | { kind: 'page'; taskId: string | null; templateId: string | null }
+  | { kind: Exclude<ThemeElementKind, 'action' | 'page'> };
+
+/** Modèle livré « Conception » (tâche 5.1, migration 0026) : seule exception, rangé au thème 7 (TH6, TH8). */
+export const DESIGN_PAGE_TEMPLATE_ID = '5f1e2d3c-0028-4a00-8000-000000000008';
+const DESIGN_THEME: ThemeNumber = 7;
+
+/** Thème d'un modèle de page, ou de la page qui en vient : celui de sa tâche, sauf « Conception ». */
+function themeOfTemplate(templateId: string | null, taskId: string | null): ThemeNumber | null {
+  return templateId === DESIGN_PAGE_TEMPLATE_ID ? DESIGN_THEME : themeOfTask(taskId);
+}
+
+/** Thèmes d'un élément (TH4 à TH7) ; un élément visible dans deux thèmes est le même, dans les deux. */
+export function themePlacesOf(element: ThemeElement): ThemePlace[] {
+  if (element.kind === 'action') {
+    const theme = themeOfTask(element.taskId);
+    return theme === null ? [] : [theme];
+  }
+  if (element.kind === 'page') return [themeOfTemplate(element.templateId, element.taskId) ?? OUTSIDE_THEMES];
+  if (OUTSIDE_THEMES_KINDS.includes(element.kind)) return [OUTSIDE_THEMES];
+  return JOURNEY_THEMES.filter((theme) => theme.kinds.includes(element.kind)).map((theme) => theme.number);
+}
+
+/**
+ * Ce que le module lit d'une initiative pour remplir ses thèmes : toutes ses
+ * listes, tickets ouverts et fermés compris (TH11). La tâche d'une action vient
+ * de la liste des actions ; celle d'une page, de la liste des pages (figée à sa création).
+ */
+export interface ThemeSourceData {
+  stakeholders: readonly { id: string }[];
+  needs: readonly { id: string }[];
+  requirements: readonly { id: string }[];
+  scenarios: readonly { id: string }[];
+  tickets: readonly { id: string; type: string }[];
+  actions: readonly { id: string; taskId: string }[];
+  pages: readonly { id: string; taskId: string | null; templateId: string | null }[];
+}
+
+type TicketItem<D extends ThemeSourceData> = D['tickets'][number];
+/** Élément listé pour chaque sorte : l'objet tel que l'initiative l'a fourni. */
+interface ThemeItems<D extends ThemeSourceData> {
+  action: TicketItem<D>;
+  stakeholder: D['stakeholders'][number];
+  question: TicketItem<D>;
+  need: D['needs'][number];
+  risk: TicketItem<D>;
+  requirement: D['requirements'][number];
+  scenario: D['scenarios'][number];
+  decision: TicketItem<D>;
+  changeRequest: TicketItem<D>;
+  epic: TicketItem<D>;
+  otherTicket: TicketItem<D>;
+  page: D['pages'][number];
+}
+
+/** Une sorte d'élément d'un thème, et ses éléments dans l'ordre de l'initiative. */
+export type ThemeGroup<D extends ThemeSourceData = ThemeSourceData> = {
+  [K in ThemeElementKind]: { kind: K; items: ThemeItems<D>[K][] };
+}[ThemeElementKind];
+
+/** Contenu d'un thème ou de « Hors des thèmes » : une liste par sorte, dans l'ordre d'affichage, vide comprise. */
+export interface ThemeContent<D extends ThemeSourceData = ThemeSourceData> {
+  place: ThemePlace;
+  groups: ThemeGroup<D>[];
+}
+
+/** Les huit thèmes puis « Hors des thèmes », avec leurs éléments, tous statuts confondus (TH10, TH11). */
+export function themeContents<D extends ThemeSourceData>(data: D): ThemeContent<D>[] {
+  const taskOfAction = new Map(data.actions.map((action) => [action.id, action.taskId]));
+  const isIn = (place: ThemePlace, element: ThemeElement) => themePlacesOf(element).includes(place);
+  const ticketsIn = (place: ThemePlace, kind: ThemeElementKind) =>
+    data.tickets.filter((ticket) => {
+      if (themeElementKindOfTicketType(ticket.type) !== kind) return false;
+      if (kind !== 'action') return true;
+      const taskId = taskOfAction.get(ticket.id);
+      return taskId !== undefined && isIn(place, { kind: 'action', taskId });
+    });
+  const group = (place: ThemePlace, kind: ThemeElementKind): ThemeGroup<D> => {
+    switch (kind) {
+      case 'stakeholder':
+        return { kind, items: [...data.stakeholders] };
+      case 'need':
+        return { kind, items: [...data.needs] };
+      case 'requirement':
+        return { kind, items: [...data.requirements] };
+      case 'scenario':
+        return { kind, items: [...data.scenarios] };
+      case 'page':
+        return { kind, items: data.pages.filter((page) => isIn(place, { kind: 'page', ...page })) };
+      default:
+        return { kind, items: ticketsIn(place, kind) };
+    }
+  };
+  const places: { place: ThemePlace; kinds: readonly ThemeElementKind[] }[] = [
+    ...JOURNEY_THEMES.map((theme) => ({ place: theme.number, kinds: theme.kinds })),
+    { place: OUTSIDE_THEMES, kinds: OUTSIDE_THEMES_KINDS },
+  ];
+  return places.map(({ place, kinds }) => ({ place, groups: kinds.map((kind) => group(place, kind)) }));
+}
+
+/** Un thème est utilisé dès qu'il contient un élément, quel qu'en soit le statut (TH10). */
+export const isThemeUsed = (content: Pick<ThemeContent, 'groups'>): boolean =>
+  content.groups.some((group) => group.items.length > 0);
+
+/** Nom d'un thème, ou de « Hors des thèmes », dans la langue de l'interface (TH1). */
+export const themeName = (locale: Locale, place: ThemePlace): string => translate(locale, `theme.name.${place}`);
+
+/**
+ * Nombres d'un thème (TH11, TH42) : un par sorte non vide, dans l'ordre d'affichage
+ * du thème, ex. « 6 parties prenantes · 4 actions · 1 page » ; vide pour un thème non utilisé.
+ */
+export function themeCountsLabel(locale: Locale, content: Pick<ThemeContent, 'groups'>): string {
+  return content.groups
+    .filter((group) => group.items.length > 0)
+    .map(({ kind, items }) =>
+      translate(locale, `theme.count.${kind}.${pluralForm(locale, items.length)}`, { count: items.length }),
+    )
+    .join(' · ');
+}
+
+/**
+ * Modèles proposés dans un thème (TH8) : les modèles actifs dont la tâche est du
+ * thème, livrés ou ajoutés ; « Conception » au thème 7. Aucun n'est obligatoire.
+ */
+export function suggestedPageTemplates<T extends Pick<PageTemplateDto, 'id' | 'taskId' | 'active'>>(
+  theme: ThemeNumber,
+  templates: readonly T[],
+): T[] {
+  return templates.filter((t) => isOfferedPageTemplate(t) && themeOfTemplate(t.id, t.taskId) === theme);
+}

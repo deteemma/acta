@@ -79,6 +79,14 @@ await check('modifier la page ne change ni son modèle ni sa tâche', async () =
   assert.equal(r.status, 200);
   assert.deepEqual([r.body.template, r.body.taskId], [{ id: approach.id, name: approach.name.fr }, '3.1']);
 });
+await check('la liste des pages donne la tâche et le modèle reçus à la création, sans lire chaque page (thèmes, TH6)', async () => {
+  const r = await call(chloe, 'GET', pages());
+  assert.equal(r.status, 200);
+  const byTitle = (title) => r.body.find((p) => p.title === title);
+  assert.deepEqual([byTitle('Approche révisée').taskId, byTitle('Approche révisée').templateId], ['3.1', approach.id]);
+  assert.deepEqual([byTitle('État actuel').taskId, byTitle('État actuel').templateId], ['6.1', current.id]);
+  assert.deepEqual([byTitle('Vide').taskId, byTitle('Vide').templateId], [null, null]);
+});
 await check('modèle inconnu : 400 unknownPageTemplate ; langue inconnue : 400', async () => {
   const r = await call(bruno, 'POST', pages(), { title: 'Non', template: { id: unknownId, locale: 'fr' } });
   assert.deepEqual([r.status, r.body.refusal], [400, 'unknownPageTemplate']);
