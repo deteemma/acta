@@ -1,6 +1,7 @@
-// Tableau de bord de l'initiative (ticket 12 ; nœud de l'arborescence, ADR-0021) :
-// onglet Tâches BABOK, les actions par domaine de connaissance puis par tâche du
-// BABOK ; onglet Actions suggérées. Règles dans @app/shared (dashboard.ts).
+// Tableau de bord de l'initiative (ticket 12), devenu deux onglets du Parcours
+// (ADR-0033) : onglet Tâches BABOK, les actions par domaine de connaissance puis
+// par tâche du BABOK ; l'onglet Actions suggérées est dans suggested-actions.tsx.
+// Règles dans @app/shared (dashboard.ts).
 import { type ActionDto, type BabokDto, initiativeDashboard } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { ActionList, StatusLabel } from './actions';

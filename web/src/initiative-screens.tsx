@@ -1,5 +1,5 @@
 // Écrans de données d'une initiative (ADR-0021, N11) : l'initiative elle-même
-// (Aperçu, Membres, Désignations, Paramètres), son tableau de bord, son équipe,
+// (Aperçu, Membres, Désignations, Paramètres), son Parcours, son équipe,
 // les listes des branches, les parties prenantes, les besoins, les exigences,
 // les tickets et les pages. Les fiches gardent leurs champs, droits et contrôles : seul leur
 // conteneur change.
@@ -8,8 +8,8 @@ import {
   type BabokDto,
   can,
   canCreateActionIn,
-  DASHBOARD_TABS,
   INITIATIVE_TABS,
+  JOURNEY_TABS,
   requestsOnInitiative,
   requestsOnRequirement,
   type InitiativeDto,
@@ -49,6 +49,7 @@ import { ErrorMessage, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDate, InitiativeCode, InitiativeDetails, InitiativeForm, MemberDetails, OwnerActions } from './initiative-sheet';
 import type { InitiativeData } from './initiative-tree';
+import { JourneyThemes, ThemeScreen } from './journey-screen';
 import { canEditNeeds, NeedLinks, NeedList, NeedRequirements, NeedSheet, requirementsOfNeed } from './need-screen';
 import { useDialogs } from './dialogs';
 import {
@@ -161,7 +162,7 @@ export function InitiativeDataScreen({
   const askAssistant = assistantInstalled && <AskAssistantButton initiativeId={initiativeId} pages={data.pages} />;
 
   const common = { crumbs, onCrumb: onSelectNode };
-  // Tableau de bord, équipe et branches : « Initiative CRM », puis le libellé du nœud.
+  // Parcours, équipe et branches : « Initiative CRM », puis le libellé du nœud.
   const inInitiative = { ...common, kind: t('initiative.kicker'), reference: initiative.code, badges: archivedBadge };
 
   switch (screen.kind) {
@@ -244,17 +245,22 @@ export function InitiativeDataScreen({
           <AssistantThread data={data} requests={allAssistantRequests} />
         </DataScreen>
       );
-    case 'dashboard':
+    case 'journey':
+      // Parcours (TH13, TH14) : hors de l'arborescence, sous l'initiative ; les deux
+      // derniers onglets reprennent le tableau de bord (TH17, ADR-0033).
       return (
         <DataScreen
           {...inInitiative}
-          title={t('tree.dashboard')}
+          crumbs={[tree]}
+          title={t('journey.title')}
           actions={askAssistant}
-          tabs={tabsOf(DASHBOARD_TABS, 'dashboardTab')}
+          tabs={tabsOf(JOURNEY_TABS, 'journeyTab')}
           tab={screen.tab}
           onTab={(tab) => onNavigate({ ...screen, tab })}
         >
-          {!babok ? (
+          {screen.tab === 'themes' ? (
+            <JourneyThemes data={data} onOpenTheme={(theme) => onNavigate({ kind: 'theme', initiativeId, theme })} />
+          ) : !babok ? (
             <p>{t('common.loading')}</p>
           ) : screen.tab === 'tasks' ? (
             <DashboardTasks initiativeId={initiativeId} babok={babok} actionsVersion={actionsVersion} />
@@ -272,6 +278,16 @@ export function InitiativeDataScreen({
             </div>
           )}
         </DataScreen>
+      );
+    case 'theme':
+      // Page provisoire d'un thème : son écran arrive au ticket 11 de la carte « thèmes ».
+      return (
+        <ThemeScreen
+          data={data}
+          place={screen.theme}
+          onInitiative={() => onSelectNode(tree)}
+          onJourney={() => onNavigate({ kind: 'journey', initiativeId, tab: 'themes' })}
+        />
       );
     case 'team':
       return (

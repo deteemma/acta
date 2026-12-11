@@ -3176,3 +3176,80 @@ details.ticket-type h5 {
   color: var(--muted);
   font-size: var(--text-small);
 }
+
+/* Parcours de l'initiative (spécification « thèmes », TH13 à TH15 ; maquette du ticket 04, variante B). */
+.journey-entry {
+  align-items: center;
+  margin-top: var(--space-2);
+}
+.journey-themes {
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.journey-themes li {
+  position: relative;
+}
+/* Le fil qui relie les thèmes : un ordre conseillé, pas un avancement (TH3, TH12). */
+.journey-themes li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 2rem;
+  bottom: -1rem;
+  left: calc(var(--space-3) + 0.875rem);
+  width: 1px;
+  background: var(--border);
+}
+.journey-theme {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+.journey-theme:hover,
+.journey-theme:focus-visible {
+  background: var(--accent-soft);
+}
+/* Numéro au trait : thème non utilisé ; plein : thème utilisé (TH15). */
+.theme-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.theme-number.is-used {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.theme-counts {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.journey-outside {
+  max-width: 40rem;
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+}

@@ -6,6 +6,7 @@
 // Alt + flèches la déplace au clavier.
 import {
   acceptsScenarios,
+  type ActionDto,
   buildInitiativeTree,
   type InitiativeDto,
   type InitiativeMemberDto,
@@ -41,9 +42,13 @@ export interface InitiativeData {
   stakeholders: StakeholderDto[];
   needs: NeedDto[];
   requirements: RequirementDto[];
+  /** Scénarios des exigences de solution fonctionnelle. */
+  scenarios: ScenarioDto[];
   /** Tous les tickets, ouverts et fermés ; l'arborescence ne montre que les ouverts (N8). */
   tickets: TicketRow[];
   pages: PageRow[];
+  /** Toutes les actions, ouvertes et fermées, avec leur tâche : leur thème (TH4). */
+  actions: ActionDto[];
   tree: InitiativeTreeNode;
 }
 
@@ -83,8 +88,10 @@ export function useInitiativeData(initiativeId: string | null, version: string) 
         stakeholders: shown.lists.stakeholders,
         needs: shown.lists.needs,
         requirements: shown.lists.requirements,
+        scenarios: shown.lists.scenarios,
         tickets: shown.lists.tickets,
         pages: shown.lists.pages,
+        actions: shown.lists.actions,
         tree: buildInitiativeTree({ ...shown.lists, initiative: shown.initiative, ticketTypes, memberCount: shown.members.length }),
       },
     [shown, ticketTypes],
@@ -96,7 +103,7 @@ export function useInitiativeData(initiativeId: string | null, version: string) 
 }
 
 async function loadInitiative(id: string) {
-  const [initiative, members, designations, stakeholders, needs, requirements, tickets, pages] = await Promise.all([
+  const [initiative, members, designations, stakeholders, needs, requirements, tickets, pages, actions] = await Promise.all([
     api.getInitiative(id),
     api.listMembers(id),
     api.listOwnerDesignations(id),
@@ -105,6 +112,8 @@ async function loadInitiative(id: string) {
     api.listRequirements(id),
     api.listTickets(id),
     api.listPages(id),
+    // Tâche de chaque action, pour les thèmes du Parcours (TH4).
+    api.listActions(id),
   ]);
   // Une lecture par exigence qui porte des scénarios, pour leur ordre (N6).
   const scenarioLists = await Promise.all(
@@ -114,13 +123,12 @@ async function loadInitiative(id: string) {
     initiative,
     members,
     designations,
-    lists: { stakeholders, needs, requirements, scenarios: scenarioLists.flat(), tickets, pages },
+    lists: { stakeholders, needs, requirements, scenarios: scenarioLists.flat(), tickets, pages, actions },
   };
 }
 
-/** Libellé d'un nœud fixe (branche, tableau de bord, équipe). */
+/** Libellé d'un nœud fixe (branche, équipe). */
 const FIXED_LABELS: Record<string, MessageKey> = {
-  dashboard: 'tree.dashboard',
   team: 'tree.team',
   noEpic: 'tree.noEpic',
   'branch:stakeholders': 'tree.stakeholders',
@@ -144,8 +152,6 @@ export function nodeDestination(initiativeId: string, ref: TreeNodeRef): Screen 
   switch (ref.kind) {
     case 'initiative':
       return { kind: 'initiative', initiativeId, tab: 'overview' };
-    case 'dashboard':
-      return { kind: 'dashboard', initiativeId, tab: 'tasks' };
     case 'team':
       return { kind: 'team', initiativeId, tab: 'members' };
     case 'branch':

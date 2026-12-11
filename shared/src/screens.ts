@@ -6,6 +6,7 @@
 // encore dans leur panneau, sans adresse.
 // Un scénario n'a pas d'écran propre : son adresse ouvre l'onglet Scénarios de
 // son exigence, le scénario mis en évidence (N16).
+import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemePlace } from './themes.js';
 
 /**
  * Onglets de l'initiative (N11) ; le premier est celui de l'adresse nue.
@@ -13,9 +14,12 @@
  */
 export const INITIATIVE_TABS = ['overview', 'members', 'designations', 'settings', 'assistant'] as const;
 export type InitiativeTab = (typeof INITIATIVE_TABS)[number];
-/** Onglets du tableau de bord : Tâches BABOK, Actions suggérées. */
-export const DASHBOARD_TABS = ['tasks', 'suggested'] as const;
-export type DashboardTab = (typeof DASHBOARD_TABS)[number];
+/**
+ * Onglets du Parcours (TH14, ADR-0033) : Thèmes, puis Tâches BABOK et Actions
+ * suggérées, les deux onglets de l'ancien tableau de bord.
+ */
+export const JOURNEY_TABS = ['themes', 'tasks', 'suggested'] as const;
+export type JourneyTab = (typeof JOURNEY_TABS)[number];
 /** Onglets de l'équipe : Membres, Désignations. */
 export const TEAM_TABS = ['members', 'designations'] as const;
 export type TeamTab = (typeof TEAM_TABS)[number];
@@ -95,7 +99,10 @@ export type Screen =
    * entrée « Assistant » en bas de la colonne de gauche, hors de l'arborescence.
    */
   | { kind: 'assistantThread'; initiativeId: string }
-  | { kind: 'dashboard'; initiativeId: string; tab: DashboardTab }
+  /** Parcours, écran d'accueil de l'initiative (TH13) ; hors de l'arborescence, au-dessus d'elle. */
+  | { kind: 'journey'; initiativeId: string; tab: JourneyTab }
+  /** Un des huit thèmes, ou « Hors des thèmes » (TH14). */
+  | { kind: 'theme'; initiativeId: string; theme: ThemePlace }
   | { kind: 'team'; initiativeId: string; tab: TeamTab }
   /** Membre de l'équipe, par l'identifiant de son compte. */
   | { kind: 'member'; initiativeId: string; userId: string }
@@ -124,6 +131,18 @@ const ID = new RegExp(`^${UUID}$`, 'i');
 const INITIATIVE_PATH = new RegExp(`^/initiatives/(${UUID})((?:/[^/]+)*)/?$`, 'i');
 /** Segment du fil de l'assistant, distinct de l'onglet « Assistant » de l'initiative. */
 const ASSISTANT_THREAD = 'assistant-thread';
+/** Segments du Parcours et de ses thèmes. */
+const JOURNEY = 'journey';
+const THEMES = 'themes';
+/** Ancien nœud Tableau de bord (ADR-0033) : son adresse nue était l'onglet Tâches BABOK. */
+const OLD_DASHBOARD = 'dashboard';
+const OLD_DASHBOARD_TABS = ['tasks', 'suggested'] as const;
+
+/** Thème d'un segment d'adresse : son numéro, ou « Hors des thèmes » ; null s'il n'existe pas. */
+function readThemePlace(segment: string): ThemePlace | null {
+  if (segment === OUTSIDE_THEMES) return OUTSIDE_THEMES;
+  return JOURNEY_THEMES.find((theme) => String(theme.number) === segment)?.number ?? null;
+}
 /** Segment de l'ajout d'un modèle de page. */
 const NEW_TEMPLATE = 'new';
 /** Identifiant d'un élément du référentiel : sa section, précédée de « ae- » pour l'Extension Agile. */
@@ -153,8 +172,10 @@ export function screenPath(screen: Screen): string {
       return base + tabSegment(INITIATIVE_TABS, screen.tab);
     case 'assistantThread':
       return `${base}/${ASSISTANT_THREAD}`;
-    case 'dashboard':
-      return `${base}/dashboard${tabSegment(DASHBOARD_TABS, screen.tab)}`;
+    case 'journey':
+      return `${base}/${JOURNEY}${tabSegment(JOURNEY_TABS, screen.tab)}`;
+    case 'theme':
+      return `${base}/${JOURNEY}/${THEMES}/${screen.theme}`;
     case 'team':
       return `${base}/team${tabSegment(TEAM_TABS, screen.tab)}`;
     case 'member':
@@ -228,9 +249,19 @@ function parseInitiativePath(path: string): Screen | null {
   switch (first) {
     case ASSISTANT_THREAD:
       return rest.length === 0 ? { kind: 'assistantThread', initiativeId } : null;
-    case 'dashboard': {
-      const tab = readTab(DASHBOARD_TABS, rest);
-      return tab && { kind: 'dashboard', initiativeId, tab };
+    case JOURNEY: {
+      const [tabName, place, ...extra] = rest;
+      if (tabName === THEMES && place !== undefined) {
+        const theme = readThemePlace(place);
+        return theme !== null && extra.length === 0 ? { kind: 'theme', initiativeId, theme } : null;
+      }
+      const tab = readTab(JOURNEY_TABS, rest);
+      return tab && { kind: 'journey', initiativeId, tab };
+    }
+    case OLD_DASHBOARD: {
+      // Ancienne adresse du tableau de bord : l'onglet correspondant du Parcours (TH18).
+      const tab = readTab(OLD_DASHBOARD_TABS, rest);
+      return tab && { kind: 'journey', initiativeId, tab };
     }
     case 'team': {
       const [tabName, userId, ...extra] = rest;

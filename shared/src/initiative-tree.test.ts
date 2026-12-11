@@ -35,6 +35,9 @@ const EMPTY: InitiativeTreeData = {
   memberCount: 1,
 };
 
+/** Branche de la racine, par sa clé. */
+const branch = (tree: InitiativeTreeNode, key: string) => tree.children.find((c) => c.key === key)!;
+
 /** Clés et nombres, pour comparer l'arbre à un modèle écrit à la main. */
 const shape = (node: InitiativeTreeNode): unknown => ({
   key: node.key,
@@ -51,8 +54,8 @@ test('la racine est l’initiative ; ses branches viennent dans l’ordre N5, ch
   assert.equal(tree.title, 'Refonte CRM');
   assert.deepEqual(
     tree.children.map((c) => [c.key, c.count]),
+    // Le Tableau de bord n'en fait plus partie : il est devenu des onglets du Parcours (ADR-0033).
     [
-      ['dashboard', null],
       ['branch:stakeholders', 0],
       ['branch:needs', 0],
       ['branch:requirements', 0],
@@ -77,7 +80,7 @@ test('les exigences s’imbriquent sous leur parente, leurs scénarios sous elle
       { id: 's1', requirementId: 'r2', reference: 'CRM-SC-001', title: 'Premier' },
     ],
   });
-  assert.deepEqual(shape(tree.children[3]!), {
+  assert.deepEqual(shape(branch(tree, 'branch:requirements')), {
     key: 'branch:requirements',
     count: 3,
     children: [
@@ -114,7 +117,7 @@ test('seuls les tickets ouverts figurent, par Epic puis « Sans Epic » ; un Epi
       ticket('t4', 'risk', 'open'),
     ],
   });
-  assert.deepEqual(shape(tree.children[4]!), {
+  assert.deepEqual(shape(branch(tree, 'branch:tickets')), {
     key: 'branch:tickets',
     count: 4,
     children: [
@@ -140,7 +143,7 @@ test('les pages suivent leurs sous-pages, dans leur ordre de rangement', () => {
       { id: 'p3', reference: 'CRM-PA-003', title: 'Sous-page', parentId: 'p1', position: 0, taskId: null, templateId: null },
     ],
   });
-  assert.deepEqual(shape(tree.children[5]!), {
+  assert.deepEqual(shape(branch(tree, 'branch:pages')), {
     key: 'branch:pages',
     count: 3,
     children: [
@@ -156,12 +159,12 @@ test('parties prenantes et besoins, dans l’ordre reçu', () => {
     stakeholders: [{ id: 'sh1', name: 'Direction' }],
     needs: [{ id: 'n1', reference: 'CRM-BE-001', title: 'Suivre les clients' }],
   });
-  assert.deepEqual(shape(tree.children[1]!), {
+  assert.deepEqual(shape(branch(tree, 'branch:stakeholders')), {
     key: 'branch:stakeholders',
     count: 1,
     children: [{ key: 'stakeholder:sh1', title: 'Direction' }],
   });
-  assert.deepEqual(shape(tree.children[2]!), {
+  assert.deepEqual(shape(branch(tree, 'branch:needs')), {
     key: 'branch:needs',
     count: 1,
     children: [{ key: 'need:n1', reference: 'BE-001', title: 'Suivre les clients' }],
@@ -189,7 +192,9 @@ test('chaque écran d’une initiative désigne son nœud ; « Mes actions » n�
   // Le fil de l'assistant est hors de l'arborescence, en bas de la colonne de gauche (AS22).
   assert.equal(screenNodeKey({ kind: 'assistantThread', initiativeId }), null);
   assert.equal(screenNodeKey({ kind: 'initiative', initiativeId, tab: 'members' }), 'initiative');
-  assert.equal(screenNodeKey({ kind: 'dashboard', initiativeId, tab: 'tasks' }), 'dashboard');
+  // Le Parcours et ses thèmes sont hors de l'arborescence, au-dessus d'elle (TH13).
+  assert.equal(screenNodeKey({ kind: 'journey', initiativeId, tab: 'tasks' }), null);
+  assert.equal(screenNodeKey({ kind: 'theme', initiativeId, theme: 3 }), null);
   assert.equal(screenNodeKey({ kind: 'team', initiativeId, tab: 'designations' }), 'team');
   assert.equal(screenNodeKey({ kind: 'stakeholders', initiativeId, tab: 'matrix' }), 'branch:stakeholders');
   assert.equal(screenNodeKey({ kind: 'tickets', initiativeId }), 'branch:tickets');

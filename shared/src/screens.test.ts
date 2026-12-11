@@ -75,10 +75,54 @@ test('le fil de l’assistant de l’initiative a son adresse, distincte de l’
   assert.equal(screenInitiativeId({ kind: 'assistantThread', initiativeId: ID }), ID);
 });
 
-test('le tableau de bord, l’équipe et les branches ont leur adresse, onglets compris', () => {
+test('le Parcours a son adresse, et chacun de ses onglets ; « Thèmes » est celui de l’adresse nue (TH14)', () => {
   const cases = [
-    [{ kind: 'dashboard', initiativeId: ID, tab: 'tasks' }, `/initiatives/${ID}/dashboard`],
-    [{ kind: 'dashboard', initiativeId: ID, tab: 'suggested' }, `/initiatives/${ID}/dashboard/suggested`],
+    [{ kind: 'journey', initiativeId: ID, tab: 'themes' }, `/initiatives/${ID}/journey`],
+    [{ kind: 'journey', initiativeId: ID, tab: 'tasks' }, `/initiatives/${ID}/journey/tasks`],
+    [{ kind: 'journey', initiativeId: ID, tab: 'suggested' }, `/initiatives/${ID}/journey/suggested`],
+  ] as const;
+  for (const [screen, path] of cases) {
+    assert.equal(screenPath(screen), path);
+    assert.deepEqual(parseScreenPath(path), screen, path);
+  }
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/journey/themes`), { kind: 'journey', initiativeId: ID, tab: 'themes' });
+  assert.equal(screenInitiativeId({ kind: 'journey', initiativeId: ID, tab: 'themes' }), ID);
+});
+
+test('chaque thème et « Hors des thèmes » ont leur adresse (TH14)', () => {
+  const cases = [
+    [{ kind: 'theme', initiativeId: ID, theme: 1 }, `/initiatives/${ID}/journey/themes/1`],
+    [{ kind: 'theme', initiativeId: ID, theme: 8 }, `/initiatives/${ID}/journey/themes/8`],
+    [{ kind: 'theme', initiativeId: ID, theme: 'outside' }, `/initiatives/${ID}/journey/themes/outside`],
+  ] as const;
+  for (const [screen, path] of cases) {
+    assert.equal(screenPath(screen), path);
+    assert.deepEqual(parseScreenPath(path), screen, path);
+  }
+  assert.equal(sameScreen({ kind: 'theme', initiativeId: ID, theme: 2 }, { kind: 'theme', initiativeId: ID, theme: 3 }), false);
+  for (const path of [
+    `/initiatives/${ID}/journey/themes/0`,
+    `/initiatives/${ID}/journey/themes/9`,
+    `/initiatives/${ID}/journey/themes/inconnu`,
+    `/initiatives/${ID}/journey/themes/3/x`,
+    `/initiatives/${ID}/journey/inconnu`,
+  ]) {
+    assert.deepEqual(parseScreenPath(path), { kind: 'myActions' }, path);
+  }
+});
+
+test('une ancienne adresse du tableau de bord ouvre l’onglet correspondant du Parcours (TH18)', () => {
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/dashboard`), { kind: 'journey', initiativeId: ID, tab: 'tasks' });
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/dashboard/`), { kind: 'journey', initiativeId: ID, tab: 'tasks' });
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/dashboard/tasks`), { kind: 'journey', initiativeId: ID, tab: 'tasks' });
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/dashboard/suggested`), { kind: 'journey', initiativeId: ID, tab: 'suggested' });
+  // L'adresse affichée devient celle du Parcours.
+  assert.equal(screenPath(parseScreenPath(`/initiatives/${ID}/dashboard/suggested`)), `/initiatives/${ID}/journey/suggested`);
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/dashboard/inconnu`), { kind: 'myActions' });
+});
+
+test('l’équipe et les branches ont leur adresse, onglets compris', () => {
+  const cases = [
     [{ kind: 'team', initiativeId: ID, tab: 'members' }, `/initiatives/${ID}/team`],
     [{ kind: 'team', initiativeId: ID, tab: 'designations' }, `/initiatives/${ID}/team/designations`],
     [{ kind: 'stakeholders', initiativeId: ID, tab: 'matrix' }, `/initiatives/${ID}/stakeholders/matrix`],

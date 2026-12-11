@@ -11,7 +11,7 @@ import {
   screenNodeKey,
 } from '@app/shared';
 import type { User } from 'oidc-client-ts';
-import { BookOpen, ListChecks, LogOut, MessagesSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react';
+import { BookOpen, ListChecks, LogOut, MessagesSquare, PanelLeft, Plus, Route, Search, Settings2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CreateActionDialog } from './actions';
 import { PendingCount, usePendingAccessRequests } from './admin-access-requests';
@@ -390,7 +390,8 @@ function Shell({ user }: { user: User }) {
                     disabled={!initiatives || initiatives.length === 0}
                     onChange={(e) => {
                       setTreeOpen(false);
-                      void goTo({ kind: 'initiative', initiativeId: e.target.value, tab: 'overview' });
+                      // Le Parcours, écran d'accueil de l'initiative (TH13).
+                      void goTo({ kind: 'journey', initiativeId: e.target.value, tab: 'themes' });
                     }}
                   >
                     {!shownId && <option value="">{t('initiatives.title')}</option>}
@@ -424,6 +425,21 @@ function Shell({ user }: { user: User }) {
                     void goTo({ kind: 'assistantThread', initiativeId: shownId });
                   }}
                 />
+              )}
+              {/* Parcours (TH13) : au-dessus de l'arborescence, hors de celle-ci. */}
+              {shownId && (
+                <button
+                  type="button"
+                  className="nav-item journey-entry"
+                  aria-current={screenInitiative === shownId && (screen.kind === 'journey' || screen.kind === 'theme') ? 'page' : undefined}
+                  onClick={() => {
+                    setTreeOpen(false);
+                    void goTo({ kind: 'journey', initiativeId: shownId, tab: 'themes' });
+                  }}
+                >
+                  <Route />
+                  {t('journey.title')}
+                </button>
               )}
               <div className="tree-scroll">
                 {initiatives?.length === 0 && (
@@ -757,6 +773,11 @@ function screenElementKey(screen: Screen): string {
       return `${screen.initiativeId}:member:${screen.userId}`;
     case 'assistantThread':
       return `${screen.initiativeId}:assistantThread`;
+    // Hors de l'arborescence (TH13) : le Parcours, et chaque thème à part.
+    case 'journey':
+      return `${screen.initiativeId}:journey`;
+    case 'theme':
+      return `${screen.initiativeId}:theme:${screen.theme}`;
     default:
       return `${screen.initiativeId}:${screenNodeKey(screen)}`;
   }

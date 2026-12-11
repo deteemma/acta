@@ -14,7 +14,6 @@ export type TreeBranch = (typeof TREE_BRANCHES)[number];
 /** Ce que désigne un nœud ; sa clé, unique dans l'arbre, en découle. */
 export type TreeNodeRef =
   | { kind: 'initiative' }
-  | { kind: 'dashboard' }
   | { kind: 'team' }
   | { kind: 'branch'; branch: TreeBranch }
   /** Tickets ouverts sans Epic ouvert. */
@@ -51,7 +50,6 @@ export interface InitiativeTreeData {
 export function treeNodeKey(ref: TreeNodeRef): string {
   switch (ref.kind) {
     case 'initiative':
-    case 'dashboard':
     case 'team':
     case 'noEpic':
       return ref.kind;
@@ -137,8 +135,8 @@ export function buildInitiativeTree(data: InitiativeTreeData): InitiativeTreeNod
     {
       reference: data.initiative.code,
       title: data.initiative.name,
+      // Branches de l'ADR-0033, point 3 : le Tableau de bord est devenu des onglets du Parcours.
       children: [
-        node({ kind: 'dashboard' }),
         node(
           { kind: 'branch', branch: 'stakeholders' },
           {
@@ -182,9 +180,10 @@ export function screenNodeKey(screen: Screen): string | null {
     case 'admin':
     case 'pageTemplate':
     case 'assistantThread': // Hors de l'arborescence, en bas de la colonne de gauche (AS22).
+    case 'journey': // Hors de l'arborescence, au-dessus d'elle (TH13).
+    case 'theme':
       return null;
     case 'initiative':
-    case 'dashboard':
     case 'team':
       return treeNodeKey({ kind: screen.kind });
     case 'member':
