@@ -1,7 +1,7 @@
 # Approche d'analyse et Extension Agile visibles dans l'initiative
 
 Type: prototype
-Status: open
+Status: claimed
 Label: wayfinder:prototype
 Blocked by: 06
 
