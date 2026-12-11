@@ -1,6 +1,6 @@
 # Spécification — Le Parcours par thèmes sur le web
 
-**Status:** ready-for-agent (validée par la responsable fonctionnelle le 11.12.2026, telle quelle ; découpage en tickets à proposer)
+**Status:** ready-for-agent (validée par la responsable fonctionnelle le 11.12.2026, telle quelle ; découpée en tickets 08 à 16, découpage validé le même jour)
 
 Cadré avec la responsable fonctionnelle du 10 au 11.12.2026 ([carte](map.md)) :
 - [ticket 01 — Liste des thèmes et leur contenu](issues/01-liste-des-themes.md) ;
@@ -243,7 +243,7 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 
 ## Tickets
 
-Découpage proposé le 11.12.2026, à valider par la responsable. Les tickets 08 et 10 sont indépendants ; puis 09 ; puis 11 et 14 ; puis 12, 13 et 15 ; enfin 16.
+Découpage validé par la responsable le 11.12.2026. Les tickets 08 et 10 sont indépendants ; puis 09 ; puis 11 et 14 ; puis 12, 13 et 15 ; enfin 16.
 
 | Ticket | Règles | Bloqué par |
 |---|---|---|
