@@ -84,7 +84,7 @@ Les règles portent le préfixe **TH**. Les textes, en français et en anglais, 
 
 - **TH9** — Un thème **n'a pas d'état** : ni « En cours », ni « Fait », ni « Non concerné » ; personne n'a rien à déclarer.
 - **TH10** — Un thème est **utilisé** dès qu'il contient au moins un élément (TH4 à TH6), quel qu'en soit le statut ; il redevient non utilisé si le dernier disparaît. La fiche de l'initiative et l'Équipe ne comptent pas. Un thème non utilisé reste visible et ouvert, sans alerte. Les initiatives existantes n'ont rien à faire : leurs thèmes apparaissent utilisés ou non d'après leur contenu.
-- **TH11** — Un thème affiche **un nombre par sorte d'élément**, tous statuts confondus, tickets fermés compris (ex. « 4 actions · 6 parties prenantes · 1 page »), seulement pour les sortes non vides. Ce nombre est toujours égal à la liste de l'écran du thème. Un élément visible dans deux thèmes est compté dans les deux.
+- **TH11** — Un thème affiche **un nombre par sorte d'élément**, tous statuts confondus, tickets fermés compris (ex., au thème 2, « 6 parties prenantes · 4 actions · 1 page » : dans l’ordre des sortes du thème, TH1, confirmé le 11.12.2026), seulement pour les sortes non vides. Ce nombre est toujours égal à la liste de l'écran du thème. Un élément visible dans deux thèmes est compté dans les deux.
 - **TH12** — **Aucune vue d'ensemble chiffrée** : ni pourcentage, ni barre de progression, ni « 5 thèmes sur 8 ». Les chiffres portent sur toute l'initiative, pas sur le travail de chacun.
 
 ### Le Parcours, écran d'accueil de l'initiative (ticket 04)

@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 11.12.2026)
 
 Règles : [spécification](../spec.md) TH1 à TH8, TH10, TH11, TH42 (nombres) ; décisions d'implémentation « Module commun des thèmes » et « Données ».
 
@@ -15,10 +15,12 @@ Règles : [spécification](../spec.md) TH1 à TH8, TH10, TH11, TH42 (nombres) ; 
 - [x] Epics et tickets d'un type ajouté par l'administration hors des thèmes (TH7).
 - [x] Modèles proposés d'un thème : actifs, de tâche du thème, « Conception » au thème 7 (TH8).
 - [x] Éléments d'un thème par sorte, tous statuts confondus, tickets fermés compris ; thème utilisé ou non ; fiche et Équipe non comptées (TH10, TH11).
-- [x] Libellé des nombres (« 4 actions · 6 parties prenantes · 1 page »), sortes non vides seulement, singulier et pluriel en français et en anglais (TH42).
+- [x] Libellé des nombres (« 6 parties prenantes · 4 actions · 1 page », dans l’ordre des sortes du thème), sortes non vides seulement, singulier et pluriel en français et en anglais (TH42).
 - [x] API : la liste des pages de l'initiative renvoie, pour chaque page, sa tâche et son modèle d'origine (champs figés à la création) ; aucune autre règle ne change.
 - [x] Tests unitaires : cas listés dans « Décisions de test » de la spécification (module commun des thèmes).
 
 ## Commentaires
 
 **11.12.2026 — réalisation (Claude).** Module `shared/src/themes.ts` et liste des pages avec `taskId` et `templateId` (commits 434f151 et suivant). Question ouverte pour la responsable : l'ordre des nombres. Le code suit l'ordre d'affichage du thème (TH1), comme la maquette validée et la liste de l'écran (TH11 : « Ce nombre est toujours égal à la liste de l'écran du thème ») ; au thème 2, cela donne « 6 parties prenantes · 4 actions · 1 page », alors que l'exemple de TH11 et de ce ticket écrit « 4 actions · 6 parties prenantes · 1 page ». À confirmer, ou à changer pour un ordre fixe (actions d'abord).
+
+**11.12.2026 — validation (responsable).** Ordre d’affichage des nombres confirmé (ordre des sortes du thème, TH1) ; exemple de TH11 corrigé en conséquence. Ticket validé.
