@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 11.12.2026)
 
 Règles : [spécification](../spec.md) TH20 (repli), TH32 (interrupteur), TH39 ; décision d'implémentation « Réglages de la personne » ; cas limite « Valeur absente ».
 
@@ -12,3 +12,7 @@ Règles : [spécification](../spec.md) TH20 (repli), TH32 (interrupteur), TH39 ;
 - [x] API « moi » : lecture des deux réglages, modification de l'un ou de l'autre par l'utilisateur lui-même ; schéma commun dans `@app/shared`.
 - [x] Ajout sans rien retirer : un APK existant n'est pas touché (TH39).
 - [x] `scripts/tester-roles.sh` : nouvelle section — chacun lit et modifie les siens, lecteur compris ; personne ne modifie ceux d'un autre.
+
+## Commentaires
+
+- 11.12.2026 — Question de revue tranchée par la responsable fonctionnelle : les réglages ne sont pas privés en lecture ; il suffit que chacun ne modifie que les siens. Aucune règle ajoutée en base.
