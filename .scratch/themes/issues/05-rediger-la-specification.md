@@ -1,7 +1,7 @@
 # Rédiger la spécification
 
 Type: task
-Status: open
+Status: claimed
 Label: wayfinder:task
 Blocked by: 02, 03, 04, 06, 07
 
