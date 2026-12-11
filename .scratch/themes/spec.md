@@ -243,4 +243,16 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 
 ## Tickets
 
-Découpage à proposer après validation de cette spécification.
+Découpage proposé le 11.12.2026, à valider par la responsable. Les tickets 08 et 10 sont indépendants ; puis 09 ; puis 11 et 14 ; puis 12, 13 et 15 ; enfin 16.
+
+| Ticket | Règles | Bloqué par |
+|---|---|---|
+| [08 — Module commun des thèmes](issues/08-module-commun-des-themes.md) | TH1, TH4 à TH8, TH10, TH11, TH42 (nombres) | — |
+| [09 — Le Parcours, écran d'accueil de l'initiative](issues/09-parcours-ecran-d-accueil.md) | TH2, TH3, TH9 à TH15, TH17, TH18, TH27, TH29, TH38, TH39 | 08 |
+| [10 — Réglages de la personne](issues/10-reglages-de-la-personne.md) | TH20 (repli), TH32 (interrupteur), TH39 | — |
+| [11 — L'écran d'un thème et l'écran « Hors des thèmes »](issues/11-ecran-d-un-theme.md) | TH19 à TH22, TH24 à TH26, TH40 | 09, 10 |
+| [12 — Créer depuis un thème](issues/12-creer-depuis-un-theme.md) | TH8, TH22, TH23, TH25, TH28 | 11 |
+| [13 — Liste au passage sur l'onglet « Thèmes »](issues/13-liste-au-passage.md) | TH16 | 11 |
+| [14 — Bulles d'aide de la colonne de gauche](issues/14-bulles-d-aide.md) | TH30 à TH32, TH40 | 08, 09, 10 |
+| [15 — Icônes de l'approche d'analyse et de l'Extension Agile](issues/15-icones-approche-et-extension-agile.md) | TH33 à TH37, TH41 | 14 |
+| [16 — Glossaire, textes restants et livraison](issues/16-glossaire-textes-et-livraison.md) | TH42 (textes de l'assistant), documentation | 12, 13, 15 |
