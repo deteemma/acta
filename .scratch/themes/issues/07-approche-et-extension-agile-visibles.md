@@ -17,3 +17,24 @@ Comment l'utilisateur voit-il, sans ouvrir la fiche de l'initiative, l'approche 
 - le texte des deux bulles, en français et en anglais, selon les règles de forme du ticket 06.
 
 Aujourd'hui, l'approche et l'Extension Agile ne s'affichent que dans la fiche de l'initiative (`web/src/initiative-sheet.tsx`). Le ticket [Parcours unique ou adapté](03-parcours-unique-ou-adapte.md) reste vrai : ni l'une ni l'autre ne change le contenu du Parcours.
+
+## Avancement
+
+- **11.12.2026** : maquette jetable sur la branche `prototype/themes` (commit `7362f96`, à ne pas fusionner), dans la vraie coque, variante B du ticket 04, sur https://acta.localhost (initiative ISSUE14). Les textes des thèmes y sont ceux validés au ticket 06. Deux icônes : l'approche (prédictive : diagramme de Gantt ; adaptative : flèche en boucle ; non choisie : cercle pointillé) et l'Extension Agile (éclair ; barré si désactivée). La barre du bas change l'**emplacement** (← →) :
+  - **1** : en-tête du Parcours et de chaque thème ;
+  - **2** : colonne de gauche, sous le choix de l'initiative, sur tous les écrans ;
+  - **3** : barre du haut, à côté de « Rechercher », sur tous les écrans de l'initiative ;
+  - **4** : comme 1, et la phrase « En approche adaptative… » des thèmes 3, 5, 6 et 8 est encadrée et suivie d'une mention : « Votre initiative est en approche adaptative : cela vous concerne. », « … prédictive : cela ne vous concerne pas. » (phrase grisée) ou « L'approche de votre initiative n'est pas encore choisie (fiche de l'initiative). ».
+  La barre simule aussi, sans rien enregistrer : l'approche (celle de l'initiative, non choisie, prédictive, adaptative), l'Extension Agile (celle de l'initiative, activée, désactivée), l'icône affichée ou non quand l'approche n'est pas choisie ou l'Extension désactivée, l'icône seule ou suivie d'un mot, et le clic (ouvre la fiche de l'initiative, ou montre seulement la bulle).
+  Bulles proposées (apparaissent après 0,4 s de survol ; au clavier, au focus) :
+
+  | Icône | FR | EN |
+  |---|---|---|
+  | Prédictive | **Approche d'analyse : prédictive.** Vous analysez l'essentiel au début de l'initiative, avant la réalisation. Les phrases « En approche adaptative… » des thèmes ne vous concernent pas. | **Analysis approach: predictive.** You analyse most of the work at the start of the initiative, before delivery. The theme sentences beginning “In an adaptive approach…” do not apply to you. |
+  | Adaptative | **Approche d'analyse : adaptative.** Vous analysez par cycles courts, au fil de la réalisation. Les phrases « En approche adaptative… » des thèmes vous concernent. | **Analysis approach: adaptive.** You analyse in short cycles, as delivery goes on. The theme sentences beginning “In an adaptive approach…” apply to you. |
+  | Non choisie | **Approche d'analyse : pas encore choisie.** Choisissez-la dans la fiche de l'initiative (thème 1 · Organiser le travail) : vous saurez alors si les phrases « En approche adaptative… » vous concernent. | **Analysis approach: not chosen yet.** Choose it in the initiative record (theme 1 · Organise the work): you will then know whether the sentences beginning “In an adaptive approach…” apply to you. |
+  | Agile activée | **Extension Agile : activée.** Vous pouvez rattacher une technique agile à une action (Extension Agile du BABOK). | **Agile Extension: enabled.** You can attach an agile technique to an action (BABOK Agile Extension). |
+  | Agile désactivée | **Extension Agile : désactivée.** Le propriétaire de l'initiative peut l'activer dans la fiche de l'initiative. | **Agile Extension: disabled.** The initiative owner can enable it in the initiative record. |
+
+  Si le clic ouvre la fiche, la bulle ajoute « Cliquez pour ouvrir la fiche de l'initiative. ». Interface de la maquette en français seulement (bulles en anglais si la langue est l'anglais).
+  En attente du choix de la responsable.
