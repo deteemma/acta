@@ -184,10 +184,16 @@ export interface MeDto {
   alertsSeenAt: string;
   /** Alertes (alertKey) de la liste à la dernière ouverture ; null avant la première. */
   alertsSeenKeys: string[] | null;
-  /** Bulles d'aide de la colonne de gauche activées (thèmes TH32). */
-  helpTipsEnabled: boolean;
-  /** « Ce qui est attendu de vous » replié, pour tous les thèmes (thèmes TH20). */
-  expectedOfYouCollapsed: boolean;
+  /**
+   * Bulles d'aide de la colonne de gauche activées (thèmes TH32). Absent d'un
+   * serveur d'avant les thèmes (ADR-0031) : valoir alors true.
+   */
+  helpTipsEnabled?: boolean;
+  /**
+   * « Ce qui est attendu de vous » replié, pour tous les thèmes (thèmes TH20).
+   * Absent d'un serveur d'avant les thèmes (ADR-0031) : valoir alors false.
+   */
+  expectedOfYouCollapsed?: boolean;
 }
 
 /** Ouverture du panneau des alertes : les alertes alors listées (alertKey). */

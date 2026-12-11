@@ -50,11 +50,12 @@ await check('alice modifie ses propres réglages en base', async () => {
   assert.equal(r.rowCount, 1);
 });
 await check('bruno ne peut pas modifier les réglages d’alice', async () => {
+  const before = settings((await call(alice, 'GET', '/me')).body);
   const r = await asUserInDb(
     bruno.sub,
-    'UPDATE app_user SET help_tips_enabled = false, expected_of_you_collapsed = true WHERE id = $1',
+    'UPDATE app_user SET help_tips_enabled = NOT help_tips_enabled, expected_of_you_collapsed = NOT expected_of_you_collapsed WHERE id = $1',
     [alice.sub],
   );
   assert.equal(r.rowCount, 0);
-  assert.deepEqual(settings((await call(alice, 'GET', '/me')).body), { helpTipsEnabled: true, expectedOfYouCollapsed: false });
+  assert.deepEqual(settings((await call(alice, 'GET', '/me')).body), before);
 });
