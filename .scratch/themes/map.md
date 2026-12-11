@@ -25,6 +25,7 @@ Une `spec.md` du parcours par thèmes sur le web, validée par la responsable fo
 
 - [Liste des thèmes et leur contenu](issues/01-liste-des-themes.md) : huit thèmes livrés avec ACTA, dans un ordre conseillé et jamais verrouillé ; chaque tâche BABOK dans un seul thème, objets visibles depuis plusieurs, modèles de page proposés sans obligation.
 - [Avancement d'un thème](issues/02-avancement-d-un-theme.md) : aucun état et rien à déclarer ; ACTA constate qu'un thème est utilisé ou non d'après son contenu et affiche un nombre par sorte d'élément, sans pourcentage ; vaut aussi pour les initiatives existantes.
+- [Parcours unique ou adapté](issues/03-parcours-unique-ou-adapte.md) : un seul parcours pour toutes les initiatives, quelles que soient l'approche d'analyse et l'Extension Agile ; un seul texte d'explication par thème ; l'Extension Agile n'ajoute rien au Parcours.
 - [Maquette : place des thèmes dans l'écran](issues/04-maquette-place-des-themes.md) : variante B, le Parcours en écran d'accueil et l'arborescence à côté ; le tableau de bord devient deux onglets du Parcours (nouvel ADR à proposer sur le point 3 de l'ADR-0021) ; bulles d'aide sur la colonne de gauche, désactivables par personne.
 
 ## Zones floues
