@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 — Module commun des thèmes
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 11.12.2026)
 
 Règles : [spécification](../spec.md) TH2, TH3, TH9 à TH15, TH17, TH18, TH27, TH29, TH38, TH39 ; [ADR-0033](../../../docs/adr/0033-parcours-ecran-d-accueil-de-l-initiative.md). Aspect : maquette du [ticket 04](04-maquette-place-des-themes.md), variante B (branche `prototype/themes`).
 
@@ -18,4 +18,8 @@ Règles : [spécification](../spec.md) TH2, TH3, TH9 à TH15, TH17, TH18, TH27, 
 - [x] Tout membre voit le Parcours, lecteur et initiative archivée compris ; rien ne change pour l'administrateur non membre (TH27, TH29).
 - [x] Les nombres se mettent à jour comme l'arborescence (après une création ou une modification faite par soi).
 - [x] Textes en français et en anglais (TH42).
-- [ ] Validation à la main sur acta.localhost : ISSUE14 et une initiative neuve, propriétaire et lecteur, anciennes adresses du tableau de bord.
+- [x] Validation à la main sur acta.localhost : ISSUE14 et une initiative neuve, propriétaire et lecteur, anciennes adresses du tableau de bord.
+
+## Commentaires
+
+- 11.12.2026 — Tranché par la responsable fonctionnelle : « Demander à l'assistant » reste dans l'en-tête du Parcours, sur ses trois onglets, « Thèmes » compris.
