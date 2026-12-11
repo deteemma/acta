@@ -1,6 +1,6 @@
 # Spécification — Le Parcours par thèmes sur le web
 
-**Status:** needs-triage (en relecture par la responsable fonctionnelle)
+**Status:** ready-for-agent (validée par la responsable fonctionnelle le 11.12.2026, telle quelle ; découpage en tickets à proposer)
 
 Cadré avec la responsable fonctionnelle du 10 au 11.12.2026 ([carte](map.md)) :
 - [ticket 01 — Liste des thèmes et leur contenu](issues/01-liste-des-themes.md) ;
@@ -11,7 +11,7 @@ Cadré avec la responsable fonctionnelle du 10 au 11.12.2026 ([carte](map.md)) :
 - [ticket 07 — Approche d'analyse et Extension Agile visibles dans l'initiative](issues/07-approche-et-extension-agile-visibles.md) ;
 - questions tranchées pendant la rédaction (11.12.2026) : voir à la fin.
 
-Décisions d'architecture : [ADR-0021](../../docs/adr/0021-navigation-par-arborescence.md) (navigation par arborescence), dont le point 3 est remplacé par l'[ADR-0033](../../docs/adr/0033-parcours-ecran-d-accueil-de-l-initiative.md) (**proposé**, à valider avec cette spécification) ; [ADR-0012](../../docs/adr/0012-referentiel-babok.md) (référentiel BABOK) et [ADR-0013](../../docs/adr/0013-multilingue.md) (tout texte en français et en anglais), inchangés.
+Décisions d'architecture : [ADR-0021](../../docs/adr/0021-navigation-par-arborescence.md) (navigation par arborescence), dont le point 3 est remplacé par l'[ADR-0033](../../docs/adr/0033-parcours-ecran-d-accueil-de-l-initiative.md) (accepté le 11.12.2026) ; [ADR-0012](../../docs/adr/0012-referentiel-babok.md) (référentiel BABOK) et [ADR-0013](../../docs/adr/0013-multilingue.md) (tout texte en français et en anglais), inchangés.
 
 Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), section « Parcours de l'initiative » — Thème, Thème utilisé, Parcours. _À ne pas confondre_ : Thème et Domaine de connaissance ; Thème utilisé et Tâche couverte.
 
@@ -52,7 +52,7 @@ Sur le web, l'écran d'accueil d'une initiative devient le **Parcours** : huit *
 
 ## Décisions
 
-Les règles portent le préfixe **TH**. Les textes, en français et en anglais, sont ceux de [06-textes-des-themes.md](assets/06-textes-des-themes.md) et du [ticket 07](issues/07-approche-et-extension-agile-visibles.md), sauf les libellés d'interface de TH42, proposés ici.
+Les règles portent le préfixe **TH**. Les textes, en français et en anglais, sont ceux de [06-textes-des-themes.md](assets/06-textes-des-themes.md) et du [ticket 07](issues/07-approche-et-extension-agile-visibles.md), sauf les libellés d'interface de TH42, validés avec cette spécification.
 
 ### Les thèmes (tickets 01 et 03)
 
@@ -148,7 +148,7 @@ Les règles portent le préfixe **TH**. Les textes, en français et en anglais, 
 
 - **TH40** — « Ce qui est attendu de vous » / *"What is expected of you"*, le texte de chaque thème et de « Hors des thèmes », les bulles des entrées fixes et des éléments, et l'interrupteur : [06-textes-des-themes.md](assets/06-textes-des-themes.md), tels quels. La phrase « En approche adaptative… » suit le texte du thème, dans le même paragraphe.
 - **TH41** — Bulles des deux icônes : [ticket 07](issues/07-approche-et-extension-agile-visibles.md), tableau « Textes des bulles », tels quels.
-- **TH42** — **Libellés d'interface** (proposés, à valider à la relecture) :
+- **TH42** — **Libellés d'interface** (validés le 11.12.2026) :
 
   | Où | Français | Anglais |
   |---|---|---|
@@ -200,7 +200,7 @@ Les règles portent le préfixe **TH**. Les textes, en français et en anglais, 
 ## Documentation à écrire
 
 - **`CONTEXT.md`** : retirer « Cadrage en cours » des entrées Thème et Parcours ; l'entrée Tableau de bord dit qu'il est, sur le web, les onglets « Tâches BABOK » et « Actions suggérées » du Parcours ; ajouter « Hors des thèmes » et « Bulle d'aide » si la relecture le juge utile.
-- **ADR-0033** à accepter avec cette spécification ; l'ADR-0021 reste tel quel, son point 3 étant remplacé par l'ADR-0033.
+- **ADR-0033** accepté le 11.12.2026 ; l'ADR-0021 reste tel quel, son point 3 étant remplacé par l'ADR-0033.
 - **`INSTALL.md`** : rien de nouveau (une migration ordinaire, appliquée au démarrage).
 - **`docs/guide-mobile.md`** : rien (le mobile ne change pas).
 
@@ -233,7 +233,7 @@ Chaque règle a été passée à [`docs/agents/cas-limites-du-cadrage.md`](../..
 7. **Anciennes adresses du tableau de bord** : elles mènent à l'onglet correspondant du Parcours (TH18).
 8. **« Ouvrir la liste complète »** : la liste de l'arborescence, filtrée sur le type pour un ticket, ouverts et fermés (TH22).
 
-## Interprétations à confirmer à la relecture
+## Interprétations confirmées à la relecture (11.12.2026)
 
 - **TH6** : le thème d'une page suit la tâche qu'elle a reçue à sa création, figée (règle existante des pages), et non la tâche actuelle de son modèle.
 - **TH13** : la racine de l'arborescence ouvre toujours la fiche de l'initiative ; seul le choix dans le sélecteur ouvre le Parcours.

@@ -1,6 +1,6 @@
 # ADR-0033 — Le Parcours, écran d'accueil de l'initiative sur le web
 
-- **Statut** : proposé
+- **Statut** : accepté (validé par la responsable fonctionnelle le 11.12.2026)
 - **Date** : 2026-12-11
 - **Remplace** : le point 3 de l'[ADR-0021](0021-navigation-par-arborescence.md) (branches de l'arborescence) ; ses autres points restent en vigueur.
 
