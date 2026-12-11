@@ -4,7 +4,7 @@
 
 **Blocked by:** 09 — Le Parcours, écran d'accueil de l'initiative ; 10 — Réglages de la personne
 
-**Status:** ready-for-agent
+**Status:** done
 
 Règles : [spécification](../spec.md) TH19 à TH22 (sans « Ajouter »), TH24 à TH26, TH40, TH42 ; textes de [06-textes-des-themes.md](../assets/06-textes-des-themes.md). Aspect : écran du thème de la maquette (ticket 04), validé tel quel.
 
@@ -19,7 +19,7 @@ Règles : [spécification](../spec.md) TH19 à TH22 (sans « Ajouter »), TH24 �
 - [x] Un élément ouvert depuis un thème garde son fil d'Ariane de l'arborescence ; « Précédent » ramène au thème (TH26).
 - [x] Le lien « Hors des thèmes » et les thèmes de l'onglet « Thèmes » (ticket 09) ouvrent ces écrans.
 - [x] Textes en français et en anglais (TH40, TH42).
-- [ ] Validation à la main : chaque thème d'ISSUE14, une initiative neuve, repli retrouvé sur un autre navigateur.
+- [x] Validation à la main : chaque thème d'ISSUE14, une initiative neuve, repli retrouvé sur un autre navigateur.
 
 ## Commentaires
 
