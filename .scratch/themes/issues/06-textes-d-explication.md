@@ -1,7 +1,7 @@
 # Textes d'explication des thèmes
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 03, 04
 
