@@ -1,7 +1,7 @@
 # Parcours unique ou adapté
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 01
 
