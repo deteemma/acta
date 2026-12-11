@@ -149,12 +149,27 @@ export const memberName = (member: MemberNameDto) => member.displayName ?? membe
 
 export const localeSchema = z.enum(LOCALES);
 
-export const updateMeSchema = z.object({
-  locale: localeSchema,
-});
+/**
+ * Réglages du compte, modifiés un à un : langue (ADR-0013), bulles d'aide
+ * (thèmes TH32) et repli de « Ce qui est attendu de vous » (thèmes TH20).
+ * Un APK d'avant les thèmes n'envoie que la langue (TH39).
+ */
+export const updateMeSchema = z
+  .object({
+    locale: localeSchema.optional(),
+    helpTipsEnabled: z.boolean().optional(),
+    expectedOfYouCollapsed: z.boolean().optional(),
+  })
+  .refine((input) => Object.values(input).some((value) => value !== undefined), {
+    message: 'Au moins un réglage à modifier',
+  });
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
-/** Utilisateur courant ; `locale` vaut null tant qu'il n'a pas choisi sa langue. */
+/**
+ * Utilisateur courant ; `locale` vaut null tant qu'il n'a pas choisi sa langue.
+ * Les réglages jamais choisis valent leur valeur par défaut : bulles activées,
+ * bloc déplié (thèmes TH20, TH32).
+ */
 export interface MeDto {
   id: string;
   email: string | null;
@@ -169,6 +184,10 @@ export interface MeDto {
   alertsSeenAt: string;
   /** Alertes (alertKey) de la liste à la dernière ouverture ; null avant la première. */
   alertsSeenKeys: string[] | null;
+  /** Bulles d'aide de la colonne de gauche activées (thèmes TH32). */
+  helpTipsEnabled: boolean;
+  /** « Ce qui est attendu de vous » replié, pour tous les thèmes (thèmes TH20). */
+  expectedOfYouCollapsed: boolean;
 }
 
 /** Ouverture du panneau des alertes : les alertes alors listées (alertKey). */

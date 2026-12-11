@@ -90,7 +90,12 @@ export class UsersService {
     return this.database.asUser(user.id, async (tx) => {
       await tx
         .updateTable('app_user')
-        .set({ locale: input.locale, updated_at: sql`now()` })
+        .set({
+          locale: input.locale,
+          help_tips_enabled: input.helpTipsEnabled,
+          expected_of_you_collapsed: input.expectedOfYouCollapsed,
+          updated_at: sql`now()`,
+        })
         .where('id', '=', user.id)
         .execute();
       return this.selectMe(tx, user);
@@ -112,7 +117,16 @@ export class UsersService {
   private async selectMe(tx: Tx, user: AuthenticatedUser): Promise<MeDto> {
     const row = await tx
       .selectFrom('app_user')
-      .select(['id', 'email', 'display_name', 'locale', 'alerts_seen_at', 'alerts_seen_keys'])
+      .select([
+        'id',
+        'email',
+        'display_name',
+        'locale',
+        'alerts_seen_at',
+        'alerts_seen_keys',
+        'help_tips_enabled',
+        'expected_of_you_collapsed',
+      ])
       .where('id', '=', user.id)
       .executeTakeFirst();
     if (!row) throw new NotFoundException();
@@ -124,6 +138,8 @@ export class UsersService {
       isAdmin: user.appRoles.includes(APP_ADMIN_ROLE),
       alertsSeenAt: row.alerts_seen_at.toISOString(),
       alertsSeenKeys: row.alerts_seen_keys,
+      helpTipsEnabled: row.help_tips_enabled,
+      expectedOfYouCollapsed: row.expected_of_you_collapsed,
     };
   }
 }

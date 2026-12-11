@@ -8,6 +8,7 @@ import {
   createInitiativeSchema,
   updateInitiativeSchema,
   updateMemberSchema,
+  updateMeSchema,
 } from './schemas.js';
 
 const valid = (input: unknown) => updateInitiativeSchema.safeParse(input).success;
@@ -72,6 +73,16 @@ test('une modification de membre porte soit le rôle, soit l’indication « BA 
   assert.equal(updateMemberSchema.safeParse({ role: 'owner', isTeamBa: true }).success, false);
   assert.equal(updateMemberSchema.safeParse({}).success, false);
   assert.equal(updateMemberSchema.safeParse({ role: 'admin' }).success, false);
+});
+
+test('le compte modifie sa langue, ses bulles d’aide ou le repli de « Ce qui est attendu de vous », l’un sans les autres', () => {
+  assert.equal(updateMeSchema.safeParse({ locale: 'en' }).success, true);
+  assert.deepEqual(updateMeSchema.parse({ helpTipsEnabled: false }), { helpTipsEnabled: false });
+  assert.deepEqual(updateMeSchema.parse({ expectedOfYouCollapsed: true }), { expectedOfYouCollapsed: true });
+  assert.equal(updateMeSchema.safeParse({}).success, false);
+  assert.equal(updateMeSchema.safeParse({ helpTipsEnabled: 'non' }).success, false);
+  assert.equal(updateMeSchema.safeParse({ expectedOfYouCollapsed: null }).success, false);
+  assert.equal(updateMeSchema.safeParse({ locale: null }).success, false);
 });
 
 test('le mot de passe temporaire d’un nouveau compte fait au moins 6 caractères', () => {

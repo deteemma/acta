@@ -96,6 +96,10 @@ export interface AppUserTable {
   alerts_seen_at: Generated<Date>;
   /** Alertes listées à la dernière ouverture ; null avant la première. */
   alerts_seen_keys: Generated<string[] | null>;
+  /** Bulles d'aide activées ; par défaut oui (migration 0057, thèmes TH32). */
+  help_tips_enabled: Generated<boolean>;
+  /** « Ce qui est attendu de vous » replié ; par défaut non (migration 0057, thèmes TH20). */
+  expected_of_you_collapsed: Generated<boolean>;
   /** Compte désactivé dans Keycloak ; écrit par admin_set_user_deactivated (migration 0007). */
   deactivated_at: ColumnType<Date | null, undefined, never>;
   /** Acceptation de sa Demande d'accès ; écrits par admin_accept_access_request (migration 0051). */
