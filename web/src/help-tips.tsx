@@ -42,39 +42,60 @@ export interface HelpTipTriggers {
   focus: {
     onFocus?: (event: FocusEvent<HTMLElement>) => void;
     onBlur?: (event: FocusEvent<HTMLElement>) => void;
-    'aria-describedby'?: string;
   };
 }
 
-type Describe = () => HelpTip | null;
-type Trigger = (key: string, describe: Describe, options?: HelpTipOptions) => HelpTipTriggers;
+/** Contenu de la bulle, calculé seulement quand elle apparaît. */
+type DescribeTip = () => HelpTip | null;
+/** Déclencheurs d'une bulle : stable tant que le réglage ne change pas, pour ne pas redessiner l'arborescence. */
+type MakeTriggers = (describe: DescribeTip, options?: HelpTipOptions) => HelpTipTriggers;
 
-const HelpTipContext = createContext<Trigger | null>(null);
+const HelpTipContext = createContext<MakeTriggers | null>(null);
 
-interface Shown {
-  key: string;
+/** Bulle à l'écran, à sa place. */
+interface PlacedTip {
   tip: HelpTip;
-  anchor: DOMRect;
-  /** Le déclencheur est dans la colonne de gauche : bulle à droite de celle-ci. */
-  sidebarRight: number | null;
+  top: number;
+  left: number;
+  ignoreSetting: boolean;
 }
 
 const NO_TRIGGERS: HelpTipTriggers = { pointer: {}, focus: {} };
 /** Écart entre la bulle et ce qu'elle décrit. */
 const GAP = 8;
+/** Largeur de la bulle (.help-tip), pour savoir si elle tient à droite de la colonne. */
+const TIP_WIDTH_REM = 18;
+
+/**
+ * Place de la bulle : à droite de la colonne, à hauteur de la ligne ; hors de la
+ * colonne (« Rechercher »), dessous. Null si elle ne tient pas à droite de la
+ * colonne (fenêtre étroite) : elle cacherait l'arborescence (TH32).
+ */
+function placeFor(element: HTMLElement): { top: number; left: number } | null {
+  const box = element.getBoundingClientRect();
+  const sidebar = element.closest('.sidebar');
+  if (!sidebar) return { top: box.bottom + GAP, left: box.left };
+  const left = sidebar.getBoundingClientRect().right + GAP;
+  const width = TIP_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return left + width + GAP <= window.innerWidth ? { top: box.top, left } : null;
+}
 
 /** `enabled` : réglage de la personne (TH32) ; sans effet sur les bulles `ignoreSetting`. */
 export function HelpTipsProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const [shown, setShown] = useState<(Shown & { ignoreSetting: boolean }) | null>(null);
+  const [placed, setPlaced] = useState<PlacedTip | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Élément décrit : il reçoit aria-describedby tant que la bulle est là.
+  const described = useRef<HTMLElement | null>(null);
   const id = useId();
 
   const hide = useCallback(() => {
     window.clearTimeout(timer.current);
-    setShown(null);
+    described.current?.removeAttribute('aria-describedby');
+    described.current = null;
+    setPlaced(null);
   }, []);
 
-  // Défilement, Échap ou clic n'importe où : la bulle se ferme.
+  // Défilement, Échap, clic n'importe où ou fenêtre redimensionnée : la bulle se ferme.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && hide();
     window.addEventListener('scroll', hide, true);
@@ -90,8 +111,8 @@ export function HelpTipsProvider({ enabled, children }: { enabled: boolean; chil
     };
   }, [hide]);
 
-  const trigger = useCallback<Trigger>(
-    (key, describe, options = {}) => {
+  const makeTriggers = useCallback<MakeTriggers>(
+    (describe, options = {}) => {
       const ignoreSetting = options.ignoreSetting ?? false;
       if (!enabled && !ignoreSetting) return NO_TRIGGERS;
       const delay = options.delay ?? HELP_TIP_DELAY;
@@ -99,15 +120,11 @@ export function HelpTipsProvider({ enabled, children }: { enabled: boolean; chil
         hide();
         timer.current = window.setTimeout(() => {
           const tip = describe();
-          if (!tip || !element.isConnected) return;
-          const sidebar = element.closest('.sidebar');
-          setShown({
-            key,
-            tip,
-            anchor: element.getBoundingClientRect(),
-            sidebarRight: sidebar ? sidebar.getBoundingClientRect().right : null,
-            ignoreSetting,
-          });
+          const place = element.isConnected ? placeFor(element) : null;
+          if (!tip || !place) return;
+          element.setAttribute('aria-describedby', id);
+          described.current = element;
+          setPlaced({ tip, ...place, ignoreSetting });
         }, delay);
       };
       // Souris seulement : jamais au toucher ni au stylet (TH32).
@@ -130,30 +147,26 @@ export function HelpTipsProvider({ enabled, children }: { enabled: boolean; chil
           onBlur: (event) => {
             if (event.target === event.currentTarget) hide();
           },
-          'aria-describedby': shown?.key === key ? id : undefined,
         },
       };
     },
-    [enabled, hide, id, shown?.key],
+    [enabled, hide, id],
   );
 
-  const visible = shown && (enabled || shown.ignoreSetting) ? shown : null;
+  // Bulles coupées par la personne : celle à l'écran disparaît aussitôt.
+  const visible = placed && (enabled || placed.ignoreSetting) ? placed : null;
   return (
-    <HelpTipContext.Provider value={trigger}>
+    <HelpTipContext.Provider value={makeTriggers}>
       {children}
-      {visible && <Bubble key={visible.key} id={id} shown={visible} />}
+      {visible && <Bubble key={`${visible.top}:${visible.left}:${visible.tip.title}`} id={id} placed={visible} />}
     </HelpTipContext.Provider>
   );
 }
 
-function Bubble({ id, shown }: { id: string; shown: Shown }) {
+function Bubble({ id, placed }: { id: string; placed: PlacedTip }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { anchor, sidebarRight, tip } = shown;
-  // À droite de la colonne, à hauteur de la ligne ; hors de la colonne (« Rechercher »), dessous.
-  const [position, setPosition] = useState(() =>
-    sidebarRight !== null ? { top: anchor.top, left: sidebarRight + GAP } : { top: anchor.bottom + GAP, left: anchor.left },
-  );
-  // Toujours entière dans la fenêtre.
+  const [position, setPosition] = useState({ top: placed.top, left: placed.left });
+  // Toujours entière dans la fenêtre, en hauteur (en largeur, placeFor l'a vérifié pour la colonne).
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
@@ -161,6 +174,7 @@ function Bubble({ id, shown }: { id: string; shown: Shown }) {
     const left = Math.max(GAP, Math.min(position.left, window.innerWidth - box.width - GAP));
     if (top !== position.top || left !== position.left) setPosition({ top, left });
   }, [position]);
+  const { tip } = placed;
   return createPortal(
     <div ref={ref} id={id} className="help-tip" role="tooltip" style={position}>
       <strong>{tip.title}</strong>
@@ -177,11 +191,33 @@ function Bubble({ id, shown }: { id: string; shown: Shown }) {
   );
 }
 
-/** Déclencheurs d'une bulle d'aide ; `key` distingue chaque entrée. */
-export function useHelpTip(): Trigger {
-  const trigger = useContext(HelpTipContext);
-  if (!trigger) throw new Error('useHelpTip() hors de HelpTipsProvider');
-  return trigger;
+/** Fabrique des déclencheurs de bulle d'aide. */
+export function useHelpTipTriggers(): MakeTriggers {
+  const makeTriggers = useContext(HelpTipContext);
+  if (!makeTriggers) throw new Error('useHelpTipTriggers() hors de HelpTipsProvider');
+  return makeTriggers;
+}
+
+/** Appelle les deux gestionnaires : celui de l'appelant, puis celui de la bulle. */
+function both<E>(own: ((event: E) => void) | undefined, tip: ((event: E) => void) | undefined) {
+  return own && tip ? (event: E) => (own(event), tip(event)) : (own ?? tip);
+}
+
+/** Bouton d'une entrée fixe (Parcours, Assistant, Mes actions…, « Rechercher ») et sa bulle (TH30). */
+export function HelpTipButton({ entry, ...button }: ButtonHTMLAttributes<HTMLButtonElement> & { entry: HelpTipEntry }) {
+  const { locale } = useI18n();
+  const { pointer, focus } = useHelpTipTriggers()(() => fixedEntryHelpTip(locale, entry));
+  return (
+    <button
+      type="button"
+      {...button}
+      onPointerEnter={both(button.onPointerEnter, pointer.onPointerEnter)}
+      onPointerMove={both(button.onPointerMove, pointer.onPointerMove)}
+      onPointerLeave={both(button.onPointerLeave, pointer.onPointerLeave)}
+      onFocus={both(button.onFocus, focus.onFocus)}
+      onBlur={both(button.onBlur, focus.onBlur)}
+    />
+  );
 }
 
 /** Interrupteur « Bulles d'aide » (TH32), près du choix de la langue. */
@@ -193,11 +229,4 @@ export function HelpTipsToggle({ enabled, onChange }: { enabled: boolean; onChan
       {t('helpTips.toggle')}
     </label>
   );
-}
-
-/** Bouton d'une entrée fixe (Parcours, Assistant, Mes actions…, « Rechercher ») et sa bulle (TH30). */
-export function HelpTipButton({ entry, ...button }: ButtonHTMLAttributes<HTMLButtonElement> & { entry: HelpTipEntry }) {
-  const { locale } = useI18n();
-  const tip = useHelpTip()(`entry:${entry}`, () => fixedEntryHelpTip(locale, entry));
-  return <button type="button" {...button} {...tip.pointer} {...tip.focus} />;
 }

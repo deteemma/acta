@@ -33,6 +33,10 @@ test('bulle d’une action : titrée par son type, rangée selon sa tâche (TH31
   });
 });
 
+test('action dont la tâche n’est pas encore lue : pas de bulle, plutôt qu’une bulle sans thème (TH31)', () => {
+  assert.equal(treeNodeHelpTip('fr', { kind: 'ticket', id: 'a1' }, { ...SOURCE, actions: [] }, typeLabel), null);
+});
+
 test('bulle d’un Epic : son texte propre, hors des thèmes (TH31, TH7)', () => {
   assert.deepEqual(treeNodeHelpTip('en', { kind: 'ticket', id: 'e1' }, SOURCE, typeLabel), {
     title: 'Epic',

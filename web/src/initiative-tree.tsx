@@ -33,7 +33,7 @@ import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { toUiError, type UiError } from './errors';
-import { useHelpTip } from './help-tips';
+import { useHelpTipTriggers } from './help-tips';
 import { useI18n } from './i18n';
 import { useTicketLabels, useTicketTypes } from './ticket-types';
 
@@ -230,7 +230,7 @@ export function InitiativeTree({
   pageMoves?: PageMoves;
 }) {
   const { t, locale } = useI18n();
-  const helpTip = useHelpTip();
+  const helpTipTriggers = useHelpTipTriggers();
   const { typeLabel } = useTicketLabels();
   const [dragged, setDragged] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; zone: 'before' | 'inside' } | null>(null);
@@ -390,7 +390,7 @@ export function InitiativeTree({
     // Repli impossible tant que le nœud choisi est dessous (N10).
     const locked = path.slice(0, -1).some((n) => n.key === node.key);
     // Bulle d'aide (TH30, TH31) : pointée sur la ligne, ou au focus du nœud.
-    const tip = helpTip(node.key, () => treeNodeHelpTip(locale, node.ref, helpTipSource, typeLabel));
+    const tip = helpTipTriggers(() => treeNodeHelpTip(locale, node.ref, helpTipSource, typeLabel));
     return (
       <li
         key={node.key}
@@ -398,7 +398,6 @@ export function InitiativeTree({
         aria-expanded={hasChildren ? isOpen : undefined}
         aria-selected={selected}
         aria-level={depth + 1}
-        aria-describedby={tip.focus['aria-describedby']}
         data-key={node.key}
         tabIndex={node.key === current ? 0 : -1}
         onFocus={(e) => {

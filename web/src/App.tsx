@@ -266,19 +266,16 @@ function Shell({ user }: { user: User }) {
         }
       : undefined;
 
-  // Repli de « Ce qui est attendu de vous » : aussitôt à l'écran, puis gardé pour la
-  // personne sur tous ses appareils (TH20) ; sans réponse, il vaut pour cette session.
-  const changeExpectedOfYouCollapsed = (collapsed: boolean) => {
-    setMe((current) => current && { ...current, expectedOfYouCollapsed: collapsed });
-    api.updateMe({ expectedOfYouCollapsed: collapsed }).then(setMe, () => undefined);
+  // Réglage de la personne (repli de « Ce qui est attendu de vous », TH20 ; bulles
+  // d'aide, TH32) : aussitôt à l'écran, puis gardé sur tous ses appareils ; sans
+  // réponse, il vaut pour cette session.
+  const changeMySetting = (setting: Pick<MeDto, 'expectedOfYouCollapsed' | 'helpTipsEnabled'>) => {
+    setMe((current) => current && { ...current, ...setting });
+    api.updateMe(setting).then(setMe, () => undefined);
   };
-  // Bulles d'aide (TH32) : activées par défaut, coupées tant que le compte n'est pas lu
-  // (pour ne pas montrer une bulle à qui les a désactivées) ; même enregistrement.
+  // Bulles d'aide activées par défaut, mais coupées tant que le compte n'est pas lu,
+  // pour ne pas en montrer à qui les a désactivées.
   const helpTipsEnabled = me ? me.helpTipsEnabled !== false : false;
-  const changeHelpTipsEnabled = (enabled: boolean) => {
-    setMe((current) => current && { ...current, helpTipsEnabled: enabled });
-    api.updateMe({ helpTipsEnabled: enabled }).then(setMe, () => undefined);
-  };
 
   const initiativeChanged = (changed: InitiativeDto) => {
     setInitiatives((list) => list && list.map((i) => (i.id === changed.id ? changed : i)));
@@ -379,7 +376,7 @@ function Shell({ user }: { user: User }) {
           onLinksChanged={actionsChanged}
           // Réglage jamais lu ou absent d'un serveur d'avant les thèmes : déplié (TH20).
           expectedOfYouCollapsed={me?.expectedOfYouCollapsed ?? false}
-          onExpectedOfYouCollapsed={changeExpectedOfYouCollapsed}
+          onExpectedOfYouCollapsed={(collapsed) => changeMySetting({ expectedOfYouCollapsed: collapsed })}
         />
     );
   })();
@@ -562,7 +559,7 @@ function Shell({ user }: { user: User }) {
                 <small>{user.profile.name ?? user.profile.preferred_username}</small>
                 <LanguageSelector />
                 {/* Près du choix de la langue (TH32) ; affiché une fois le compte lu. */}
-                {me && <HelpTipsToggle enabled={helpTipsEnabled} onChange={changeHelpTipsEnabled} />}
+                {me && <HelpTipsToggle enabled={helpTipsEnabled} onChange={(enabled) => changeMySetting({ helpTipsEnabled: enabled })} />}
                 <button type="button" className="ghost" onClick={() => void leaveScreen().then((left) => (left ? logout() : undefined))}>
                   <LogOut />
                   {t('auth.logout')}

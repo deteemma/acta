@@ -67,11 +67,13 @@ export function treeNodeHelpTip(
   source: HelpTipSource,
   typeLabel: (type: TicketType) => string,
 ): HelpTip | null {
-  const tip = (kind: 'stakeholder' | 'need' | 'requirement' | 'scenario' | 'page', places: ThemePlace[]): HelpTip => ({
-    title: translate(locale, `helpTip.title.${kind}`),
-    text: translate(locale, `helpTip.${kind}`),
+  const elementTip = (title: string, text: MessageKey, places: ThemePlace[]): HelpTip => ({
+    title,
+    text: translate(locale, text),
     places: places.map((place) => placeLine(locale, place)),
   });
+  const tip = (kind: 'stakeholder' | 'need' | 'requirement' | 'scenario' | 'page', places: ThemePlace[]) =>
+    elementTip(translate(locale, `helpTip.title.${kind}`), `helpTip.${kind}`, places);
   switch (ref.kind) {
     case 'initiative':
     case 'team':
@@ -92,19 +94,11 @@ export function treeNodeHelpTip(
       const ticket = source.tickets.find((t) => t.id === ref.id);
       if (!ticket) return null;
       const kind = themeElementKindOfTicketType(ticket.type);
-      // Une action se range par sa tâche (TH4) ; les autres tickets par leur seule sorte.
-      let places: ThemePlace[];
-      if (kind === 'action') {
-        const action = source.actions.find((a) => a.id === ticket.id);
-        places = action ? themePlacesOf({ kind, taskId: action.taskId }) : [];
-      } else {
-        places = themePlacesOf({ kind });
-      }
-      return {
-        title: typeLabel(ticket.type),
-        text: translate(locale, kind === 'epic' ? 'helpTip.epic' : 'helpTip.ticket'),
-        places: places.map((place) => placeLine(locale, place)),
-      };
+      const text = kind === 'epic' ? 'helpTip.epic' : 'helpTip.ticket';
+      if (kind !== 'action') return elementTip(typeLabel(ticket.type), text, themePlacesOf({ kind }));
+      // Une action se range par sa tâche (TH4) ; sans elle, pas de bulle plutôt qu'une bulle sans thème.
+      const action = source.actions.find((a) => a.id === ticket.id);
+      return action ? elementTip(typeLabel(ticket.type), text, themePlacesOf({ kind, taskId: action.taskId })) : null;
     }
     default:
       return null;
