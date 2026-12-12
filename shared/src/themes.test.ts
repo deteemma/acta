@@ -2,14 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PageTemplateDto } from './page-templates.js';
 import {
+  isThemeNumber,
   isThemeUsed,
+  themeDefinition,
   suggestedPageTemplates,
   type ThemeContent,
   themeContents,
   themeCountsLabel,
   themeExpectedText,
   themeName,
-  themeNeighbours,
+  themeNeighbors,
   themeAddition,
   type ThemeElementKind,
   themeElementKindOfTicketType,
@@ -286,10 +288,17 @@ test('« Ce qui est attendu de vous » : le texte du thème, suivi dans le même
   }
 });
 
+test('définition d’un thème par son numéro ; seuls 1 à 8 sont des numéros de thème', () => {
+  assert.deepEqual(themeDefinition(7).taskIds, ['7.5', '7.6']);
+  for (const theme of JOURNEY_THEMES) assert.equal(themeDefinition(theme.number), theme);
+  assert.ok(isThemeNumber(1) && isThemeNumber(8));
+  assert.ok(!isThemeNumber(0) && !isThemeNumber(9) && !isThemeNumber(1.5));
+});
+
 test('un thème a pour voisins le précédent et le suivant ; ni précédent au thème 1, ni suivant au thème 8 (TH24)', () => {
-  assert.deepEqual(themeNeighbours(1), { previous: null, next: 2 });
-  assert.deepEqual(themeNeighbours(5), { previous: 4, next: 6 });
-  assert.deepEqual(themeNeighbours(8), { previous: 7, next: null });
+  assert.deepEqual(themeNeighbors(1), { previous: null, next: 2 });
+  assert.deepEqual(themeNeighbors(5), { previous: 4, next: 6 });
+  assert.deepEqual(themeNeighbors(8), { previous: 7, next: null });
 });
 
 test('« Ajouter » : une action ne se crée que sur les tâches du thème (TH23)', () => {

@@ -4,6 +4,7 @@ import {
   changeTicketFilters,
   DEFAULT_TICKET_FILTERS,
   DEFAULT_TICKET_SORT,
+  initialTicketFilters,
   isOverdueTicket,
   selectTickets,
   sortTickets,
@@ -158,4 +159,10 @@ test('cliquer une colonne la trie en ordre croissant ; la recliquer inverse le s
   assert.deepEqual(toggleTicketSort(DEFAULT_TICKET_SORT, 'title'), { key: 'title', direction: 'asc' });
   assert.deepEqual(toggleTicketSort({ key: 'title', direction: 'asc' }, 'title'), { key: 'title', direction: 'desc' });
   assert.deepEqual(toggleTicketSort({ key: 'title', direction: 'desc' }, 'title'), { key: 'title', direction: 'asc' });
+});
+
+test('la liste des tickets ouverte depuis un thème part de « Ouverts et fermés », sur son type ; sinon des filtres habituels', () => {
+  assert.deepEqual(initialTicketFilters({ type: 'risk' }), { text: '', type: 'risk', state: 'all', status: '', assignee: '', epic: '' });
+  assert.deepEqual(initialTicketFilters({ type: null }), { text: '', type: '', state: 'all', status: '', assignee: '', epic: '' });
+  assert.deepEqual(initialTicketFilters(undefined), { text: '', type: '', state: 'open', status: '', assignee: '', epic: '' });
 });

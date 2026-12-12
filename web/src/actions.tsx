@@ -30,6 +30,7 @@ import {
   rankTechniques,
   selectableTicketStatuses,
   restrictTaskChoice,
+  restrictTasks,
   suggestTasks,
   type TechniqueCounts,
   type TechniqueDto,
@@ -163,7 +164,7 @@ export function TaskOptions({ babok, taskIds }: { babok: BabokDto; taskIds?: rea
   const { locale } = useI18n();
   return babok.knowledgeAreas.map((area) => {
     // Avec `taskIds` (création depuis un thème, TH23), seulement ces tâches ; un domaine sans elles disparaît.
-    const tasks = tasksOfKnowledgeArea(babok, area.id).filter((task) => !taskIds || taskIds.includes(task.id));
+    const tasks = restrictTasks(tasksOfKnowledgeArea(babok, area.id), taskIds);
     return (
       tasks.length > 0 && (
         <optgroup key={area.id} label={`${area.section} ${area.name[locale]}`}>

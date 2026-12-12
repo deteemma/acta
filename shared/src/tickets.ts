@@ -63,6 +63,14 @@ export const isAssigneeRequired = (type: TicketType) => type === 'action';
 export const newTicketTypes = (types: readonly TicketTypeDto[], inEpic: boolean): TicketTypeDto[] =>
   types.filter((type) => type.active && (!inEpic || ticketHasField(type.code, 'epic')));
 
+/**
+ * Type choisi à l'ouverture de « Nouveau ticket » parmi les types proposés :
+ * celui que propose un thème (TH23, TH25), s'il en fait partie ; sinon le premier.
+ */
+export function initialTicketType(types: readonly TicketType[], proposedType: TicketType | undefined): TicketType | undefined {
+  return proposedType && types.includes(proposedType) ? proposedType : types[0];
+}
+
 /** Création rapide : type et titre, pour les types actifs sans autre champ obligatoire, donc pas l'Action. */
 export const quickCreateTicketTypes = (types: readonly TicketTypeDto[]): TicketTypeDto[] =>
   types.filter((type) => type.active && type.code !== 'action');
@@ -239,6 +247,19 @@ export interface TicketFilters {
 }
 
 export const DEFAULT_TICKET_FILTERS: TicketFilters = { text: '', type: '', state: 'open', status: '', assignee: '', epic: '' };
+
+/**
+ * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) :
+ * état « Ouverts et fermés », filtrée sur un type, ou sur aucun (« Autres tickets »).
+ */
+export interface TicketListFilter {
+  type: TicketType | null;
+}
+
+/** Filtres de départ de la liste des tickets : ceux d'une liste ouverte depuis un thème (TH22), sinon les habituels. */
+export function initialTicketFilters(filter: TicketListFilter | undefined): TicketFilters {
+  return filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS;
+}
 
 /**
  * Applique un changement de filtre : un statut n'a de sens que pour un type et un

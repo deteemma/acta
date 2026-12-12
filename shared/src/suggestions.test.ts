@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ActionDto } from './actions.js';
 import type { BabokDto, TechniqueDto } from './babok.js';
-import { analysisObjectLinks, rankTechniques, restrictTaskChoice, suggestTasks, type TaskSuggestion } from './suggestions.js';
+import { analysisObjectLinks, rankTechniques, restrictTaskChoice, restrictTasks, suggestTasks, type TaskSuggestion } from './suggestions.js';
 
 const taskIds = (suggestions: TaskSuggestion[]) => suggestions.map((s) => s.taskId);
 
@@ -107,6 +107,13 @@ test('création hors d’un thème : toutes les tâches proposées, la première
   const choice = restrictTaskChoice(suggestTasks({ kind: 'initiative', hasActions: false }), undefined);
   assert.deepEqual(taskIds(choice.suggestions), ['3.1']);
   assert.equal(choice.defaultTaskId, '3.1');
+});
+
+test('liste déroulante depuis un thème : seulement les tâches du thème, dans leur ordre ; hors d’un thème, toutes (TH23)', () => {
+  const tasks = [{ id: '4.1' }, { id: '4.2' }, { id: '4.3' }];
+  assert.deepEqual(restrictTasks(tasks, ['4.3', '4.1']), [{ id: '4.1' }, { id: '4.3' }]);
+  assert.deepEqual(restrictTasks(tasks, ['7.5']), []);
+  assert.deepEqual(restrictTasks(tasks, undefined), tasks);
 });
 
 test('techniques proposées : tâche inconnue ou pas encore choisie, aucune proposée', () => {

@@ -99,6 +99,15 @@ export function restrictTaskChoice(
   return { suggestions: kept, defaultTaskId: onlyTask ?? kept[0]?.taskId };
 }
 
+/**
+ * Tâches de la liste déroulante quand la tâche ne se choisit que parmi
+ * `allowedTaskIds` (création depuis un thème, TH23) : seulement celles-là, dans
+ * leur ordre d'origine. Sans liste, toutes les tâches restent permises.
+ */
+export function restrictTasks<T extends { id: string }>(tasks: readonly T[], allowedTaskIds: readonly string[] | undefined): T[] {
+  return allowedTaskIds ? tasks.filter((task) => allowedTaskIds.includes(task.id)) : [...tasks];
+}
+
 /** Nombre d'actions qui utilisent chaque technique, toutes tâches et tous statuts confondus. */
 export type TechniqueCounts = Partial<Record<string, number>>;
 
