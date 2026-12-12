@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 — Module commun des thèmes ; 09 — Le Parcours, écran d'accueil de l'initiative ; 10 — Réglages de la personne
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 12.12.2026)
 
 Règles : [spécification](../spec.md) TH30 à TH32, TH40 ; textes de [06-textes-des-themes.md](../assets/06-textes-des-themes.md) (bulles des entrées fixes, des éléments, interrupteur). Aspect : maquette du ticket 04 (branche `prototype/themes`).
 
@@ -14,7 +14,7 @@ Règles : [spécification](../spec.md) TH30 à TH32, TH40 ; textes de [06-textes
 - [x] Délai d'environ 0,7 s pour ces bulles (TH32).
 - [x] Interrupteur « Bulles d'aide » / *"Help tips"* près du choix de la langue, enregistré dans le réglage de la personne (ticket 10) ; activé par défaut (TH32).
 - [x] Textes en français et en anglais (TH40).
-- [ ] Validation à la main : survol, clavier, interrupteur retrouvé sur un autre navigateur, navigation rapide non gênée.
+- [x] Validation à la main : survol, clavier, interrupteur retrouvé sur un autre navigateur, navigation rapide non gênée.
 
 ## Commentaires
 
@@ -23,3 +23,4 @@ Règles : [spécification](../spec.md) TH30 à TH32, TH40 ; textes de [06-textes
   - fenêtre trop étroite pour placer la bulle à droite de la colonne : pas de bulle, pour ne jamais cacher l'arborescence (TH32) ;
   - entrées fixes : la bulle porte aussi le nom de l'entrée en titre, comme la maquette ;
   - tant que le compte n'est pas lu, ni bulle ni interrupteur (quelques instants à l'ouverture).
+- 12.12.2026 — Validé par la responsable fonctionnelle ; les quatre choix d'affichage sont confirmés.
