@@ -612,6 +612,7 @@ export function CreateTicketDialog({
   babok,
   initiative,
   epicId: proposedEpicId,
+  type: proposedType,
   myId,
   onCreated,
   onClose,
@@ -620,6 +621,8 @@ export function CreateTicketDialog({
   initiative: InitiativeDto;
   /** Ouvert depuis le « + Ticket » d'un Epic : le ticket y entre. */
   epicId?: string;
+  /** Ouvert depuis un thème : ce type déjà choisi, s'il est proposé (TH23, TH25). */
+  type?: TicketType;
   myId: string | null;
   /** Créé : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (ticketId: string) => void;
@@ -631,7 +634,7 @@ export function CreateTicketDialog({
   const closeSilently = useCloseSilently();
   // Types actifs seulement : un type désactivé n'est plus proposé à la création.
   const types = newTicketTypes(ticketTypes, !!proposedEpicId).map((option) => option.code);
-  const [type, setType] = useState<TicketType>(types[0]!);
+  const [type, setType] = useState<TicketType>(proposedType && types.includes(proposedType) ? proposedType : types[0]!);
   const [title, setTitle] = useState('');
   const [chosenAssignee, setChosenAssignee] = useState('');
   const [dueDate, setDueDate] = useState('');

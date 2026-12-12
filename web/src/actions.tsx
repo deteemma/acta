@@ -29,6 +29,7 @@ import {
   type AnalysisObjectRef,
   rankTechniques,
   selectableTicketStatuses,
+  restrictTaskChoice,
   suggestTasks,
   type TechniqueCounts,
   type TechniqueDto,
@@ -158,17 +159,23 @@ export function ActionList({
 }
 
 /** Tâches du référentiel, groupées par domaine de connaissance. */
-export function TaskOptions({ babok }: { babok: BabokDto }) {
+export function TaskOptions({ babok, taskIds }: { babok: BabokDto; taskIds?: readonly string[] }) {
   const { locale } = useI18n();
-  return babok.knowledgeAreas.map((area) => (
-    <optgroup key={area.id} label={`${area.section} ${area.name[locale]}`}>
-      {tasksOfKnowledgeArea(babok, area.id).map((task) => (
-        <option key={task.id} value={task.id} title={babokEnglishName(task, locale)}>
-          {task.section} {task.name[locale]}
-        </option>
-      ))}
-    </optgroup>
-  ));
+  return babok.knowledgeAreas.map((area) => {
+    // Avec `taskIds` (création depuis un thème, TH23), seulement ces tâches ; un domaine sans elles disparaît.
+    const tasks = tasksOfKnowledgeArea(babok, area.id).filter((task) => !taskIds || taskIds.includes(task.id));
+    return (
+      tasks.length > 0 && (
+        <optgroup key={area.id} label={`${area.section} ${area.name[locale]}`}>
+          {tasks.map((task) => (
+            <option key={task.id} value={task.id} title={babokEnglishName(task, locale)}>
+              {task.section} {task.name[locale]}
+            </option>
+          ))}
+        </optgroup>
+      )
+    );
+  });
 }
 
 /** Les 50 techniques, celles de la tâche en tête. */
@@ -576,6 +583,7 @@ export function CreateActionDialog({
   initiatives,
   initiativeId,
   from,
+  taskIds,
   onCreated,
   onClose,
 }: {
@@ -585,6 +593,8 @@ export function CreateActionDialog({
   initiativeId?: string;
   /** Objet de l'initiative `initiativeId` depuis lequel l'action est créée. */
   from?: AnalysisObjectRef;
+  /** Tâches d'un thème de l'initiative `initiativeId` : la tâche ne se choisit que parmi elles (TH23). */
+  taskIds?: readonly string[];
   /** Créée : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (action: ActionDto) => void;
   onClose: () => void;
@@ -595,6 +605,8 @@ export function CreateActionDialog({
   const proposed = editable.find((i) => i.id === initiativeId);
   // Sans droit d'écriture sur l'initiative de l'objet, on ne part pas de cet objet.
   const originObject = proposed ? from : undefined;
+  // Depuis un thème, l'action doit y apparaître : l'initiative est celle du thème, figée.
+  const themeTaskIds = proposed ? taskIds : undefined;
   const [chosenInitiative, setChosenInitiative] = useState(proposed?.id ?? editable[0]?.id ?? '');
   const [title, setTitle] = useState('');
   // Tâche choisie par le BA ; à défaut, la première tâche proposée est présélectionnée.
@@ -633,8 +645,8 @@ export function CreateActionDialog({
   const origin: ActionOrigin | null = originObject
     ? (loadedOriginObject?.origin ?? null)
     : initiativeActions && { kind: 'initiative', hasActions: initiativeActions.length > 0 };
-  const suggestions = origin ? suggestTasks(origin) : [];
-  const taskId = chosenTask ?? suggestions[0]?.taskId ?? '';
+  const { suggestions, defaultTaskId } = restrictTaskChoice(origin ? suggestTasks(origin) : [], themeTaskIds);
+  const taskId = chosenTask ?? defaultTaskId ?? '';
 
   const task = taskId ? findBabokElement(babok, taskId) : undefined;
   const techniques = rankTechniques(babok, taskId, initiativeActions ?? [], applicationCounts);
@@ -646,7 +658,7 @@ export function CreateActionDialog({
     {
       initiative: chosenInitiative,
       title,
-      task: chosenValue(taskId, suggestions[0]?.taskId),
+      task: chosenValue(taskId, defaultTaskId),
       technique: techniqueId,
       agileTechnique: agileTechniqueId,
     },
@@ -694,7 +706,11 @@ export function CreateActionDialog({
         <form className="stacked" onSubmit={submit}>
           <label>
             {t('action.initiative')}
-            <select value={chosenInitiative} disabled={!!originObject} onChange={(e) => setChosenInitiative(e.target.value)}>
+            <select
+              value={chosenInitiative}
+              disabled={!!originObject || !!themeTaskIds}
+              onChange={(e) => setChosenInitiative(e.target.value)}
+            >
               {editable.map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.code} · {i.name}
@@ -738,7 +754,7 @@ export function CreateActionDialog({
               <option value="" disabled>
                 {t('action.chooseTask')}
               </option>
-              <TaskOptions babok={babok} />
+              <TaskOptions babok={babok} taskIds={themeTaskIds} />
             </select>
           </label>
           {task && <BabokPreview element={task} />}

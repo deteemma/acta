@@ -749,6 +749,7 @@ export function CreatePageDialog({
   initiative,
   parent,
   babok,
+  template: imposedTemplate,
   onCreated,
   onClose,
 }: {
@@ -756,6 +757,11 @@ export function CreatePageDialog({
   /** Sous-page : sa parente. */
   parent: PageRow | null;
   babok: BabokDto | null;
+  /**
+   * Depuis un thème, le modèle proposé choisi (TH23), ou null pour la page vierge
+   * de « Hors des thèmes » (TH25) : il ne se change pas.
+   */
+  template?: PageTemplateDto | null;
   onCreated: (page: PageDto) => void;
   onClose: () => void;
 }) {
@@ -763,9 +769,9 @@ export function CreatePageDialog({
   const closeSilently = useCloseSilently();
   const [templates, setTemplates] = useState<PageTemplateDto[] | null>(null);
   // Absent tant que l'on choisit ; null : page vide ; sinon le modèle choisi.
-  const [template, setTemplate] = useState<PageTemplateDto | null | undefined>(undefined);
+  const [template, setTemplate] = useState<PageTemplateDto | null | undefined>(imposedTemplate);
   const [templateLocale] = useState(locale);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(imposedTemplate?.name[locale] ?? '');
   const [titleMissing, setTitleMissing] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
   const submit = useUnsavedForm({ template: template === undefined ? '' : (template?.id ?? 'blank'), title }, create);
@@ -857,9 +863,11 @@ export function CreatePageDialog({
         <form className="stacked" onSubmit={submit} noValidate>
           <p>
             <small>{template ? t('page.template', { name: template.name[templateLocale] }) : t('pages.blankPage')}</small>{' '}
-            <button type="button" className="link" onClick={() => setTemplate(undefined)}>
-              {t('pages.changeTemplate')}
-            </button>
+            {imposedTemplate === undefined && (
+              <button type="button" className="link" onClick={() => setTemplate(undefined)}>
+                {t('pages.changeTemplate')}
+              </button>
+            )}
           </p>
           <label>
             {t('page.titleLabel')}

@@ -612,6 +612,7 @@ function Shell({ user }: { user: User }) {
                       initiatives={active}
                       initiativeId={content.initiativeId}
                       from={content.from}
+                      taskIds={content.taskIds}
                       onCreated={(created) => {
                         actionsChanged();
                         showTicket(created.initiative.id, created.id);
@@ -629,6 +630,7 @@ function Shell({ user }: { user: User }) {
                       babok={babok}
                       initiative={initiative}
                       epicId={content.epicId}
+                      type={content.type}
                       myId={me?.id ?? null}
                       onCreated={(ticketId) => {
                         actionsChanged();
@@ -691,6 +693,7 @@ function Shell({ user }: { user: User }) {
                       initiative={data.initiative}
                       parent={data.pages.find((p) => p.id === content.parentId) ?? null}
                       babok={babok}
+                      template={content.template}
                       onCreated={(created) => {
                         pagesChanged();
                         // En écriture seulement si elle s'ouvre bien : sinon, elle s'ouvrira plus tard en lecture.

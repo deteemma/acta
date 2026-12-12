@@ -2,17 +2,23 @@
 // à TH15 ; ADR-0033) : onglet « Thèmes », les huit thèmes dans l'ordre, reliés
 // par un fil, puis « Hors des thèmes ». Contenu des thèmes calculé par
 // @app/shared (themes.ts) à partir des listes de l'initiative, rechargées comme
-// l'arborescence. Écran d'un thème et de « Hors des thèmes » (TH19 à TH26).
+// l'arborescence. Écran d'un thème et de « Hors des thèmes » (TH19 à TH26), et
+// création depuis ces écrans (TH23, TH25, TH28).
 import {
   type BabokDto,
+  canCreateActionIn,
+  type InitiativeDto,
   isThemeUsed,
   JOURNEY_THEMES,
   journeyHome,
   OUTSIDE_THEMES,
+  type PageTemplateDto,
   type Screen,
+  suggestedPageTemplates,
   type ThemeContent,
   themeContents,
   themeCountsLabel,
+  type ThemeElementKind,
   themeExpectedText,
   themeFullList,
   type ThemeGroup,
@@ -20,17 +26,73 @@ import {
   themeNeighbours,
   type ThemeNumber,
   type ThemePlace,
+  ticketTypeOfThemeElementKind,
   type TreeNodeRef,
 } from '@app/shared';
-import { type ReactNode, useMemo } from 'react';
+import { Plus } from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { api } from './api';
 import { BabokName } from './babok-screens';
 import { ScreenLayout, useTreeCrumbs } from './data-screen';
+import { type DialogContent, useDialogs } from './dialogs';
+import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { type InitiativeData, nodeDestination } from './initiative-tree';
+import { canEditNeeds } from './need-screen';
+import { canEditPages } from './page-screen';
+import { canEditRequirements } from './requirement-screen';
 import { StatusLabel } from './requirement-statuses';
 import { useScreens } from './screens';
+import { canEditStakeholders } from './stakeholder-screen';
 import { TicketStatusLabel } from './ticket-parts';
 import { useTicketLabels } from './ticket-types';
+
+/**
+ * Fenêtre qu'ouvre « Ajouter » dans la section d'une sorte (TH22, TH23, TH25) ;
+ * null sans bouton : scénario Gherkin, autre ticket, page d'un thème (ses modèles
+ * proposés à la place), ou personne qui ne peut pas créer cette sorte (lecteur,
+ * initiative archivée, TH28).
+ */
+function addDialog(initiative: InitiativeDto, place: ThemePlace, taskIds: readonly string[], kind: ThemeElementKind): DialogContent | null {
+  const initiativeId = initiative.id;
+  switch (kind) {
+    case 'action':
+      return canCreateActionIn(initiative) ? { kind: 'createAction', initiativeId, taskIds } : null;
+    case 'stakeholder':
+      return canEditStakeholders(initiative) ? { kind: 'createStakeholder', initiativeId } : null;
+    case 'need':
+      return canEditNeeds(initiative) ? { kind: 'createNeed', initiativeId } : null;
+    case 'requirement':
+      return canEditRequirements(initiative) ? { kind: 'createRequirement', initiativeId } : null;
+    case 'page':
+      // Une page vierge depuis « Hors des thèmes » seulement (TH25).
+      return place === OUTSIDE_THEMES && canEditPages(initiative) ? { kind: 'createPage', initiativeId, template: null } : null;
+    case 'scenario':
+    case 'otherTicket':
+      return null;
+    default: {
+      // Question, Risque, Décision, Demande de changement, Epic : le type déjà choisi.
+      const type = ticketTypeOfThemeElementKind(kind);
+      return type && canCreateActionIn(initiative) ? { kind: 'createTicket', initiativeId, type } : null;
+    }
+  }
+}
+
+/** Modèles proposés dans un thème (TH8), pour qui peut créer une page ; vide sinon, ou pour « Hors des thèmes ». */
+function useSuggestedTemplates(initiative: InitiativeDto, place: ThemePlace): { templates: PageTemplateDto[]; error: UiError | null } {
+  const theme = place === OUTSIDE_THEMES || !canEditPages(initiative) ? null : place;
+  const offered = theme !== null;
+  const [templates, setTemplates] = useState<PageTemplateDto[] | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
+  useEffect(() => {
+    if (!offered) return;
+    api.listPageTemplates().then(setTemplates, (e: unknown) => setError(toUiError(e)));
+  }, [offered]);
+  return {
+    templates: theme !== null && templates ? suggestedPageTemplates(theme, templates) : [],
+    error: offered ? error : null,
+  };
+}
 
 /** Les huit thèmes puis « Hors des thèmes », d'après les listes de l'initiative. */
 export function useThemeContents(data: InitiativeData): ThemeContent<InitiativeData>[] {
@@ -78,6 +140,8 @@ export function ThemeScreen({
   const openNode = (ref: TreeNodeRef) => go(nodeDestination(initiativeId, ref));
   const outside = place === OUTSIDE_THEMES;
   const taskIds = outside ? [] : (JOURNEY_THEMES.find((theme) => theme.number === place)?.taskIds ?? []);
+  const { open } = useDialogs();
+  const suggested = useSuggestedTemplates(initiative, place);
   return (
     <ScreenLayout
       // « {initiative} › Parcours » : la fiche de l'initiative, puis le Parcours, onglet « Thèmes » (TH19).
@@ -122,9 +186,25 @@ export function ThemeScreen({
           </button>
         </p>
       )}
-      {content?.groups.map((group) => (
-        <ThemeSection key={group.kind} group={group} onOpen={openNode} onFullList={() => go(themeFullList(initiativeId, group.kind))} />
-      ))}
+      {content?.groups.map((group) => {
+        const dialog = addDialog(initiative, place, taskIds, group.kind);
+        return (
+          <ThemeSection
+            key={group.kind}
+            group={group}
+            onOpen={openNode}
+            onFullList={() => go(themeFullList(initiativeId, group.kind))}
+            onAdd={dialog && (() => open(dialog))}
+          >
+            {group.kind === 'page' && (
+              <SuggestedTemplates
+                {...suggested}
+                onChoose={(template) => open({ kind: 'createPage', initiativeId, template })}
+              />
+            )}
+          </ThemeSection>
+        );
+      })}
       {!outside && <ThemeNeighbours theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
     </ScreenLayout>
   );
@@ -132,16 +212,21 @@ export function ThemeScreen({
 
 /**
  * Section d'une sorte d'élément (TH22) : son nombre, ses éléments (référence,
- * titre, statut), « Ouvrir la liste complète » ; une liste vide le dit.
+ * titre, statut), « Ouvrir la liste complète », « Ajouter » avec `onAdd` ; une
+ * liste vide le dit. `children` vient sous la liste (modèles proposés des pages).
  */
 function ThemeSection({
   group,
   onOpen,
   onFullList,
+  onAdd,
+  children,
 }: {
   group: ThemeGroup<InitiativeData>;
   onOpen: (ref: TreeNodeRef) => void;
   onFullList: () => void;
+  onAdd: (() => void) | null;
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const rows = useItemRows(group);
@@ -154,6 +239,11 @@ function ThemeSection({
         {rows.length > 0 && (
           <button type="button" className="link theme-full-list" onClick={onFullList}>
             {t(group.kind === 'stakeholder' ? 'theme.stakeholdersFullList' : 'theme.openFullList')}
+          </button>
+        )}
+        {onAdd && (
+          <button type="button" className="ghost theme-add" onClick={onAdd}>
+            <Plus /> {t('theme.add')}
           </button>
         )}
       </header>
@@ -174,7 +264,36 @@ function ThemeSection({
           ))}
         </ul>
       )}
+      {children}
     </section>
+  );
+}
+
+/**
+ * Sous les pages d'un thème (TH8, TH23) : un bouton par modèle proposé, qui ouvre
+ * la création d'une page avec ce modèle ; rien sans modèle proposé (thème 6 tel que livré).
+ */
+function SuggestedTemplates({
+  templates,
+  error,
+  onChoose,
+}: {
+  templates: readonly PageTemplateDto[];
+  error: UiError | null;
+  onChoose: (template: PageTemplateDto) => void;
+}) {
+  const { t, locale } = useI18n();
+  if (error) return <ErrorMessage error={error} />;
+  if (templates.length === 0) return null;
+  return (
+    <div className="theme-templates">
+      <small>{t('theme.suggestedTemplates')}</small>
+      {templates.map((template) => (
+        <button key={template.id} type="button" className="ghost" onClick={() => onChoose(template)}>
+          <Plus /> {template.name[locale]}
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -84,6 +84,21 @@ export function suggestTasks(origin: ActionOrigin): TaskSuggestion[] {
   }
 }
 
+/**
+ * Tâches proposées, et tâche présélectionnée, quand la tâche ne se choisit que
+ * parmi `allowedTaskIds` (création depuis un thème, TH23) : les suggestions hors
+ * de la liste disparaissent ; une liste d'une seule tâche la choisit d'office.
+ * Sans liste, toutes les tâches restent permises.
+ */
+export function restrictTaskChoice(
+  suggestions: readonly TaskSuggestion[],
+  allowedTaskIds: readonly string[] | undefined,
+): { suggestions: TaskSuggestion[]; defaultTaskId: string | undefined } {
+  const kept = allowedTaskIds ? suggestions.filter((s) => allowedTaskIds.includes(s.taskId)) : [...suggestions];
+  const onlyTask = allowedTaskIds?.length === 1 ? allowedTaskIds[0] : undefined;
+  return { suggestions: kept, defaultTaskId: onlyTask ?? kept[0]?.taskId };
+}
+
 /** Nombre d'actions qui utilisent chaque technique, toutes tâches et tous statuts confondus. */
 export type TechniqueCounts = Partial<Record<string, number>>;
 

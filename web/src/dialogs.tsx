@@ -25,6 +25,8 @@ import {
   leavePanels,
   type Locale,
   type PageRow,
+  type PageTemplateDto,
+  type TicketType,
   type UnsavedChoice,
 } from '@app/shared';
 import { useI18n } from './i18n';
@@ -67,15 +69,26 @@ export type DialogContent =
    * Création rapide ; l'initiative est proposée d'après l'écran d'où l'on
    * vient. Avec `from`, l'action est créée depuis cet objet et liée à lui (ticket 13).
    */
-  | { kind: 'createAction'; initiativeId?: string; from?: AnalysisObjectRef }
-  /** « Nouveau ticket » ; avec `epicId`, ouvert depuis le « + Ticket » de cet Epic. */
-  | { kind: 'createTicket'; initiativeId: string; epicId?: string }
+  /**
+   * Avec `taskIds`, ouverte depuis un thème : l'initiative est figée et la tâche
+   * ne se choisit que parmi celles du thème (TH23).
+   */
+  | { kind: 'createAction'; initiativeId?: string; from?: AnalysisObjectRef; taskIds?: readonly string[] }
+  /**
+   * « Nouveau ticket » ; avec `epicId`, ouvert depuis le « + Ticket » de cet Epic ;
+   * avec `type`, ouvert depuis un thème, ce type déjà choisi (TH23, TH25).
+   */
+  | { kind: 'createTicket'; initiativeId: string; epicId?: string; type?: TicketType }
   /** L'élément créé s'ouvre ensuite dans l'écran de données. */
   | { kind: 'createStakeholder'; initiativeId: string }
   | { kind: 'createNeed'; initiativeId: string }
   | { kind: 'createRequirement'; initiativeId: string }
-  /** « Nouvelle page » ; avec `parentId`, « Sous-page » de cette page. */
-  | { kind: 'createPage'; initiativeId: string; parentId?: string }
+  /**
+   * « Nouvelle page » ; avec `parentId`, « Sous-page » de cette page. Avec
+   * `template`, ouverte depuis un thème : ce modèle (TH23), ou null pour une page
+   * vierge depuis « Hors des thèmes » (TH25), sans autre choix.
+   */
+  | { kind: 'createPage'; initiativeId: string; parentId?: string; template?: PageTemplateDto | null }
   /** Avec la langue de la validation de syntaxe (D15). */
   | { kind: 'createScenario'; initiativeId: string; requirementId: string; language: Locale }
   /**

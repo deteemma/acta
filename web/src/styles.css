@@ -3371,8 +3371,26 @@ details.ticket-type h5 {
   color: var(--muted);
   text-decoration: underline;
 }
+/* « Ajouter » à droite, après « Ouvrir la liste complète » s'il est là (TH22). */
+.theme-add {
+  margin-inline-start: auto;
+}
+.theme-full-list + .theme-add {
+  margin-inline-start: 0;
+}
 .theme-section > p {
   margin: var(--space-1) 0;
+}
+/* Modèles proposés sous les pages d'un thème (TH8, TH23). */
+.theme-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.theme-templates small {
+  width: 100%;
 }
 .theme-items {
   margin: var(--space-2) 0 0;

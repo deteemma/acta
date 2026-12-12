@@ -17,3 +17,11 @@ Règles : [spécification](../spec.md) TH8, TH22 (« Ajouter »), TH23, TH25, TH
 - [ ] Après l'enregistrement, l'élément s'ouvre dans l'écran de données ; « Annuler » ou ✕ laisse sur l'écran du thème (TH23).
 - [ ] Aucune règle de l'API ne change.
 - [ ] Validation à la main : une création de chaque sorte, propriétaire et lecteur, initiative archivée, modèle ajouté par l'administration avec une tâche (proposé dans son thème), modèle désactivé (plus proposé).
+
+## Commentaires
+
+- 12.12.2026 — Réalisation, choix à confirmer à la validation :
+  - action : l'initiative est figée (celle du thème) ; les tâches suggérées hors du thème disparaissent ; avec plusieurs tâches, la première suggestion restante est présélectionnée, sinon aucune ;
+  - Question, Risque, Décision, Demande de changement, Epic : le type est déjà choisi, mais reste modifiable comme dans « Nouveau ticket » ;
+  - page depuis un modèle proposé, ou page vierge depuis « Hors des thèmes » : pas de lien « Changer de modèle » (seulement les modèles proposés, cas limite 6) ;
+  - le droit de chaque « Ajouter » est celui du bouton de création habituel de la sorte.

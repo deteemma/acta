@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ActionDto } from './actions.js';
 import type { BabokDto, TechniqueDto } from './babok.js';
-import { analysisObjectLinks, rankTechniques, suggestTasks, type TaskSuggestion } from './suggestions.js';
+import { analysisObjectLinks, rankTechniques, restrictTaskChoice, suggestTasks, type TaskSuggestion } from './suggestions.js';
 
 const taskIds = (suggestions: TaskSuggestion[]) => suggestions.map((s) => s.taskId);
 
@@ -84,6 +84,29 @@ test('techniques proposées : à égalité dans l’initiative, les plus utilis�
 
 test('techniques proposées : sans aucun usage, l’ordre du référentiel', () => {
   assert.deepEqual(rankTechniques(babok, '4.1', [], {}).suggested.map((s) => s.technique.id), ['10.5', '10.25', '10.43']);
+});
+
+test('création depuis un thème : seules les tâches du thème restent proposées, la première présélectionnée (TH23)', () => {
+  const choice = restrictTaskChoice(suggestTasks({ kind: 'stakeholder' }), ['3.2', '4.5']);
+  assert.deepEqual(taskIds(choice.suggestions), ['3.2', '4.5']);
+  assert.equal(choice.defaultTaskId, '3.2');
+});
+
+test('création depuis un thème : une suggestion hors du thème disparaît, aucune tâche présélectionnée (TH23)', () => {
+  const choice = restrictTaskChoice(suggestTasks({ kind: 'initiative', hasActions: false }), ['4.1', '4.2', '4.3', '4.4']);
+  assert.deepEqual(choice.suggestions, []);
+  assert.equal(choice.defaultTaskId, undefined);
+});
+
+test('création depuis un thème : une seule tâche dans le thème, elle est déjà choisie (TH23)', () => {
+  const choice = restrictTaskChoice([], ['7.5']);
+  assert.equal(choice.defaultTaskId, '7.5');
+});
+
+test('création hors d’un thème : toutes les tâches proposées, la première présélectionnée', () => {
+  const choice = restrictTaskChoice(suggestTasks({ kind: 'initiative', hasActions: false }), undefined);
+  assert.deepEqual(taskIds(choice.suggestions), ['3.1']);
+  assert.equal(choice.defaultTaskId, '3.1');
 });
 
 test('techniques proposées : tâche inconnue ou pas encore choisie, aucune proposée', () => {
