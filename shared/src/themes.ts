@@ -72,7 +72,7 @@ const KIND_OF_DELIVERED_TICKET_TYPE = {
 } as const satisfies Record<DeliveredTicketType, ThemeElementKind>;
 
 /** Sorte d'élément d'un ticket : son type livré, ou « autre ticket » pour un type ajouté par l'administration. */
-export function themeElementKindOfTicketType(type: TicketType): ThemeElementKind {
+export function themeElementKindOfTicketType(type: TicketType): Exclude<ThemeElementKind, 'page'> {
   return isDeliveredTicketType(type) ? KIND_OF_DELIVERED_TICKET_TYPE[type] : 'otherTicket';
 }
 

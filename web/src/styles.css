@@ -593,6 +593,50 @@ ul.dense-list > li {
 .installed-version {
   white-space: nowrap;
 }
+/* Interrupteur « Bulles d'aide » (thèmes TH32), près du choix de la langue. */
+.help-tips-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  font-size: var(--text-small);
+}
+/* Bulle d'aide (thèmes TH30 à TH32) : au premier plan, elle ne capte jamais la souris. */
+.help-tip {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 18rem;
+  max-width: calc(100vw - 2 * var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-small);
+  pointer-events: none;
+  animation: help-tip-in 120ms ease-out;
+}
+.help-tip p {
+  margin: var(--space-1) 0 0;
+}
+.help-tip-places {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0 0;
+  border-top: 1px solid var(--muted);
+  opacity: 0.85;
+}
+@keyframes help-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-tip {
+    animation: none;
+  }
+}
 .page {
   padding: var(--space-8) var(--space-7) 6rem;
 }

@@ -49,4 +49,5 @@ export * from './unsaved-changes.js';
 export * from './page-templates.js';
 export * from './page-template-admin.js';
 export * from './ticket-type-catalog.js';
+export * from './help-tips.js';
 export * from './themes.js';

@@ -26,13 +26,16 @@ import {
   type StakeholderDto,
   type TicketRow,
   type TreeNodeRef,
+  type HelpTipSource,
+  treeNodeHelpTip,
 } from '@app/shared';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { toUiError, type UiError } from './errors';
+import { useHelpTip } from './help-tips';
 import { useI18n } from './i18n';
-import { useTicketTypes } from './ticket-types';
+import { useTicketLabels, useTicketTypes } from './ticket-types';
 
 /** Ce que l'écran de données et l'arborescence montrent d'une initiative. */
 export interface InitiativeData {
@@ -215,15 +218,20 @@ export function InitiativeTree({
   selectedKey,
   onSelect,
   pageMoves,
+  helpTipSource,
 }: {
   tree: InitiativeTreeNode;
+  /** Ce que lit la bulle d'un élément : type des tickets, tâche des actions et des pages (TH31). */
+  helpTipSource: HelpTipSource;
   /** Nœud de l'écran affiché ; null pour « Mes actions », le référentiel… */
   selectedKey: string | null;
   onSelect: (node: InitiativeTreeNode) => void;
   /** Absent : les pages ne se déplacent pas (lecteur, initiative archivée). */
   pageMoves?: PageMoves;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const helpTip = useHelpTip();
+  const { typeLabel } = useTicketLabels();
   const [dragged, setDragged] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; zone: 'before' | 'inside' } | null>(null);
   // Déplacement fait : annoncé aux lecteurs d'écran ; impossible : dit à l'écran jusqu'à la touche suivante.
@@ -381,6 +389,8 @@ export function InitiativeTree({
     const selected = node.key === selectedKey;
     // Repli impossible tant que le nœud choisi est dessous (N10).
     const locked = path.slice(0, -1).some((n) => n.key === node.key);
+    // Bulle d'aide (TH30, TH31) : pointée sur la ligne, ou au focus du nœud.
+    const tip = helpTip(node.key, () => treeNodeHelpTip(locale, node.ref, helpTipSource, typeLabel));
     return (
       <li
         key={node.key}
@@ -388,11 +398,14 @@ export function InitiativeTree({
         aria-expanded={hasChildren ? isOpen : undefined}
         aria-selected={selected}
         aria-level={depth + 1}
+        aria-describedby={tip.focus['aria-describedby']}
         data-key={node.key}
         tabIndex={node.key === current ? 0 : -1}
         onFocus={(e) => {
           if (e.target === e.currentTarget) setFocusKey(node.key);
+          tip.focus.onFocus?.(e);
         }}
+        onBlur={tip.focus.onBlur}
       >
         <div
           className={[
@@ -404,6 +417,7 @@ export function InitiativeTree({
             .filter(Boolean)
             .join(' ')}
           style={{ paddingLeft: `calc(${depth} * var(--space-4))` }}
+          {...tip.pointer}
           {...dragProps(node)}
         >
           {hasChildren ? (

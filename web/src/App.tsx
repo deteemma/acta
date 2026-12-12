@@ -26,6 +26,7 @@ import { DialogHost, DialogsProvider, SCREEN_TITLE_ID, ScreenForms, useDialogs }
 import { EmptyState } from './empty-state';
 import { isAssistantInstalled, login, loginErrorFromUrl, logout, shouldRedirectToLogin } from './auth';
 import { ErrorMessage, toUiError, type UiError } from './errors';
+import { HelpTipButton, HelpTipsProvider, HelpTipsToggle } from './help-tips';
 import { I18nProvider, LanguageSelector, useI18n } from './i18n';
 import { Logotype } from './logotype';
 import { CreateInitiativeDialog } from './initiative-sheet';
@@ -271,6 +272,13 @@ function Shell({ user }: { user: User }) {
     setMe((current) => current && { ...current, expectedOfYouCollapsed: collapsed });
     api.updateMe({ expectedOfYouCollapsed: collapsed }).then(setMe, () => undefined);
   };
+  // Bulles d'aide (TH32) : activées par défaut, coupées tant que le compte n'est pas lu
+  // (pour ne pas montrer une bulle à qui les a désactivées) ; même enregistrement.
+  const helpTipsEnabled = me ? me.helpTipsEnabled !== false : false;
+  const changeHelpTipsEnabled = (enabled: boolean) => {
+    setMe((current) => current && { ...current, helpTipsEnabled: enabled });
+    api.updateMe({ helpTipsEnabled: enabled }).then(setMe, () => undefined);
+  };
 
   const initiativeChanged = (changed: InitiativeDto) => {
     setInitiatives((list) => list && list.map((i) => (i.id === changed.id ? changed : i)));
@@ -379,7 +387,7 @@ function Shell({ user }: { user: User }) {
   return (
     // Les références citées dans un texte suivent les besoins, exigences, tickets et pages créés, modifiés ou supprimés.
     <ReferencesProvider version={needsVersion + requirementsVersion + actionsVersion + pagesVersion}>
-      <>
+      <HelpTipsProvider enabled={helpTipsEnabled}>
         <div className={`shell${narrow ? ' shell-narrow' : ''}`}>
           {navShown && narrow && <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setTreeOpen(false)} />}
           {navShown && (
@@ -439,8 +447,8 @@ function Shell({ user }: { user: User }) {
               )}
               {/* Parcours (TH13) : au-dessus de l'arborescence, hors de celle-ci. */}
               {shownId && (
-                <button
-                  type="button"
+                <HelpTipButton
+                  entry="journey"
                   className="nav-item journey-entry"
                   aria-current={screenInitiative === shownId && (screen.kind === 'journey' || screen.kind === 'theme') ? 'page' : undefined}
                   onClick={() => {
@@ -450,14 +458,20 @@ function Shell({ user }: { user: User }) {
                 >
                   <Route />
                   {t('journey.title')}
-                </button>
+                </HelpTipButton>
               )}
               <div className="tree-scroll">
                 {initiatives?.length === 0 && (
                   <EmptyState subject="initiatives" compact title={t('initiatives.empty')} hint={t('empty.initiativesHint')} />
                 )}
                 {shownId && data?.initiative.id === shownId && (
-                  <InitiativeTree tree={data.tree} selectedKey={selectedKey} onSelect={selectNode} pageMoves={pageMoves} />
+                  <InitiativeTree
+                    tree={data.tree}
+                    selectedKey={selectedKey}
+                    onSelect={selectNode}
+                    pageMoves={pageMoves}
+                    helpTipSource={data}
+                  />
                 )}
                 {shownId && data?.initiative.id !== shownId && !dataError && <p className="muted">{t('tree.loading')}</p>}
               </div>
@@ -465,8 +479,8 @@ function Shell({ user }: { user: User }) {
               <div className="sidebar-end">
                 {/* Fil de l'assistant de l'initiative affichée (AS22) ; absent sans assistant installé (AS25). */}
                 {shownId && isAssistantInstalled() && (
-                  <button
-                    type="button"
+                  <HelpTipButton
+                    entry="assistant"
                     className="nav-item"
                     aria-current={screen.kind === 'assistantThread' ? 'page' : undefined}
                     onClick={() => {
@@ -477,10 +491,10 @@ function Shell({ user }: { user: User }) {
                     <MessagesSquare />
                     {t('assistant.thread')}
                     <UnreadCount count={shownUnread} />
-                  </button>
+                  </HelpTipButton>
                 )}
-                <button
-                  type="button"
+                <HelpTipButton
+                  entry="myActions"
                   className="nav-item"
                   aria-current={screen.kind === 'myActions' ? 'page' : undefined}
                   onClick={() => {
@@ -490,9 +504,9 @@ function Shell({ user }: { user: User }) {
                 >
                   <ListChecks />
                   {t('actions.title')}
-                </button>
-                <button
-                  type="button"
+                </HelpTipButton>
+                <HelpTipButton
+                  entry="babok"
                   className="nav-item"
                   aria-current={screen.kind === 'babok' || screen.kind === 'babokElement' ? 'page' : undefined}
                   onClick={() => {
@@ -502,10 +516,10 @@ function Shell({ user }: { user: User }) {
                 >
                   <BookOpen />
                   {t('babok.open')}
-                </button>
+                </HelpTipButton>
                 {me?.isAdmin && (
-                  <button
-                    type="button"
+                  <HelpTipButton
+                    entry="admin"
                     className="nav-item"
                     aria-current={screen.kind === 'admin' || screen.kind === 'pageTemplate' ? 'page' : undefined}
                     onClick={() => {
@@ -516,7 +530,7 @@ function Shell({ user }: { user: User }) {
                     <Settings2 />
                     {t('admin.open')}
                     <PendingCount count={pendingRequests} />
-                  </button>
+                  </HelpTipButton>
                 )}
               </div>
             </nav>
@@ -534,19 +548,21 @@ function Shell({ user }: { user: User }) {
               >
                 <PanelLeft />
               </button>
-              <button type="button" className="search" onClick={() => open({ kind: 'palette' })}>
+              <HelpTipButton entry="search" className="search" onClick={() => open({ kind: 'palette' })}>
                 <span>
                   <Search />
                   {t('palette.open')}
                 </span>
                 <kbd>{IS_MAC ? '⌘K' : 'Ctrl+K'}</kbd>
-              </button>
+              </HelpTipButton>
               <span className="topbar-end">
                 <AlertsButton alerts={alerts} current={screen.kind === 'alerts'} />
                 {/* À part de la cloche des alertes (AS23). */}
                 <UnreadAdviceButton unread={unreadAdvice} />
                 <small>{user.profile.name ?? user.profile.preferred_username}</small>
                 <LanguageSelector />
+                {/* Près du choix de la langue (TH32) ; affiché une fois le compte lu. */}
+                {me && <HelpTipsToggle enabled={helpTipsEnabled} onChange={changeHelpTipsEnabled} />}
                 <button type="button" className="ghost" onClick={() => void leaveScreen().then((left) => (left ? logout() : undefined))}>
                   <LogOut />
                   {t('auth.logout')}
@@ -716,7 +732,7 @@ function Shell({ user }: { user: User }) {
             }
           }}
         />
-      </>
+      </HelpTipsProvider>
     </ReferencesProvider>
   );
 }
