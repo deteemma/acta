@@ -239,6 +239,41 @@ export function themeCountsLabel(locale: Locale, content: Pick<ThemeContent, 'gr
     .join(' · ');
 }
 
+/** Ce que crée « Ajouter » dans la section d'une sorte (TH23, TH25). */
+export type ThemeAddition =
+  /** Une action dont la tâche ne se choisit que parmi celles du thème. */
+  | { create: 'action'; taskIds: readonly string[] }
+  /** Un ticket dont le type est déjà choisi. */
+  | { create: 'ticket'; type: DeliveredTicketType }
+  /** La fenêtre habituelle. */
+  | { create: 'stakeholder' | 'need' | 'requirement' }
+  /** Une page vierge, depuis « Hors des thèmes » seulement. */
+  | { create: 'blankPage' };
+
+/**
+ * « Ajouter » d'une section (TH22, TH23, TH25), sans les droits (TH28) ; null sans
+ * bouton : scénario Gherkin (il s'ajoute dans son exigence), autre ticket (il se
+ * crée depuis Tickets), page d'un thème (ses modèles proposés à la place, TH8).
+ */
+export function themeAddition(place: ThemePlace, kind: ThemeElementKind): ThemeAddition | null {
+  switch (kind) {
+    case 'action': {
+      const taskIds = JOURNEY_THEMES.find((theme) => theme.number === place)?.taskIds;
+      return taskIds ? { create: 'action', taskIds } : null;
+    }
+    case 'stakeholder':
+    case 'need':
+    case 'requirement':
+      return { create: kind };
+    case 'page':
+      return place === OUTSIDE_THEMES ? { create: 'blankPage' } : null;
+    default: {
+      const type = ticketTypeOfThemeElementKind(kind);
+      return type ? { create: 'ticket', type } : null;
+    }
+  }
+}
+
 /**
  * Modèles proposés dans un thème (TH8) : les modèles actifs dont la tâche est du
  * thème, livrés ou ajoutés ; « Conception » au thème 7. Aucun n'est obligatoire.

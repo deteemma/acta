@@ -10,6 +10,7 @@ import {
   themeExpectedText,
   themeName,
   themeNeighbours,
+  themeAddition,
   type ThemeElementKind,
   themeElementKindOfTicketType,
   JOURNEY_THEMES,
@@ -289,4 +290,32 @@ test('un thème a pour voisins le précédent et le suivant ; ni précédent au 
   assert.deepEqual(themeNeighbours(1), { previous: null, next: 2 });
   assert.deepEqual(themeNeighbours(5), { previous: 4, next: 6 });
   assert.deepEqual(themeNeighbours(8), { previous: 7, next: null });
+});
+
+test('« Ajouter » : une action ne se crée que sur les tâches du thème (TH23)', () => {
+  assert.deepEqual(themeAddition(7, 'action'), { create: 'action', taskIds: ['7.5', '7.6'] });
+});
+
+test('« Ajouter » : Question, Risque, Décision, Demande de changement avec leur type déjà choisi (TH23)', () => {
+  assert.deepEqual(themeAddition(3, 'question'), { create: 'ticket', type: 'question' });
+  assert.deepEqual(themeAddition(4, 'risk'), { create: 'ticket', type: 'risk' });
+  assert.deepEqual(themeAddition(7, 'decision'), { create: 'ticket', type: 'decision' });
+  assert.deepEqual(themeAddition(6, 'changeRequest'), { create: 'ticket', type: 'change_request' });
+});
+
+test('« Ajouter » : partie prenante, besoin, exigence par la fenêtre habituelle (TH23)', () => {
+  assert.deepEqual(themeAddition(2, 'stakeholder'), { create: 'stakeholder' });
+  assert.deepEqual(themeAddition(4, 'need'), { create: 'need' });
+  assert.deepEqual(themeAddition(5, 'requirement'), { create: 'requirement' });
+});
+
+test('« Ajouter » : ni scénario, ni page dans un thème (ses modèles proposés à la place) (TH23)', () => {
+  assert.equal(themeAddition(5, 'scenario'), null);
+  assert.equal(themeAddition(1, 'page'), null);
+});
+
+test('« Ajouter » dans « Hors des thèmes » : un Epic, une page vierge, rien pour les autres tickets (TH25)', () => {
+  assert.deepEqual(themeAddition('outside', 'epic'), { create: 'ticket', type: 'epic' });
+  assert.deepEqual(themeAddition('outside', 'page'), { create: 'blankPage' });
+  assert.equal(themeAddition('outside', 'otherTicket'), null);
 });

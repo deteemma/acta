@@ -16,6 +16,7 @@ import {
   type Screen,
   suggestedPageTemplates,
   type ThemeContent,
+  themeAddition,
   themeContents,
   themeCountsLabel,
   type ThemeElementKind,
@@ -26,7 +27,6 @@ import {
   themeNeighbours,
   type ThemeNumber,
   type ThemePlace,
-  ticketTypeOfThemeElementKind,
   type TreeNodeRef,
 } from '@app/shared';
 import { Plus } from 'lucide-react';
@@ -48,50 +48,49 @@ import { TicketStatusLabel } from './ticket-parts';
 import { useTicketLabels } from './ticket-types';
 
 /**
- * Fenêtre qu'ouvre « Ajouter » dans la section d'une sorte (TH22, TH23, TH25) ;
- * null sans bouton : scénario Gherkin, autre ticket, page d'un thème (ses modèles
- * proposés à la place), ou personne qui ne peut pas créer cette sorte (lecteur,
- * initiative archivée, TH28).
+ * Fenêtre qu'ouvre « Ajouter » dans la section d'une sorte (themeAddition, TH23,
+ * TH25), avec le droit du bouton de création habituel de cette sorte ; null sans
+ * bouton, notamment pour un lecteur ou dans une initiative archivée (TH28).
  */
-function addDialog(initiative: InitiativeDto, place: ThemePlace, taskIds: readonly string[], kind: ThemeElementKind): DialogContent | null {
+function addDialog(initiative: InitiativeDto, place: ThemePlace, kind: ThemeElementKind): DialogContent | null {
+  const addition = themeAddition(place, kind);
   const initiativeId = initiative.id;
-  switch (kind) {
+  switch (addition?.create) {
     case 'action':
-      return canCreateActionIn(initiative) ? { kind: 'createAction', initiativeId, taskIds } : null;
+      return canCreateActionIn(initiative) ? { kind: 'createAction', initiativeId, taskIds: addition.taskIds } : null;
+    case 'ticket':
+      return canCreateActionIn(initiative) ? { kind: 'createTicket', initiativeId, type: addition.type } : null;
     case 'stakeholder':
       return canEditStakeholders(initiative) ? { kind: 'createStakeholder', initiativeId } : null;
     case 'need':
       return canEditNeeds(initiative) ? { kind: 'createNeed', initiativeId } : null;
     case 'requirement':
       return canEditRequirements(initiative) ? { kind: 'createRequirement', initiativeId } : null;
-    case 'page':
-      // Une page vierge depuis « Hors des thèmes » seulement (TH25).
-      return place === OUTSIDE_THEMES && canEditPages(initiative) ? { kind: 'createPage', initiativeId, template: null } : null;
-    case 'scenario':
-    case 'otherTicket':
+    case 'blankPage':
+      return canEditPages(initiative) ? { kind: 'createPage', initiativeId, template: null } : null;
+    case undefined:
       return null;
-    default: {
-      // Question, Risque, Décision, Demande de changement, Epic : le type déjà choisi.
-      const type = ticketTypeOfThemeElementKind(kind);
-      return type && canCreateActionIn(initiative) ? { kind: 'createTicket', initiativeId, type } : null;
-    }
   }
 }
 
-/** Modèles proposés dans un thème (TH8), pour qui peut créer une page ; vide sinon, ou pour « Hors des thèmes ». */
+/**
+ * Modèles proposés dans un thème (TH8), pour qui peut créer une page ; vide sinon,
+ * ou pour « Hors des thèmes ». Relus à l'ouverture de chaque thème : un modèle
+ * désactivé entre-temps n'y est plus proposé.
+ */
 function useSuggestedTemplates(initiative: InitiativeDto, place: ThemePlace): { templates: PageTemplateDto[]; error: UiError | null } {
   const theme = place === OUTSIDE_THEMES || !canEditPages(initiative) ? null : place;
-  const offered = theme !== null;
-  const [templates, setTemplates] = useState<PageTemplateDto[] | null>(null);
+  const [loaded, setLoaded] = useState<{ theme: ThemeNumber; templates: PageTemplateDto[] } | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   useEffect(() => {
-    if (!offered) return;
-    api.listPageTemplates().then(setTemplates, (e: unknown) => setError(toUiError(e)));
-  }, [offered]);
-  return {
-    templates: theme !== null && templates ? suggestedPageTemplates(theme, templates) : [],
-    error: offered ? error : null,
-  };
+    if (theme === null) return;
+    api.listPageTemplates().then(
+      (templates) => setLoaded({ theme, templates }),
+      (e: unknown) => setError(toUiError(e)),
+    );
+  }, [theme]);
+  if (theme === null) return { templates: [], error: null };
+  return { templates: loaded?.theme === theme ? suggestedPageTemplates(theme, loaded.templates) : [], error };
 }
 
 /** Les huit thèmes puis « Hors des thèmes », d'après les listes de l'initiative. */
@@ -187,7 +186,7 @@ export function ThemeScreen({
         </p>
       )}
       {content?.groups.map((group) => {
-        const dialog = addDialog(initiative, place, taskIds, group.kind);
+        const dialog = addDialog(initiative, place, group.kind);
         return (
           <ThemeSection
             key={group.kind}

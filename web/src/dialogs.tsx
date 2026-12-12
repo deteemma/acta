@@ -68,8 +68,6 @@ export type DialogContent =
   /**
    * Création rapide ; l'initiative est proposée d'après l'écran d'où l'on
    * vient. Avec `from`, l'action est créée depuis cet objet et liée à lui (ticket 13).
-   */
-  /**
    * Avec `taskIds`, ouverte depuis un thème : l'initiative est figée et la tâche
    * ne se choisit que parmi celles du thème (TH23).
    */
