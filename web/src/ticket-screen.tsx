@@ -14,6 +14,7 @@ import {
   agileTechniqueInput,
   createActionSchema,
   createTicketSchema,
+  initialTicketType,
   isAssigneeRequired,
   isClosedTicketStatus,
   epicProgress,
@@ -634,7 +635,7 @@ export function CreateTicketDialog({
   const closeSilently = useCloseSilently();
   // Types actifs seulement : un type désactivé n'est plus proposé à la création.
   const types = newTicketTypes(ticketTypes, !!proposedEpicId).map((option) => option.code);
-  const [type, setType] = useState<TicketType>(proposedType && types.includes(proposedType) ? proposedType : types[0]!);
+  const [type, setType] = useState<TicketType>(initialTicketType(types, proposedType)!);
   const [title, setTitle] = useState('');
   const [chosenAssignee, setChosenAssignee] = useState('');
   const [dueDate, setDueDate] = useState('');

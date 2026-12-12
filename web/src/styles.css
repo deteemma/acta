@@ -601,12 +601,16 @@ ul.dense-list > li {
   white-space: nowrap;
   font-size: var(--text-small);
 }
+/* Largeur de la bulle d'aide, en rem, sans unité : help-tips.tsx la lit pour placer la bulle. */
+:root {
+  --help-tip-width-rem: 18;
+}
 /* Bulle d'aide (thèmes TH30 à TH32) : au premier plan, elle ne capte jamais la souris. */
 .help-tip {
   position: fixed;
   z-index: 60;
   box-sizing: border-box;
-  width: 18rem;
+  width: calc(var(--help-tip-width-rem) * 1rem);
   max-width: calc(100vw - 2 * var(--space-2));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
@@ -3526,7 +3530,7 @@ details.ticket-type h5 {
   flex: 1;
   min-width: 0;
 }
-.theme-neighbours {
+.theme-neighbors {
   display: flex;
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);

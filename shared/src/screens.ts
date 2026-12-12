@@ -6,17 +6,8 @@
 // encore dans leur panneau, sans adresse.
 // Un scénario n'a pas d'écran propre : son adresse ouvre l'onglet Scénarios de
 // son exigence, le scénario mis en évidence (N16).
-import type { TicketType } from './ticket-type-catalog.js';
-import { DEFAULT_TICKET_FILTERS, type TicketFilters } from './tickets.js';
-import { JOURNEY_THEMES, OUTSIDE_THEMES, type ThemeElementKind, type ThemePlace, ticketTypeOfThemeElementKind } from './themes.js';
-
-/**
- * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) :
- * état « Ouverts et fermés », filtrée sur un type, ou sur aucun (« Autres tickets »).
- */
-export interface TicketListFilter {
-  type: TicketType | null;
-}
+import type { TicketListFilter } from './tickets.js';
+import { isThemeNumber, OUTSIDE_THEMES, type ThemeElementKind, type ThemePlace, ticketTypeOfThemeElementKind } from './themes.js';
 
 /**
  * Onglets de l'initiative (N11) ; le premier est celui de l'adresse nue.
@@ -155,7 +146,8 @@ const OLD_DASHBOARD_TABS = ['tasks', 'suggested'] as const;
 /** Thème d'un segment d'adresse : son numéro, ou « Hors des thèmes » ; null s'il n'existe pas. */
 function readThemePlace(segment: string): ThemePlace | null {
   if (segment === OUTSIDE_THEMES) return OUTSIDE_THEMES;
-  return JOURNEY_THEMES.find((theme) => String(theme.number) === segment)?.number ?? null;
+  const number = Number(segment);
+  return String(number) === segment && isThemeNumber(number) ? number : null;
 }
 /** Segment de la liste des tickets ouverts et fermés, ouverte depuis un thème (TH22). */
 const ALL_TICKETS = 'all';
@@ -365,11 +357,6 @@ export function themeFullList(initiativeId: string, kind: ThemeElementKind): Ini
     default:
       return { kind: 'tickets', initiativeId, filter: { type: ticketTypeOfThemeElementKind(kind) } };
   }
-}
-
-/** Filtres de départ de la liste des tickets : ceux d'une liste ouverte depuis un thème (TH22), sinon les habituels. */
-export function initialTicketFilters(filter: TicketListFilter | undefined): TicketFilters {
-  return filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS;
 }
 
 /** Le Parcours de l'initiative, onglet « Thèmes » : son écran d'accueil (TH13). */

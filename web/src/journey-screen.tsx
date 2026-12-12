@@ -9,7 +9,6 @@ import {
   canCreateActionIn,
   type InitiativeDto,
   isThemeUsed,
-  JOURNEY_THEMES,
   journeyHome,
   OUTSIDE_THEMES,
   type PageTemplateDto,
@@ -19,12 +18,13 @@ import {
   themeAddition,
   themeContents,
   themeCountsLabel,
+  themeDefinition,
   type ThemeElementKind,
   themeExpectedText,
   themeFullList,
   type ThemeGroup,
   themeName,
-  themeNeighbours,
+  themeNeighbors,
   type ThemeNumber,
   type ThemePlace,
   type TreeNodeRef,
@@ -37,10 +37,11 @@ import { ScreenLayout, useTreeCrumbs } from './data-screen';
 import { type DialogContent, useDialogs } from './dialogs';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
-import { type InitiativeData, nodeDestination } from './initiative-tree';
+import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
 import { canEditPages } from './page-screen';
 import { canEditRequirements } from './requirement-screen';
+import { useOpenNode } from './references';
 import { StatusLabel } from './requirement-statuses';
 import { useScreens } from './screens';
 import { canEditStakeholders } from './stakeholder-screen';
@@ -98,6 +99,12 @@ export function useThemeContents(data: InitiativeData): ThemeContent<InitiativeD
   return useMemo(() => themeContents(data), [data]);
 }
 
+/** Ouvre un élément d'un thème dans son écran de données, comme depuis l'arborescence (TH26). */
+function useOpenThemeItem(initiativeId: string): (ref: TreeNodeRef) => void {
+  const openNode = useOpenNode();
+  return (ref) => openNode(initiativeId, ref);
+}
+
 /** Numéro d'un thème : plein s'il est utilisé, au trait sinon (TH15). */
 function ThemeNumberBadge({ content }: { content: ThemeContent }) {
   return <span className={`theme-number${isThemeUsed(content) ? ' is-used' : ''}`}>{content.place}</span>;
@@ -136,9 +143,9 @@ export function ThemeScreen({
   const { initiative, tree } = data;
   const initiativeId = initiative.id;
   const go = (screen: Screen) => void goTo(screen);
-  const openNode = (ref: TreeNodeRef) => go(nodeDestination(initiativeId, ref));
+  const openNode = useOpenThemeItem(initiativeId);
   const outside = place === OUTSIDE_THEMES;
-  const taskIds = outside ? [] : (JOURNEY_THEMES.find((theme) => theme.number === place)?.taskIds ?? []);
+  const taskIds = outside ? [] : themeDefinition(place).taskIds;
   const { open } = useDialogs();
   const suggested = useSuggestedTemplates(initiative, place);
   return (
@@ -160,10 +167,11 @@ export function ThemeScreen({
       >
         <summary>{t(outside ? 'theme.outsideBlock' : 'theme.expectedOfYou')}</summary>
         <p>{themeExpectedText(locale, place)}</p>
-        {taskIds.length > 0 && (
+        {/* Tant que le référentiel n'est pas chargé, les tâches attendent leur nom (maquette du ticket 04). */}
+        {taskIds.length > 0 && babok && (
           <ul className="theme-tasks">
             {taskIds.map((id) => {
-              const task = babok?.tasks.find((candidate) => candidate.id === id);
+              const task = babok.tasks.find((candidate) => candidate.id === id);
               return (
                 <li key={id}>
                   <button type="button" className="link" onClick={() => go({ kind: 'babokElement', elementId: id })}>
@@ -204,7 +212,7 @@ export function ThemeScreen({
           </ThemeSection>
         );
       })}
-      {!outside && <ThemeNeighbours theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
+      {!outside && <ThemeNeighbors theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
     </ScreenLayout>
   );
 }
@@ -232,9 +240,7 @@ function ThemeSection({
   return (
     <section className="theme-section">
       <header>
-        <h2>
-          {t(`theme.section.${group.kind}`)} <span className="tree-count">{rows.length}</span>
-        </h2>
+        <ThemeGroupHeading level="h2" kind={group.kind} count={rows.length} />
         {rows.length > 0 && (
           <button type="button" className="link theme-full-list" onClick={onFullList}>
             {t(group.kind === 'stakeholder' ? 'theme.stakeholdersFullList' : 'theme.openFullList')}
@@ -253,10 +259,7 @@ function ThemeSection({
           {rows.map((row) => (
             <li key={row.key}>
               <button type="button" className="theme-item" onClick={() => onOpen(row.ref)}>
-                {row.reference && <span className="code">{row.reference}</span>}
-                <span className="theme-item-title">
-                  {row.type && <span className="badge ticket-type">{row.type}</span>} {row.title}
-                </span>
+                <ItemRowLabel row={row} />
                 {row.status}
               </button>
             </li>
@@ -308,6 +311,28 @@ interface ItemRow {
   status?: ReactNode;
 }
 
+/** En-tête d'une sorte d'élément, sur l'écran d'un thème (h2) comme dans son aperçu (h3) : son nom et son nombre. */
+function ThemeGroupHeading({ level: Heading, kind, count }: { level: 'h2' | 'h3'; kind: ThemeElementKind; count: number }) {
+  const { t } = useI18n();
+  return (
+    <Heading>
+      {t(`theme.section.${kind}`)} <span className="tree-count">{count}</span>
+    </Heading>
+  );
+}
+
+/** Référence et titre d'un élément, précédé de son type pour un ticket de « Autres tickets » (TH25). */
+function ItemRowLabel({ row }: { row: ItemRow }) {
+  return (
+    <>
+      {row.reference && <span className="code">{row.reference}</span>}{' '}
+      <span className="theme-item-title">
+        {row.type && <span className="badge ticket-type">{row.type}</span>} {row.title}
+      </span>
+    </>
+  );
+}
+
 function useItemRows(group: ThemeGroup<InitiativeData>): ItemRow[] {
   const { typeLabel } = useTicketLabels();
   switch (group.kind) {
@@ -346,11 +371,11 @@ function useItemRows(group: ThemeGroup<InitiativeData>): ItemRow[] {
 }
 
 /** Bas de l'écran d'un thème : le précédent et le suivant (TH24). */
-function ThemeNeighbours({ theme, onOpen }: { theme: ThemeNumber; onOpen: (theme: ThemeNumber) => void }) {
+function ThemeNeighbors({ theme, onOpen }: { theme: ThemeNumber; onOpen: (theme: ThemeNumber) => void }) {
   const { t, locale } = useI18n();
-  const { previous, next } = themeNeighbours(theme);
+  const { previous, next } = themeNeighbors(theme);
   return (
-    <nav className="theme-neighbours" aria-label={t('journeyTab.themes')}>
+    <nav className="theme-neighbors" aria-label={t('journeyTab.themes')}>
       {previous && (
         <button type="button" className="link" onClick={() => onOpen(previous)}>
           ← {previous}. {themeName(locale, previous)}
@@ -377,7 +402,6 @@ const isTheme = (content: ThemeContent<InitiativeData>): content is ThemeContent
  */
 export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onOpenTheme: (place: ThemePlace) => void }) {
   const { t, locale } = useI18n();
-  const { goTo } = useScreens();
   const contents = useThemeContents(data);
   const themes = contents.filter(isTheme);
   const outside = contents.find((c) => c.place === OUTSIDE_THEMES);
@@ -385,7 +409,7 @@ export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onO
   const [unfolded, setUnfolded] = useState<ThemeNumber | null>(null);
   const previewTitleId = useId();
   // Un élément s'ouvre comme depuis l'écran d'un thème (TH26).
-  const openNode = (ref: TreeNodeRef) => void goTo(nodeDestination(data.initiative.id, ref));
+  const openNode = useOpenThemeItem(data.initiative.id);
   return (
     <div className="journey-overview">
       <ol className="journey-themes">
@@ -466,18 +490,15 @@ function ThemePreview({ content, onOpen }: { content: ThemeContent<InitiativeDat
 }
 
 function ThemePreviewGroup({ group, onOpen }: { group: ThemeGroup<InitiativeData>; onOpen: (ref: TreeNodeRef) => void }) {
-  const { t } = useI18n();
   const rows = useItemRows(group);
   return (
     <section>
-      <h3>
-        {t(`theme.section.${group.kind}`)} <span className="tree-count">{rows.length}</span>
-      </h3>
+      <ThemeGroupHeading level="h3" kind={group.kind} count={rows.length} />
       <ul>
         {rows.map((row) => (
           <li key={row.key}>
             <button type="button" className="link" onClick={() => onOpen(row.ref)}>
-              {row.reference && <span className="code">{row.reference}</span>} {row.title}
+              <ItemRowLabel row={row} />
             </button>
             {row.status}
           </li>

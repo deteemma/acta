@@ -63,8 +63,6 @@ interface PlacedTip {
 const NO_TRIGGERS: HelpTipTriggers = { pointer: {}, focus: {} };
 /** Écart entre la bulle et ce qu'elle décrit. */
 const GAP = 8;
-/** Largeur de la bulle (.help-tip), pour savoir si elle tient à droite de la colonne. */
-const TIP_WIDTH_REM = 18;
 
 /**
  * Place de la bulle : à droite de la colonne, à hauteur de la ligne ; hors de la
@@ -76,7 +74,9 @@ function placeFor(element: HTMLElement): { top: number; left: number } | null {
   const sidebar = element.closest('.sidebar');
   if (!sidebar) return { top: box.bottom + GAP, left: box.left };
   const left = sidebar.getBoundingClientRect().right + GAP;
-  const width = TIP_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // Largeur de la bulle, lue dans la feuille de style (--help-tip-width-rem), pour savoir si elle tient à droite.
+  const root = getComputedStyle(document.documentElement);
+  const width = parseFloat(root.getPropertyValue('--help-tip-width-rem')) * parseFloat(root.fontSize);
   return left + width + GAP <= window.innerWidth ? { top: box.top, left } : null;
 }
 

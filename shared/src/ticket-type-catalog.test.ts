@@ -25,6 +25,7 @@ import {
   checkTicketFields,
   DEFAULT_TICKET_FILTERS,
   epicProgress,
+  initialTicketType,
   isOpenTicket,
   newTicketTypes,
   quickCreateTicketTypes,
@@ -239,6 +240,12 @@ test('statut désactivé : plus attribué, mais le ticket qui le porte le garde 
   assert.equal(checkTicketFields(types, 'risk', { status: 'r-acc' }, 'identified'), null);
   assert.deepEqual(selectableTicketStatuses(types, 'hyp', 'h-1').map((s) => s.code), ['h-1', 'h-2']);
   assert.deepEqual(selectableTicketStatuses(types, 'hyp', 'h-3').map((s) => s.code), ['h-1', 'h-2', 'h-3']);
+});
+
+test('« Nouveau ticket » depuis un thème : son type, s’il est proposé ; sinon le premier type (TH23, TH25)', () => {
+  assert.equal(initialTicketType(['question', 'risk', 'epic'], 'risk'), 'risk');
+  assert.equal(initialTicketType(['question', 'epic'], 'risk'), 'question');
+  assert.equal(initialTicketType(['question', 'epic'], undefined), 'question');
 });
 
 test('type ajouté proposé à la création et à la création rapide tant qu’il est actif (point 9)', () => {

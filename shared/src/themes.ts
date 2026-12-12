@@ -30,23 +30,44 @@ export interface ThemeDefinition {
   taskIds: readonly string[];
   /** Sortes d'éléments, dans l'ordre d'affichage (TH1). */
   kinds: readonly ThemeElementKind[];
+  /**
+   * L'approche adaptative change la manière de travailler dans ce thème
+   * (06-textes-des-themes, règle 2) : son texte est suivi de la phrase
+   * « En approche adaptative… » (`theme.adaptive.{n}`).
+   */
+  adaptive?: true;
 }
 
 /** Les huit thèmes, dans l'ordre (TH1) ; leur nom est dans i18n.ts (`theme.name.{n}`). */
-export const JOURNEY_THEMES: readonly ThemeDefinition[] = [
+const THEMES = [
   { number: 1, taskIds: ['3.1', '3.3', '3.4'], kinds: ['action', 'page'] },
   { number: 2, taskIds: ['3.2', '4.5'], kinds: ['stakeholder', 'action', 'page'] },
-  { number: 3, taskIds: ['4.1', '4.2', '4.3', '4.4'], kinds: ['question', 'action', 'page'] },
+  { number: 3, taskIds: ['4.1', '4.2', '4.3', '4.4'], kinds: ['question', 'action', 'page'], adaptive: true },
   { number: 4, taskIds: ['6.1', '6.2', '6.3', '6.4'], kinds: ['need', 'risk', 'action', 'page'] },
-  { number: 5, taskIds: ['5.1', '5.2', '7.1', '7.4'], kinds: ['requirement', 'scenario', 'action', 'page'] },
+  { number: 5, taskIds: ['5.1', '5.2', '7.1', '7.4'], kinds: ['requirement', 'scenario', 'action', 'page'], adaptive: true },
   {
     number: 6,
     taskIds: ['5.3', '5.4', '5.5', '7.2', '7.3'],
     kinds: ['requirement', 'decision', 'changeRequest', 'action', 'page'],
+    adaptive: true,
   },
   { number: 7, taskIds: ['7.5', '7.6'], kinds: ['decision', 'action', 'page'] },
-  { number: 8, taskIds: ['3.5', '8.1', '8.2', '8.3', '8.4', '8.5'], kinds: ['action', 'page'] },
-];
+  { number: 8, taskIds: ['3.5', '8.1', '8.2', '8.3', '8.4', '8.5'], kinds: ['action', 'page'], adaptive: true },
+] as const satisfies readonly ThemeDefinition[];
+export const JOURNEY_THEMES: readonly ThemeDefinition[] = THEMES;
+
+/** Thème qui a la phrase « En approche adaptative… » : le typage exige son texte `theme.adaptive.{n}`. */
+type AdaptiveTheme = Extract<(typeof THEMES)[number], { adaptive: true }>['number'];
+
+/** Vrai pour un numéro de thème du Parcours (1 à 8). */
+export const isThemeNumber = (value: number): value is ThemeNumber => JOURNEY_THEMES.some((theme) => theme.number === value);
+
+/** Définition d'un thème à partir de son numéro. */
+export function themeDefinition(theme: ThemeNumber): ThemeDefinition {
+  const definition = JOURNEY_THEMES.find((t) => t.number === theme);
+  if (!definition) throw new Error(`Thème inconnu : ${theme}`);
+  return definition;
+}
 
 /** Thème d'une tâche BABOK ; null si elle n'est d'aucun thème (TH4). */
 export function themeOfTask(taskId: string | null | undefined): ThemeNumber | null {
@@ -202,10 +223,8 @@ export function themeContents<D extends ThemeSourceData>(data: D): ThemeContent<
 export const isThemeUsed = (content: Pick<ThemeContent, 'groups'>): boolean =>
   content.groups.some((group) => group.items.length > 0);
 
-/** Thèmes où l'approche adaptative change la manière de travailler (06-textes-des-themes, règle 2). */
-const ADAPTIVE_THEMES = [3, 5, 6, 8] as const;
-const hasAdaptiveSentence = (place: ThemePlace): place is (typeof ADAPTIVE_THEMES)[number] =>
-  ADAPTIVE_THEMES.some((theme) => theme === place);
+const hasAdaptiveSentence = (place: ThemePlace): place is AdaptiveTheme =>
+  place !== OUTSIDE_THEMES && themeDefinition(place).adaptive === true;
 
 /**
  * « Ce qui est attendu de vous » (TH20, TH40), ou « Ce que vous trouvez ici » pour
@@ -218,8 +237,8 @@ export function themeExpectedText(locale: Locale, place: ThemePlace): string {
 }
 
 /** Thèmes voisins, en bas de l'écran d'un thème (TH24) : ni précédent au thème 1, ni suivant au thème 8. */
-export function themeNeighbours(theme: ThemeNumber): { previous: ThemeNumber | null; next: ThemeNumber | null } {
-  const index = JOURNEY_THEMES.findIndex((t) => t.number === theme);
+export function themeNeighbors(theme: ThemeNumber): { previous: ThemeNumber | null; next: ThemeNumber | null } {
+  const index = JOURNEY_THEMES.indexOf(themeDefinition(theme));
   return { previous: JOURNEY_THEMES[index - 1]?.number ?? null, next: JOURNEY_THEMES[index + 1]?.number ?? null };
 }
 
@@ -257,10 +276,8 @@ export type ThemeAddition =
  */
 export function themeAddition(place: ThemePlace, kind: ThemeElementKind): ThemeAddition | null {
   switch (kind) {
-    case 'action': {
-      const taskIds = JOURNEY_THEMES.find((theme) => theme.number === place)?.taskIds;
-      return taskIds ? { create: 'action', taskIds } : null;
-    }
+    case 'action':
+      return place === OUTSIDE_THEMES ? null : { create: 'action', taskIds: themeDefinition(place).taskIds };
     case 'stakeholder':
     case 'need':
     case 'requirement':

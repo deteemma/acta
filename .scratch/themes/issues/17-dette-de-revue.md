@@ -111,3 +111,20 @@ Statut : `ready-for-agent` pour les corrections ci-dessous. Une fois ces correct
 - Les remarques gardées en dette et les remarques abandonnées (voir les décisions ci-dessus).
 - Tout autre changement de texte, de message ou de comportement visible, côté web comme côté mobile.
 - Toute autre modification de la spécification que le texte de TH39.
+
+### 12.12.2026 — Réalisation
+
+Branche `dette-de-revue-themes`.
+
+- [x] Conditions de TH23 dans `@app/shared`, chacune testée : `restrictTasks` (tâches de la liste déroulante, à côté de `restrictTaskChoice`) et `initialTicketType` (type retenu à l'ouverture de « Nouveau ticket »).
+- [x] Accès unique à un thème par son numéro : `themeDefinition(n)`, avec `isThemeNumber` pour lire le numéro d'une adresse. Plus aucune recherche par numéro dans `JOURNEY_THEMES` hors de l'accesseur.
+- [x] `ADAPTIVE_THEMES` remplacé par le champ `adaptive` de `ThemeDefinition` (thèmes 3, 5, 6, 8). Le typage exige toujours le texte `theme.adaptive.{n}` des thèmes marqués ; le test existant fixe la liste.
+- [x] Écran d'un thème : en-tête de section (`ThemeGroupHeading`) et ligne d'élément (`ItemRowLabel`) partagés par la section et l'aperçu ; ouverture d'un élément définie une fois (`useOpenThemeItem`, sur `useOpenNode`).
+- [x] `initialTicketFilters` et `TicketListFilter` déplacés dans le module des tickets (même nom, toujours exportés par `@app/shared`).
+- [x] Largeur de la bulle écrite une seule fois, dans la feuille de style (`--help-tip-width-rem`), et lue par le code qui place la bulle.
+- [x] Test de l'API qui relie `DESIGN_PAGE_TEMPLATE_ID` au modèle « Conception » de la migration 0026.
+- [x] `themeNeighbours` renommé `themeNeighbors`, de même que le composant et la classe CSS des thèmes voisins.
+- [x] Tâches BABOK de « Ce qui est attendu de vous » affichées seulement une fois le référentiel chargé.
+- [x] TH39 corrigé dans `.scratch/themes/spec.md`.
+- [x] `pnpm lint`, types, tests de `shared` (705), du web et de l'API (43) : tout passe. `bash scripts/tester-roles.sh` : tous les contrôles sont passés. Image Docker reconstruite.
+- [ ] Validation sur acta.localhost par la responsable fonctionnelle.

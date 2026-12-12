@@ -142,7 +142,7 @@ Les règles portent le préfixe **TH**. Les textes, en français et en anglais, 
 ### Ce qui ne change pas
 
 - **TH38** — L'arborescence garde ses autres branches et leur contenu (ADR-0021, points 4 à 6), ses comptes et ses adresses. Les écrans de données, leurs onglets et la fiche de l'initiative ne changent pas, sauf les deux icônes de TH33.
-- **TH39** — **Le mobile** garde sa navigation : ni Parcours, ni bulles, ni icônes. L'API ne change que pour les deux réglages de la personne (TH20, TH32), ajoutés sans rien retirer.
+- **TH39** — **Le mobile** garde sa navigation : ni Parcours, ni bulles, ni icônes. L'API change pour les deux réglages de la personne (TH20, TH32), et la liste des pages de l'initiative renvoie aussi la tâche et le modèle de chaque page (décision « Données ») : le tout est ajouté sans rien retirer, sans effet sur le mobile.
 
 ### Textes
 
