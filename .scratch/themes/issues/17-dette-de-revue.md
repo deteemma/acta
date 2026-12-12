@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 12.12.2026, sur acta.localhost)
 
 ## Remarques
 
@@ -127,4 +127,4 @@ Branche `dette-de-revue-themes`.
 - [x] Tâches BABOK de « Ce qui est attendu de vous » affichées seulement une fois le référentiel chargé.
 - [x] TH39 corrigé dans `.scratch/themes/spec.md`.
 - [x] `pnpm lint`, types, tests de `shared` (705), du web et de l'API (43) : tout passe. `bash scripts/tester-roles.sh` : tous les contrôles sont passés. Image Docker reconstruite.
-- [ ] Validation sur acta.localhost par la responsable fonctionnelle.
+- [x] Validation sur acta.localhost par la responsable fonctionnelle (12.12.2026).
