@@ -186,6 +186,7 @@ function Bubble({ id, placed }: { id: string; placed: PlacedTip }) {
           ))}
         </ul>
       )}
+      {tip.hint && <p className="help-tip-hint">{tip.hint}</p>}
     </div>,
     document.body,
   );

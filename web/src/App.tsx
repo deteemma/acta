@@ -30,6 +30,7 @@ import { HelpTipButton, HelpTipsProvider, HelpTipsToggle } from './help-tips';
 import { I18nProvider, LanguageSelector, useI18n } from './i18n';
 import { Logotype } from './logotype';
 import { CreateInitiativeDialog } from './initiative-sheet';
+import { InitiativeIndicators } from './initiative-indicators';
 import { InitiativeDataScreen } from './initiative-screens';
 import { InitiativeTree, nodeDestination, type PageMoves, useInitiativeData } from './initiative-tree';
 import { MyActions } from './my-actions';
@@ -229,6 +230,7 @@ function Shell({ user }: { user: User }) {
   // Liste pas encore chargée : la dernière initiative est supposée encore accessible.
   const isAccessible = (id: string | null) => !!id && (!initiatives || initiatives.some((i) => i.id === id));
   const shownId = screenInitiative ?? (isAccessible(lastId) ? lastId : (active[0]?.id ?? archived[0]?.id ?? null));
+  const shownInitiative = initiatives?.find((i) => i.id === shownId);
   const dataVersion = [actionsVersion, stakeholdersVersion, needsVersion, requirementsVersion, pagesVersion, initiativeVersion].join('-');
   const { data, pending: dataPending, error: dataError } = useInitiativeData(shownId, dataVersion);
   const selectedKey = screenInitiative && screenInitiative === shownId ? screenNodeKey(screen) : null;
@@ -439,6 +441,16 @@ function Shell({ user }: { user: User }) {
                   onOpen={() => {
                     setTreeOpen(false);
                     void goTo({ kind: 'assistantThread', initiativeId: shownId });
+                  }}
+                />
+              )}
+              {/* Approche d'analyse et Extension Agile (TH33) : l'icône suit aussitôt la fiche enregistrée (TH37). */}
+              {shownInitiative && (
+                <InitiativeIndicators
+                  initiative={shownInitiative}
+                  onOpenSheet={() => {
+                    setTreeOpen(false);
+                    void goTo({ kind: 'initiative', initiativeId: shownInitiative.id, tab: 'overview' });
                   }}
                 />
               )}

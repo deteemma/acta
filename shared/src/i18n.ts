@@ -1677,6 +1677,20 @@ const fr = {
   'helpTip.epic': 'Ouvre l’Epic et les tickets qu’il regroupe.',
   'helpTip.ticket': 'Ouvre le ticket : sa fiche, ses liens et ses commentaires.',
   'helpTip.themeLine': 'Thème {n} · {name}',
+  'indicator.title.predictive': 'Approche d’analyse : prédictive.',
+  'indicator.predictive':
+    'Vous analysez l’essentiel au début de l’initiative, avant la réalisation. Les phrases « En approche adaptative… » des thèmes ne vous concernent pas.',
+  'indicator.title.adaptive': 'Approche d’analyse : adaptative.',
+  'indicator.adaptive':
+    'Vous analysez par cycles courts, au fil de la réalisation. Les phrases « En approche adaptative… » des thèmes vous concernent.',
+  'indicator.title.none': 'Approche d’analyse : pas encore choisie.',
+  'indicator.none':
+    'Choisissez-la dans la fiche de l’initiative (thème 1 · Organiser le travail) : vous saurez alors si les phrases « En approche adaptative… » vous concernent.',
+  'indicator.title.agileOn': 'Extension Agile : activée.',
+  'indicator.agileOn': 'Vous pouvez rattacher une technique agile à une action (Extension Agile du BABOK).',
+  'indicator.title.agileOff': 'Extension Agile : désactivée.',
+  'indicator.agileOff': 'Le propriétaire de l’initiative peut l’activer dans la fiche de l’initiative.',
+  'indicator.openSheet': 'Cliquez pour ouvrir la fiche de l’initiative.',
 } as const;
 
 export type MessageKey = keyof typeof fr;
@@ -3298,6 +3312,19 @@ const en: Record<MessageKey, string> = {
   'helpTip.epic': 'Opens the Epic and the tickets it groups.',
   'helpTip.ticket': 'Opens the ticket: its record, its links and its comments.',
   'helpTip.themeLine': 'Theme {n} · {name}',
+  'indicator.title.predictive': 'Analysis approach: predictive.',
+  'indicator.predictive':
+    'You analyse most of the work at the start of the initiative, before delivery. The theme sentences beginning “In an adaptive approach…” do not apply to you.',
+  'indicator.title.adaptive': 'Analysis approach: adaptive.',
+  'indicator.adaptive': 'You analyse in short cycles, as delivery goes on. The theme sentences beginning “In an adaptive approach…” apply to you.',
+  'indicator.title.none': 'Analysis approach: not chosen yet.',
+  'indicator.none':
+    'Choose it in the initiative record (theme 1 · Organise the work): you will then know whether the sentences beginning “In an adaptive approach…” apply to you.',
+  'indicator.title.agileOn': 'Agile Extension: enabled.',
+  'indicator.agileOn': 'You can attach an agile technique to an action (BABOK Agile Extension).',
+  'indicator.title.agileOff': 'Agile Extension: disabled.',
+  'indicator.agileOff': 'The initiative owner can enable it in the initiative record.',
+  'indicator.openSheet': 'Click to open the initiative record.',
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { fr, en };

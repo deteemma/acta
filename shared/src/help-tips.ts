@@ -4,14 +4,16 @@
 import type { TreeBranch, TreeNodeRef } from './initiative-tree.js';
 import { type Locale, type MessageKey, translate } from './i18n.js';
 import type { PageRow } from './pages.js';
+import type { AnalysisApproach, InitiativeDto } from './schemas.js';
 import { OUTSIDE_THEMES, themeElementKindOfTicketType, themeName, type ThemePlace, themePlacesOf } from './themes.js';
 import type { TicketType } from './ticket-type-catalog.js';
 
-/** Contenu d'une bulle : titre, texte, puis une ligne par thème (vide pour une entrée fixe). */
+/** Contenu d'une bulle : titre, texte, puis une ligne par thème (vide pour une entrée fixe), et une dernière phrase (icônes, TH36). */
 export interface HelpTip {
   title: string;
   text: string;
   places: string[];
+  hint?: string;
 }
 
 /** Ce que la bulle d'un élément lit de l'initiative : le type d'un ticket, la tâche d'une action, la tâche et le modèle d'une page. */
@@ -49,6 +51,39 @@ function fixedTip(locale: Locale, entry: keyof typeof FIXED_ENTRIES): HelpTip {
 
 /** Bulle d'une entrée hors de l'arborescence (TH30). */
 export const fixedEntryHelpTip = (locale: Locale, entry: HelpTipEntry): HelpTip => fixedTip(locale, entry);
+
+/** État montré par l'une des deux icônes de l'initiative (TH34) : l'approche d'analyse, puis l'Extension Agile. */
+export type IndicatorState = AnalysisApproach | 'none' | 'agileOn' | 'agileOff';
+
+/** Une icône de l'initiative et sa bulle. */
+export interface InitiativeIndicator {
+  state: IndicatorState;
+  tip: HelpTip;
+}
+
+/**
+ * Les deux icônes de l'initiative (TH33, TH34), toujours affichées : l'approche
+ * d'analyse, puis l'Extension Agile ; leur bulle donne l'état, ce qu'il implique,
+ * puis invite à ouvrir la fiche de l'initiative (TH36, TH41).
+ */
+export function initiativeIndicators(
+  locale: Locale,
+  initiative: Pick<InitiativeDto, 'analysisApproach' | 'agileExtensionEnabled'>,
+): [InitiativeIndicator, InitiativeIndicator] {
+  const indicator = (state: IndicatorState): InitiativeIndicator => ({
+    state,
+    tip: {
+      title: translate(locale, `indicator.title.${state}`),
+      text: translate(locale, `indicator.${state}`),
+      places: [],
+      hint: translate(locale, 'indicator.openSheet'),
+    },
+  });
+  return [
+    indicator(initiative.analysisApproach ?? 'none'),
+    indicator(initiative.agileExtensionEnabled ? 'agileOn' : 'agileOff'),
+  ];
+}
 
 /** Ligne d'un thème : « Thème 5 · Décrire les exigences », ou « Hors des thèmes » (TH31). */
 function placeLine(locale: Locale, place: ThemePlace): string {

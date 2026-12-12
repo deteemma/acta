@@ -620,6 +620,35 @@ ul.dense-list > li {
 .help-tip p {
   margin: var(--space-1) 0 0;
 }
+.help-tip-hint {
+  opacity: 0.85;
+}
+/* Approche d'analyse et Extension Agile (thèmes TH33, TH34) : deux icônes seules sous le choix de l'initiative. */
+.initiative-indicators {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+}
+.indicator svg {
+  width: 1rem;
+  height: 1rem;
+}
+.indicator.is-unset {
+  border-style: dashed;
+  color: var(--muted);
+}
 .help-tip-places {
   list-style: none;
   margin: var(--space-1) 0 0;
