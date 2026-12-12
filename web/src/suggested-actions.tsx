@@ -1,4 +1,5 @@
-// Encart « Actions suggérées » du tableau de bord (ticket 14). Règles dans
+// Onglet « Actions suggérées » du Parcours, ancien encart du tableau de bord
+// (ticket 14, ADR-0033). Règles dans
 // @app/shared (suggested-actions.ts), calculées par l'API.
 import {
   type BabokDto,

@@ -1532,7 +1532,7 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
 }
 
 /**
- * Dernier avis de l'initiative, à côté des actions suggérées du tableau de bord
+ * Dernier avis de l'initiative, à côté des actions suggérées du Parcours
  * (AS22 ; emplacement décidé par la responsable le 27.11.2026). Rien sans avis.
  */
 export function LatestAdvice({ initiativeId }: { initiativeId: string }) {

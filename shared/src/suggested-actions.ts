@@ -1,4 +1,5 @@
-// Encart « Actions suggérées » du tableau de bord (ticket 14) : des Actions
+// Onglet « Actions suggérées » du Parcours, ancien encart du tableau de bord
+// (ticket 14, ADR-0033) : des Actions
 // proposées selon l'état de l'initiative, par des règles fixes et explicables.
 // Règles validées par la responsable fonctionnelle le 30.10.2026
 // (.scratch/phase-1/14-regles-actions-suggerees.md), écrites une seule fois ici.
