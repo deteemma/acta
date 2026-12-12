@@ -8,8 +8,8 @@
 
 Règles : [spécification](../spec.md) TH42 (dernière ligne), « Documentation à écrire » ; cas limite « Versions client et serveur ».
 
-- [ ] Textes de l'assistant : « décomptes du tableau de bord » → « décomptes du Parcours » ; « Les actions suggérées du tableau de bord » → « Les actions suggérées du Parcours », et leur anglais (TH42). Clés devenues inutiles retirées.
-- [ ] `CONTEXT.md` : « Cadrage en cours » retiré des entrées Thème et Parcours ; entrée Tableau de bord : sur le web, les onglets « Tâches BABOK » et « Actions suggérées » du Parcours ; « Hors des thèmes » et « Bulle d'aide » ajoutés si la responsable le juge utile.
-- [ ] Revue de l'ensemble du chantier contre la spécification ; remarques laissées dans le ticket de dette au besoin.
+- [x] Textes de l'assistant : « décomptes du tableau de bord » → « décomptes du Parcours » ; « Les actions suggérées du tableau de bord » → « Les actions suggérées du Parcours », et leur anglais (TH42). Clés devenues inutiles retirées (déjà fait au ticket 09 : `dashboard.open`, `dashboard.kicker`, `tree.dashboard`, `dashboardTab.*` ; les clés `dashboard.*` restantes servent à l'onglet « Tâches BABOK »).
+- [ ] `CONTEXT.md` : « Cadrage en cours » retiré des entrées Thème et Parcours ; entrée Tableau de bord : sur le web, les onglets « Tâches BABOK » et « Actions suggérées » du Parcours (fait, ainsi que l'entrée Action suggérée) ; « Hors des thèmes » et « Bulle d'aide » ajoutés si la responsable le juge utile (en attente de sa réponse).
+- [x] Revue de l'ensemble du chantier contre la spécification : aucune règle réalisée de travers, textes de TH40 à TH42 identiques aux textes de référence ; remarques de normes laissées dans le ticket 17.
 - [ ] Validation de bout en bout par la responsable sur acta.localhost (image reconstruite).
 - [ ] Déploiement de la version suivante (`./deployer.sh`), numéro choisi avec la responsable ; aucun APK à publier (le mobile ne change pas).

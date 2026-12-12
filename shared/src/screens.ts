@@ -375,7 +375,7 @@ export function initialTicketFilters(filter: TicketListFilter | undefined): Tick
 /** Le Parcours de l'initiative, onglet « Thèmes » : son écran d'accueil (TH13). */
 export const journeyHome = (initiativeId: string): Extract<Screen, { kind: 'journey' }> => ({ kind: 'journey', initiativeId, tab: 'themes' });
 
-export const sameScreen =(a: Screen, b: Screen) => screenPath(a) === screenPath(b);
+export const sameScreen = (a: Screen, b: Screen) => screenPath(a) === screenPath(b);
 
 /** Initiative que montre l'écran, null hors de toute initiative (« Mes actions », alertes…). */
 export const screenInitiativeId = (screen: Screen): string | null =>
