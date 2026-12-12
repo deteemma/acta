@@ -3271,14 +3271,14 @@ details.ticket-type h5 {
   padding: 0;
   list-style: none;
 }
-.journey-step {
+.journey-theme-row {
   position: relative;
   display: flex;
   align-items: center;
   border-radius: var(--radius-lg);
 }
 /* Le fil qui relie les thèmes : un ordre conseillé, pas un avancement (TH3, TH12). */
-.journey-themes > li:not(:last-child) > .journey-step::before,
+.journey-themes > li:not(:last-child) > .journey-theme-row::before,
 .journey-themes > li:not(:last-child) > .journey-inline::before {
   content: '';
   position: absolute;
@@ -3288,7 +3288,7 @@ details.ticket-type h5 {
   width: 1px;
   background: var(--border);
 }
-.journey-themes > li.is-active > .journey-step {
+.journey-themes > li.is-active > .journey-theme-row {
   background: var(--accent-soft);
 }
 .journey-unfold {
@@ -3343,6 +3343,11 @@ details.ticket-type h5 {
 .theme-preview li .link {
   text-align: start;
 }
+/*
+ * Fenêtre étroite (requête de conteneur) ou écran sans survol (requête média) :
+ * CSS ne sait pas réunir les deux, les deux blocs qui suivent sont identiques et
+ * se modifient ensemble.
+ */
 @container journey (max-width: 48rem) {
   .journey-themes,
   .journey-outside {

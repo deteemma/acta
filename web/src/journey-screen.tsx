@@ -30,7 +30,7 @@ import {
   type TreeNodeRef,
 } from '@app/shared';
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { api } from './api';
 import { BabokName } from './babok-screens';
 import { ScreenLayout, useTreeCrumbs } from './data-screen';
@@ -383,6 +383,7 @@ export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onO
   const outside = contents.find((c) => c.place === OUTSIDE_THEMES);
   const [active, setActive] = useState<ThemeNumber>(1);
   const [unfolded, setUnfolded] = useState<ThemeNumber | null>(null);
+  const previewTitleId = useId();
   // Un élément s'ouvre comme depuis l'écran d'un thème (TH26).
   const openNode = (ref: TreeNodeRef) => void goTo(nodeDestination(data.initiative.id, ref));
   return (
@@ -393,7 +394,7 @@ export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onO
           const name = themeName(locale, place);
           return (
             <li key={place} className={place === active ? 'is-active' : undefined}>
-              <div className="journey-step">
+              <div className="journey-theme-row">
                 <button
                   type="button"
                   className="journey-theme"
@@ -424,8 +425,8 @@ export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onO
                 </div>
               )}
               {place === active && (
-                <aside className="journey-preview" aria-label={name}>
-                  <h2>{name}</h2>
+                <aside className="journey-preview" aria-labelledby={previewTitleId}>
+                  <h2 id={previewTitleId}>{name}</h2>
                   <ThemePreview content={content} onOpen={openNode} />
                   <button type="button" className="primary" onClick={() => onOpenTheme(place)}>
                     {t('theme.openThis')}
