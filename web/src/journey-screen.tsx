@@ -29,7 +29,7 @@ import {
   type ThemePlace,
   type TreeNodeRef,
 } from '@app/shared';
-import { Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { BabokName } from './babok-screens';
@@ -365,26 +365,76 @@ function ThemeNeighbours({ theme, onOpen }: { theme: ThemeNumber; onOpen: (theme
   );
 }
 
-/** Onglet « Thèmes » du Parcours (TH15) : ni pourcentage, ni total, ni alerte (TH12). */
+const isTheme = (content: ThemeContent<InitiativeData>): content is ThemeContent<InitiativeData> & { place: ThemeNumber } =>
+  content.place !== OUTSIDE_THEMES;
+
+/**
+ * Onglet « Thèmes » du Parcours (TH15) : ni pourcentage, ni total, ni alerte (TH12).
+ * Liste au passage (TH16) : le thème survolé à la souris, ou qui reçoit le focus,
+ * montre son aperçu à droite de la liste, placé juste après lui pour que la
+ * tabulation y passe ; sur un écran tactile ou étroit, un chevron déplie le même
+ * aperçu sous le thème. Le thème 1 est montré tant qu'aucun n'a été survolé (maquette du ticket 04).
+ */
 export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onOpenTheme: (place: ThemePlace) => void }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
+  const { goTo } = useScreens();
   const contents = useThemeContents(data);
-  const themes = contents.filter((c) => c.place !== OUTSIDE_THEMES);
+  const themes = contents.filter(isTheme);
   const outside = contents.find((c) => c.place === OUTSIDE_THEMES);
+  const [active, setActive] = useState<ThemeNumber>(1);
+  const [unfolded, setUnfolded] = useState<ThemeNumber | null>(null);
+  // Un élément s'ouvre comme depuis l'écran d'un thème (TH26).
+  const openNode = (ref: TreeNodeRef) => void goTo(nodeDestination(data.initiative.id, ref));
   return (
-    <>
+    <div className="journey-overview">
       <ol className="journey-themes">
-        {themes.map((content) => (
-          <li key={content.place}>
-            <button type="button" className="journey-theme" onClick={() => onOpenTheme(content.place)}>
-              <ThemeNumberBadge content={content} />
-              <span>
-                <strong>{themeName(locale, content.place)}</strong>
-                <ThemeCounts content={content} />
-              </span>
-            </button>
-          </li>
-        ))}
+        {themes.map((content) => {
+          const { place } = content;
+          const name = themeName(locale, place);
+          return (
+            <li key={place} className={place === active ? 'is-active' : undefined}>
+              <div className="journey-step">
+                <button
+                  type="button"
+                  className="journey-theme"
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && setActive(place)}
+                  onFocus={() => setActive(place)}
+                  onClick={() => onOpenTheme(place)}
+                >
+                  <ThemeNumberBadge content={content} />
+                  <span>
+                    <strong>{name}</strong>
+                    <ThemeCounts content={content} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="ghost icon-only journey-unfold"
+                  aria-expanded={unfolded === place}
+                  aria-label={t('theme.showItems', { name })}
+                  title={t('theme.showItems', { name })}
+                  onClick={() => setUnfolded(unfolded === place ? null : place)}
+                >
+                  {unfolded === place ? <ChevronUp /> : <ChevronDown />}
+                </button>
+              </div>
+              {unfolded === place && (
+                <div className="journey-inline">
+                  <ThemePreview content={content} onOpen={openNode} />
+                </div>
+              )}
+              {place === active && (
+                <aside className="journey-preview" aria-label={name}>
+                  <h2>{name}</h2>
+                  <ThemePreview content={content} onOpen={openNode} />
+                  <button type="button" className="primary" onClick={() => onOpenTheme(place)}>
+                    {t('theme.openThis')}
+                  </button>
+                </aside>
+              )}
+            </li>
+          );
+        })}
       </ol>
       {outside && (
         <p className="journey-outside">
@@ -394,6 +444,44 @@ export function JourneyThemes({ data, onOpenTheme }: { data: InitiativeData; onO
           <ThemeCounts content={outside} />
         </p>
       )}
-    </>
+    </div>
+  );
+}
+
+/** Aperçu d'un thème (TH16) : ce qui est attendu, puis ses éléments par sorte, chacun cliquable. */
+function ThemePreview({ content, onOpen }: { content: ThemeContent<InitiativeData>; onOpen: (ref: TreeNodeRef) => void }) {
+  const { t, locale } = useI18n();
+  const groups = content.groups.filter((group) => group.items.length > 0);
+  return (
+    <div className="theme-preview">
+      <p>{themeExpectedText(locale, content.place)}</p>
+      {groups.length === 0 ? (
+        <p className="muted">{t('theme.nothingYet')}</p>
+      ) : (
+        groups.map((group) => <ThemePreviewGroup key={group.kind} group={group} onOpen={onOpen} />)
+      )}
+    </div>
+  );
+}
+
+function ThemePreviewGroup({ group, onOpen }: { group: ThemeGroup<InitiativeData>; onOpen: (ref: TreeNodeRef) => void }) {
+  const { t } = useI18n();
+  const rows = useItemRows(group);
+  return (
+    <section>
+      <h3>
+        {t(`theme.section.${group.kind}`)} <span className="tree-count">{rows.length}</span>
+      </h3>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button type="button" className="link" onClick={() => onOpen(row.ref)}>
+              {row.reference && <span className="code">{row.reference}</span>} {row.title}
+            </button>
+            {row.status}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

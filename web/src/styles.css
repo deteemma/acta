@@ -3255,17 +3255,31 @@ details.ticket-type h5 {
   align-items: center;
   margin-top: var(--space-2);
 }
+/*
+ * Liste au passage (TH16) : l'aperçu du thème actif, placé dans le DOM juste après
+ * lui (tabulation), s'affiche à droite de la liste, ancré en haut de celle-ci ; sur
+ * un écran tactile ou étroit, il cède la place au chevron qui déplie l'aperçu sous le thème.
+ */
+.journey-overview {
+  --journey-list-width: min(40rem, 55%);
+  position: relative;
+  container: journey / inline-size;
+}
 .journey-themes {
-  max-width: 40rem;
+  max-width: var(--journey-list-width);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.journey-themes li {
+.journey-step {
   position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-lg);
 }
 /* Le fil qui relie les thèmes : un ordre conseillé, pas un avancement (TH3, TH12). */
-.journey-themes li:not(:last-child)::before {
+.journey-themes > li:not(:last-child) > .journey-step::before,
+.journey-themes > li:not(:last-child) > .journey-inline::before {
   content: '';
   position: absolute;
   top: 2rem;
@@ -3274,8 +3288,89 @@ details.ticket-type h5 {
   width: 1px;
   background: var(--border);
 }
+.journey-themes > li.is-active > .journey-step {
+  background: var(--accent-soft);
+}
+.journey-unfold {
+  display: none;
+}
+.journey-inline {
+  position: relative;
+  margin: 0 0 var(--space-3);
+  padding-inline-start: 3.25rem;
+}
+.journey-themes > li:not(:last-child) > .journey-inline::before {
+  top: 0;
+  bottom: 0;
+}
+.journey-preview {
+  position: absolute;
+  top: 0;
+  inset-inline: calc(var(--journey-list-width) + var(--space-6)) 0;
+  max-height: calc(100dvh - 12rem);
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.journey-preview h2 {
+  margin: 0;
+  font-size: var(--text-section-title);
+}
+.journey-preview .primary {
+  margin-top: var(--space-3);
+}
+.theme-preview p {
+  margin: var(--space-2) 0;
+}
+.theme-preview h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-small);
+}
+.theme-preview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.theme-preview li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.theme-preview li .link {
+  text-align: start;
+}
+@container journey (max-width: 48rem) {
+  .journey-themes,
+  .journey-outside {
+    --journey-list-width: none;
+  }
+  .journey-preview {
+    display: none;
+  }
+  .journey-unfold {
+    display: inline-flex;
+  }
+}
+@media (hover: none) {
+  .journey-themes,
+  .journey-outside {
+    --journey-list-width: none;
+  }
+  .journey-preview {
+    display: none;
+  }
+  .journey-unfold {
+    display: inline-flex;
+  }
+}
 .journey-theme {
   position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -3321,7 +3416,7 @@ details.ticket-type h5 {
   font-weight: 400;
 }
 .journey-outside {
-  max-width: 40rem;
+  max-width: var(--journey-list-width);
   margin-top: var(--space-4);
   padding: var(--space-3);
   border-top: 1px solid var(--border);
