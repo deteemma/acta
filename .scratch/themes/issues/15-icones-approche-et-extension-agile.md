@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 — Bulles d'aide de la colonne de gauche
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 12.12.2026)
 
 Règles : [spécification](../spec.md) TH33 à TH37, TH41 ; textes et aspect du [ticket 07](07-approche-et-extension-agile-visibles.md) (maquette `prototype/themes`, emplacement 2).
 
@@ -13,7 +13,7 @@ Règles : [spécification](../spec.md) TH33 à TH37, TH41 ; textes et aspect du 
 - [x] Clic : ouvre la fiche de l'initiative (TH35).
 - [x] Bulle (composant du ticket 14) : délai d'environ 0,4 s, au survol ou au focus ; texte de l'état, puis « Cliquez pour ouvrir la fiche de l'initiative. » ; jamais coupée par l'interrupteur ; pas sur écran tactile ; le texte sert de libellé aux lecteurs d'écran (TH36, TH41).
 - [x] L'icône change dès que le propriétaire change l'approche ou l'Extension Agile ; rien d'autre ne change (TH37).
-- [ ] Validation à la main : les cinq états, clavier, interrupteur coupé.
+- [x] Validation à la main : les cinq états, clavier, interrupteur coupé.
 
 ## Commentaires
 
@@ -21,3 +21,4 @@ Règles : [spécification](../spec.md) TH33 à TH37, TH41 ; textes et aspect du 
   - pour les lecteurs d'écran, l'icône porte le titre de la bulle (« Approche d'analyse : prédictive. ») ; le reste de la bulle leur est lu quand elle apparaît au focus ;
   - « pointillés » : comme dans la maquette, l'icône « non choisie » ou « désactivée » a un contour en pointillés et une couleur atténuée ; l'éclair barré lui-même est en trait plein (seul dessin disponible), et le cercle « non choisie » est donc en pointillés dans un contour en pointillés ;
   - comme les bulles d'aide, la bulle ne s'affiche pas si la fenêtre est trop étroite pour la placer à droite de la colonne (colonne superposée) : l'icône n'y a alors que son libellé pour les lecteurs d'écran. Si la bulle doit y rester visible, il faudra la placer sous l'icône, au-dessus du haut de l'arborescence.
+- 12.12.2026 — Validé tel quel par la responsable fonctionnelle ; les pointillés (contour) et l'absence de bulle en fenêtre étroite sont confirmés.
