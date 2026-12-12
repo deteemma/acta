@@ -112,6 +112,7 @@ test('icônes d’une initiative prédictive, Extension Agile activée : l’app
   assert.deepEqual(initiativeIndicators('fr', { analysisApproach: 'predictive', agileExtensionEnabled: true }), [
     {
       state: 'predictive',
+      unset: false,
       tip: {
         title: 'Approche d’analyse : prédictive.',
         text: 'Vous analysez l’essentiel au début de l’initiative, avant la réalisation. Les phrases « En approche adaptative… » des thèmes ne vous concernent pas.',
@@ -121,6 +122,7 @@ test('icônes d’une initiative prédictive, Extension Agile activée : l’app
     },
     {
       state: 'agileOn',
+      unset: false,
       tip: {
         title: 'Extension Agile : activée.',
         text: 'Vous pouvez rattacher une technique agile à une action (Extension Agile du BABOK).',
@@ -131,9 +133,11 @@ test('icônes d’une initiative prédictive, Extension Agile activée : l’app
   ]);
 });
 
-test('approche non choisie, Extension Agile désactivée : les deux icônes restent, avec leur bulle (TH34)', () => {
+test('approche non choisie, Extension Agile désactivée : les deux icônes restent, en pointillés, avec leur bulle (TH34)', () => {
   const [approach, agile] = initiativeIndicators('fr', { analysisApproach: null, agileExtensionEnabled: false });
   assert.equal(approach?.state, 'none');
+  assert.equal(approach?.unset, true);
+  assert.equal(agile?.unset, true);
   assert.equal(approach?.tip.title, 'Approche d’analyse : pas encore choisie.');
   assert.equal(
     approach?.tip.text,
@@ -148,6 +152,7 @@ test('approche adaptative, en anglais : textes du ticket 07 tels quels (TH41)', 
   const [approach, agile] = initiativeIndicators('en', { analysisApproach: 'adaptive', agileExtensionEnabled: false });
   assert.deepEqual(approach, {
     state: 'adaptive',
+    unset: false,
     tip: {
       title: 'Analysis approach: adaptive.',
       text: 'You analyse in short cycles, as delivery goes on. The theme sentences beginning “In an adaptive approach…” apply to you.',

@@ -53,11 +53,12 @@ function fixedTip(locale: Locale, entry: keyof typeof FIXED_ENTRIES): HelpTip {
 export const fixedEntryHelpTip = (locale: Locale, entry: HelpTipEntry): HelpTip => fixedTip(locale, entry);
 
 /** État montré par l'une des deux icônes de l'initiative (TH34) : l'approche d'analyse, puis l'Extension Agile. */
-export type IndicatorState = AnalysisApproach | 'none' | 'agileOn' | 'agileOff';
+export type InitiativeIndicatorState = AnalysisApproach | 'none' | 'agileOn' | 'agileOff';
 
-/** Une icône de l'initiative et sa bulle. */
+/** Une icône de l'initiative et sa bulle ; `unset` : approche pas encore choisie ou Extension désactivée, icône en pointillés (TH34). */
 export interface InitiativeIndicator {
-  state: IndicatorState;
+  state: InitiativeIndicatorState;
+  unset: boolean;
   tip: HelpTip;
 }
 
@@ -70,13 +71,14 @@ export function initiativeIndicators(
   locale: Locale,
   initiative: Pick<InitiativeDto, 'analysisApproach' | 'agileExtensionEnabled'>,
 ): [InitiativeIndicator, InitiativeIndicator] {
-  const indicator = (state: IndicatorState): InitiativeIndicator => ({
+  const indicator = (state: InitiativeIndicatorState): InitiativeIndicator => ({
     state,
+    unset: state === 'none' || state === 'agileOff',
     tip: {
-      title: translate(locale, `indicator.title.${state}`),
-      text: translate(locale, `indicator.${state}`),
+      title: translate(locale, `initiativeIndicator.title.${state}`),
+      text: translate(locale, `initiativeIndicator.${state}`),
       places: [],
-      hint: translate(locale, 'indicator.openSheet'),
+      hint: translate(locale, 'initiativeIndicator.openSheet'),
     },
   });
   return [

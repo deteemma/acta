@@ -444,7 +444,7 @@ function Shell({ user }: { user: User }) {
                   }}
                 />
               )}
-              {/* Approche d'analyse et Extension Agile (TH33) : l'icône suit aussitôt la fiche enregistrée (TH37). */}
+              {/* Approche d'analyse et Extension Agile (TH33) : seule l'icône change quand la fiche est enregistrée (TH2, TH34). */}
               {shownInitiative && (
                 <InitiativeIndicators
                   initiative={shownInitiative}
