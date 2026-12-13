@@ -23,13 +23,15 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
   - « il répond seulement à la demande » : l'avis d'orientation est automatique (ticket 02) ;
   - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé (ticket 04) ;
   - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36) : le questionnement tient compte des tours précédents (tickets 03 et 05). Rien n'est décidé sur la mémoire.
-- **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02).
+- **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02). Ces chiffres portaient sur `qwen3.5:9b` ; le serveur utilise désormais `batiai/gemma4-26b:iq4` (recherche 03).
 - **Cadre technique** : ADR-0022 à 0025 (assistant), ADR-0033 (Parcours en accueil), ADR-0013 (multilingue). Un ADR accepté ne se modifie pas : on en propose un nouveau.
 - **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes et dans les instructions au modèle.
 
 ## Décisions prises
 
 <!-- une ligne par ticket résolu : [titre](lien) : résumé -->
+
+- [Capacités de Hermes pour un questionnement par tours](issues/03-capacites-de-hermes-pour-un-questionnement.md) : la continuité est possible par une session Hermes (contraire à l'ADR-0022, point 8) ou par l'historique renvoyé par ACTA à chaque tour (environ 65 000 tokens, résumé au-delà de 49 000) ; un skill n'est qu'un texte, inutilisable sans les outils exclus, mais envoyable dans les instructions ; un tour court prend de 1 min 30 à 3 min ; le modèle du serveur est désormais `batiai/gemma4-26b:iq4`.
 
 ## Zones floues
 

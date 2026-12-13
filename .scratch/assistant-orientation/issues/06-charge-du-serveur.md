@@ -9,4 +9,4 @@ Blocked by: 02, 05
 
 Mesurer sur le serveur, avec le modèle local, le temps d'un avis d'orientation et d'un tour de questionnement tels que décidés aux tickets 02 et 05, puis estimer la charge de la file pour le nombre d'initiatives et de BA en production, à côté des demandes du premier lot. Les chiffres servent à décider si la fréquence des avis doit être bornée et si le renforcement du serveur doit être ouvert (zone floue de la carte).
 
-Point de départ : `.scratch/assistant/issues/02-mesure-modele-local.md`.
+Point de départ : `.scratch/assistant/issues/02-mesure-modele-local.md`. Ces mesures portaient sur `qwen3.5:9b` ; le serveur utilise désormais `batiai/gemma4-26b:iq4` (constat de la recherche 03) : fixer avec la responsable le ou les modèles à mesurer.
