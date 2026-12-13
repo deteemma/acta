@@ -21,7 +21,7 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
   - il ne voit jamais plus que l'utilisateur (ADR-0006) ; une initiative à la fois ; réponses dans la langue d'ACTA ; il complète les règles R1 à R15 sans les remplacer ; Hermes reste invisible pour le BA.
 - **Principes du premier lot contredits, à trancher dans les tickets puis par un nouvel ADR si besoin** :
   - « il répond seulement à la demande » : l'avis d'orientation est produit par le passage de nuit (ticket 02, tranché) ;
-  - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé (ticket 04) ;
+  - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé avec tous les membres (ticket 04, tranché) ;
   - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36) : le questionnement tient compte des tours précédents (tickets 03 et 05). Rien n'est décidé sur la mémoire.
 - **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02). Ces chiffres portaient sur `qwen3.5:9b` ; le serveur utilise désormais `batiai/gemma4-26b:iq4` (recherche 03).
 - **Cadre technique** : ADR-0022 à 0025 (assistant), ADR-0033 (Parcours en accueil), ADR-0013 (multilingue). Un ADR accepté ne se modifie pas : on en propose un nouveau.
@@ -36,6 +36,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 - [Avis d'orientation : déclencheur et contenu](issues/02-avis-d-orientation-declencheur-et-contenu.md) : passage de nuit (02 h 00 par défaut, réglage d'installation), au plus un avis par nuit pour une initiative non archivée changée depuis son dernier avis réussi, mode Approfondie, après les demandes des BA ; tentatives réglables (1 par défaut, 30 min entre deux, 0 = désactivé) ; trois parties : situation dans le Parcours, un thème désigné, tableau « à faire » / « proposé » pour ce thème ; seul le dernier avis réussi est gardé ; « Prochaines étapes » et « Faire le point » inchangés.
 
 - [Capacités de Hermes pour un questionnement par tours](issues/03-capacites-de-hermes-pour-un-questionnement.md) : la continuité est possible par une session Hermes (contraire à l'ADR-0022, point 8) ou par l'historique renvoyé par ACTA à chaque tour (environ 65 000 tokens, résumé au-delà de 49 000) ; un skill n'est qu'un texte, inutilisable sans les outils exclus, mais envoyable dans les instructions ; un tour court prend de 1 min 30 à 3 min ; le modèle du serveur est désormais `batiai/gemma4-26b:iq4`.
+
+- [Avis d'orientation : visibilité dans l'équipe et droits de lecture](issues/04-avis-d-orientation-visibilite-et-droits.md) : visible de tous les membres, lecteurs et parties prenantes invitées compris ; lu la nuit comme par un lecteur, sans rien de personnel ; ni effaçable ni refait à la demande ; l'administrateur n'en voit aucun mais a des chiffres globaux (produits, échoués, durée, passage de nuit) ; mention « L'initiative a changé depuis cet avis » ; aucun signal « non lu » ; nouvel ADR au ticket 08.
 
 ## Zones floues
 
