@@ -1,0 +1,42 @@
+# Carte : l'assistant qui oriente le BA
+
+Label: wayfinder:map
+
+## Destination
+
+Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la responsable fonctionnelle et prête à découper en tickets de réalisation. Elle couvre l'avis d'orientation automatique et partagé, le questionnement du BA par tours et le contenu proposé par l'assistant. Elle est accompagnée des nouveaux ADR qui remplacent les principes du premier lot qu'elle contredit.
+
+## Notes
+
+- **Domaine** : aide à la décision du BA dans ACTA, selon le cadre BABOK v3. Glossaire : `CONTEXT.md`, sections « Aide à la décision » (Assistant, Demande à l'assistant, Avis de l'assistant, Mode de réponse, Question libre) et « Parcours de l'initiative » (Thème, Parcours).
+- **Skills à consulter** : `grilling` et `domain-modeling` pour chaque ticket d'échange ; `research` pour les recherches ; `prototype` pour la maquette.
+- **Intention de la responsable (10.12.2026, précisée le 13.12.2026)** :
+  - l'assistant oriente le BA pour **anticiper** : un avis d'orientation produit automatiquement, visible des BA de l'équipe, qui situe l'initiative dans le Parcours et désigne le thème sur lequel travailler ;
+  - un questionnement du BA par tours, comme une séance de grilling, éventuellement porté par un skill Hermes, qui aboutit à des propositions de contenu ;
+  - piste de la responsable : un tableau de bord de ce qui est à faire au regard de ce qui peut être suggéré (tickets 02 et 07).
+- **Cadre fixé au démarrage (13.12.2026)** :
+  - le web seulement ;
+  - le modèle local reste obligatoire ; le renforcement du serveur est une décision possible dans cette carte, si la mesure le justifie (ticket 06) ;
+  - l'assistant ne modifie pas ACTA, mais il **apporte du contenu comme un BA** : il propose des éléments, le BA les retient d'un clic, et c'est ce geste qui les crée (ticket 01) ;
+  - il ne voit jamais plus que l'utilisateur (ADR-0006) ; une initiative à la fois ; réponses dans la langue d'ACTA ; il complète les règles R1 à R15 sans les remplacer ; Hermes reste invisible pour le BA.
+- **Principes du premier lot contredits, à trancher dans les tickets puis par un nouvel ADR si besoin** :
+  - « il répond seulement à la demande » : l'avis d'orientation est automatique (ticket 02) ;
+  - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé (ticket 04) ;
+  - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36) : le questionnement tient compte des tours précédents (tickets 03 et 05). Rien n'est décidé sur la mémoire.
+- **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02).
+- **Cadre technique** : ADR-0022 à 0025 (assistant), ADR-0033 (Parcours en accueil), ADR-0013 (multilingue). Un ADR accepté ne se modifie pas : on en propose un nouveau.
+- **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes et dans les instructions au modèle.
+
+## Décisions prises
+
+<!-- une ligne par ticket résolu : [titre](lien) : résumé -->
+
+## Zones floues
+
+- **L'apport de l'assistant dans un thème** (éléments pertinents proposés depuis l'écran d'un thème) : peut-être une forme de l'avis d'orientation ou du questionnement ; à revoir après les tickets 02 et 05.
+- **Le renforcement du serveur** : dépend de la mesure du ticket 06.
+- **Le dernier avis du Parcours (TH17)** : ce que devient son affichage quand un avis d'orientation existe.
+
+## Hors périmètre
+
+- **Le mobile** (décision du 13.12.2026).

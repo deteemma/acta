@@ -1,0 +1,12 @@
+# Charge du serveur : mesure sur des avis et des tours réels
+
+Type: task
+Status: open
+Label: wayfinder:task
+Blocked by: 02, 05
+
+## Question
+
+Mesurer sur le serveur, avec le modèle local, le temps d'un avis d'orientation et d'un tour de questionnement tels que décidés aux tickets 02 et 05, puis estimer la charge de la file pour le nombre d'initiatives et de BA en production, à côté des demandes du premier lot. Les chiffres servent à décider si la fréquence des avis doit être bornée et si le renforcement du serveur doit être ouvert (zone floue de la carte).
+
+Point de départ : `.scratch/assistant/issues/02-mesure-modele-local.md`.
