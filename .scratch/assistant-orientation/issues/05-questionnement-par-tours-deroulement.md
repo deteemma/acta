@@ -13,4 +13,4 @@ Le questionnement pose des questions au BA pour faire ressortir ce qui manque à
 
 Principe contredit : « demande isolée » (AS1), sans mémoire (ADR-0022, AS36).
 
-**Propositions écartées** (renvoyé par le ticket 01) : l'assistant doit-il éviter de reproposer une proposition écartée, dans la séance ou au-delà ?
+**Propositions écartées** (renvoyé par le ticket 01) : l'assistant doit-il éviter de reproposer une proposition écartée, dans la séance ou au-delà ? Le ticket 02 ajoute un cas : l'avis d'orientation est remplacé chaque nuit où l'initiative a changé, et ses marques « Écartée » disparaissent avec lui ; le nouvel avis doit-il en tenir compte ?
