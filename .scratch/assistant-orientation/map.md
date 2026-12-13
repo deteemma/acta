@@ -31,6 +31,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 <!-- une ligne par ticket résolu : [titre](lien) : résumé -->
 
+- [Contenu proposé par l'assistant et retenu par le BA](issues/01-contenu-propose-par-l-assistant.md) : propositions de création seulement (partie prenante, besoin, exigence, Question, Risque, Action), dans l'avis d'orientation et le questionnement ; « Retenir » ouvre le formulaire prérempli, avec le droit de création habituel ; mention « proposé par l'assistant » définitive ; retenue ou écartée, marquée dans l'avis.
+
 - [Capacités de Hermes pour un questionnement par tours](issues/03-capacites-de-hermes-pour-un-questionnement.md) : la continuité est possible par une session Hermes (contraire à l'ADR-0022, point 8) ou par l'historique renvoyé par ACTA à chaque tour (environ 65 000 tokens, résumé au-delà de 49 000) ; un skill n'est qu'un texte, inutilisable sans les outils exclus, mais envoyable dans les instructions ; un tour court prend de 1 min 30 à 3 min ; le modèle du serveur est désormais `batiai/gemma4-26b:iq4`.
 
 ## Zones floues
