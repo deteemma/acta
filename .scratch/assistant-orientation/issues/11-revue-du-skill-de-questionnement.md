@@ -1,7 +1,7 @@
 # Revue et amélioration du skill de questionnement
 
 Type: grilling
-Status: open
+Status: claimed
 Label: wayfinder:grilling
 Blocked by: 10
 
