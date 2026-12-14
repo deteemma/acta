@@ -22,7 +22,7 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 - **Principes du premier lot contredits, à trancher dans les tickets puis par un nouvel ADR si besoin** :
   - « il répond seulement à la demande » : l'avis d'orientation est produit par le passage de nuit (ticket 02, tranché) ;
   - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé avec tous les membres (ticket 04, tranché) ;
-  - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36) : le questionnement tient compte des tours précédents (tickets 03 et 05). Rien n'est décidé sur la mémoire.
+  - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36), session supprimée aussitôt (ADR-0022, point 8), « aucun skill ni aucun outil » (AS26, AS36) : la séance de questionnement a une mémoire par BA et par initiative et s'appuie sur des skills améliorables (ticket 05, tranché, sous réserve de l'essai, ticket 10).
 - **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02). Ces chiffres portaient sur `qwen3.5:9b` ; le serveur utilise désormais `batiai/gemma4-26b:iq4` (recherche 03).
 - **Cadre technique** : ADR-0022 à 0025 (assistant), ADR-0033 (Parcours en accueil), ADR-0013 (multilingue). Un ADR accepté ne se modifie pas : on en propose un nouveau.
 - **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes et dans les instructions au modèle.
@@ -39,9 +39,10 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Avis d'orientation : visibilité dans l'équipe et droits de lecture](issues/04-avis-d-orientation-visibilite-et-droits.md) : visible de tous les membres, lecteurs et parties prenantes invitées compris ; lu la nuit comme par un lecteur, sans rien de personnel ; ni effaçable ni refait à la demande ; l'administrateur n'en voit aucun mais a des chiffres globaux (produits, échoués, durée, passage de nuit) ; mention « L'initiative a changé depuis cet avis » ; aucun signal « non lu » ; nouvel ADR au ticket 08.
 
+- [Questionnement par tours : déroulement](issues/05-questionnement-par-tours-deroulement.md) : séance privée sur un thème (depuis l'avis d'orientation ou l'écran d'un thème), lancée par propriétaire ou contributeur ; de 1 à 3 questions par tour, 5 tours au plus, puis une conclusion (synthèse et propositions, Approfondie) ; reprise et abandon possibles, même file que les demandes ; continuité tenue par l'outil d'agent (session), mémoire par BA et par initiative en notes de séance gardées par ACTA ; skills de l'équipe améliorables par l'outil avec validation de la responsable ; propositions écartées listées par ACTA et jamais reproposées ; recherche d'alternatives à Hermes puis essai, repli sur l'historique renvoyé par ACTA.
+
 ## Zones floues
 
-- **L'apport de l'assistant dans un thème** (éléments pertinents proposés depuis l'écran d'un thème) : peut-être une forme de l'avis d'orientation ou du questionnement ; à revoir après les tickets 02 et 05.
 - **Le renforcement du serveur** : dépend de la mesure du ticket 06.
 - **Le dernier avis du Parcours (TH17)** : ce que devient son affichage quand un avis d'orientation existe.
 
