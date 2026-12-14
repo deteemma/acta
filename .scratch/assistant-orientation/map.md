@@ -22,7 +22,7 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 - **Principes du premier lot contredits, à trancher dans les tickets puis par un nouvel ADR si besoin** :
   - « il répond seulement à la demande » : l'avis d'orientation est produit par le passage de nuit (ticket 02, tranché) ;
   - « conversations privées à leur auteur » (AS9, ADR-0024, ADR-0025) : l'avis est partagé avec tous les membres (ticket 04, tranché) ;
-  - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36), session supprimée aussitôt (ADR-0022, point 8), « aucun skill ni aucun outil » (AS26, AS36) : la séance de questionnement a une mémoire par BA et par initiative et s'appuie sur des skills améliorables (ticket 05, tranché, sous réserve de l'essai, ticket 10).
+  - « demande isolée » (AS1), sans mémoire (ADR-0022, AS36), session supprimée aussitôt (ADR-0022, point 8), « aucun skill ni aucun outil » (AS26, AS36) : la séance de questionnement a une mémoire par BA et par initiative (notes de séance gardées par ACTA) et suit un skill de l'équipe envoyé dans les instructions ; pendant la séance, ACTA appelle Ollama directement en renvoyant l'historique, sans Hermes (tickets 05 et 10, tranchés).
 - **Contraintes constatées au premier lot** : de 2 à 10 minutes par demande sans réflexion, de 20 à 25 avec ; une seule file pour tous (`.scratch/assistant/map.md`, ticket 02). Ces chiffres portaient sur `qwen3.5:9b` ; le serveur utilise désormais `batiai/gemma4-26b:iq4` (recherche 03).
 - **Cadre technique** : ADR-0022 à 0025 (assistant), ADR-0033 (Parcours en accueil), ADR-0013 (multilingue). Un ADR accepté ne se modifie pas : on en propose un nouveau.
 - **Règles de CLAUDE.md** : ne jamais inventer de règle de gestion ; vouvoiement dans tous les textes et dans les instructions au modèle.
@@ -44,6 +44,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 - [Alternatives à Hermes Agent pour le questionnement par tours](issues/09-alternatives-a-hermes-agent.md) : Zep et Letta écartés, Mem0 et Graphiti ne font que la mémoire ; Hermes seul met en attente de validation les améliorations de skills, mais n'apporte à la cible que la session ; candidats TypeScript LangGraph.js, Deep Agents, Mastra ; l'appel direct d'Ollama remplit tous les critères et donne le tour le plus court ; pour l'essai, Hermes est le moins coûteux, avec un témoin (Ollama direct ou LangGraph.js).
 
 - [Maquette de l'avis d'orientation et du questionnement](issues/07-maquette.md) : l'avis dans l'onglet « Actions suggérées » (nom gardé), « à faire » suivi des actions suggérées R1 à R15 à gauche, propositions à droite ; le dernier avis du Parcours (TH17) est supprimé ; « Retenir » ouvre le formulaire habituel prérempli ; la séance s'ouvre en panneau latéral depuis l'écran d'un thème ou depuis l'avis ; textes en français et en anglais (branche `prototype/assistant-orientation`).
+
+- [Essai de l'outil d'agent pour le questionnement](issues/10-essai-de-l-outil-d-agent.md) : Hermes et le témoin Ollama direct font aussi bien l'un que l'autre (tours de 15 à 85 s, conclusion de 15 à 16 min) ; la session Hermes laisse le texte d'une séance effacée jusqu'au redémarrage, et lire le skill par outil porte le premier tour à 190 s ; décidé : repli avec Ollama direct (historique renvoyé à chaque tour, rien gardé chez l'outil), notes de séance confirmées, skill de l'équipe dans le dépôt et dans les instructions, amélioré hors de l'application sur validation de la responsable (branche `prototype/essai-outil-agent`).
 
 ## Zones floues
 

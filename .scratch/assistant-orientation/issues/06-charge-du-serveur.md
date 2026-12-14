@@ -13,4 +13,6 @@ Point de départ : `.scratch/assistant/issues/02-mesure-modele-local.md`. Ces me
 
 **Avis d'orientation** (ticket 02) : mode Approfondie, produit par le passage de nuit (02 h 00 par défaut), après les demandes des BA. Mesurer la durée du passage pour toutes les initiatives changées en une journée, et vérifier qu'il se termine avant le début de la journée de travail.
 
+**Questionnement** : premières durées mesurées à l'essai du ticket 10 (Ollama direct, `batiai/gemma4-26b:iq4`, initiative fictive courte, serveur sans autre demande) : tour 1 de 70 à 85 s, tours suivants de 15 à 25 s, conclusion en Approfondie de 15 à 16 min. La durée de la conclusion est renvoyée ici (décision du 14.12.2026).
+
 **Nombre de propositions par avis** (renvoyé par le ticket 01) : décider, selon la mesure, s'il faut un nombre maximal de propositions de l'assistant par avis.
