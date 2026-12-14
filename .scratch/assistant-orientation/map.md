@@ -47,6 +47,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Essai de l'outil d'agent pour le questionnement](issues/10-essai-de-l-outil-d-agent.md) : Hermes et le témoin Ollama direct font aussi bien l'un que l'autre (tours de 15 à 85 s, conclusion de 15 à 16 min) ; la session Hermes laisse le texte d'une séance effacée jusqu'au redémarrage, et lire le skill par outil porte le premier tour à 190 s ; décidé : repli avec Ollama direct (historique renvoyé à chaque tour, rien gardé chez l'outil), notes de séance confirmées, skill de l'équipe dans le dépôt et dans les instructions, amélioré hors de l'application sur validation de la responsable (branche `prototype/essai-outil-agent`).
 
+- [Revue et amélioration du skill de questionnement](issues/11-revue-du-skill-de-questionnement.md) : le skill devient le « Guide de l'assistant », un pour le questionnement et un pour l'avis d'orientation, en français, avec une partie commune et une partie par thème, et une version notée sur tours, conclusions, avis et propositions ; revue préparée par Claude et validée par la responsable, à la demande et à chaque rétro, d'après des chiffres sans contenu pour l'administrateur et le rejeu de deux initiatives fictives ; première version rédigée dans un ticket de réalisation.
+
 ## Zones floues
 
 - **Le renforcement du serveur** : dépend de la mesure du ticket 06.
