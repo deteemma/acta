@@ -43,10 +43,11 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Alternatives à Hermes Agent pour le questionnement par tours](issues/09-alternatives-a-hermes-agent.md) : Zep et Letta écartés, Mem0 et Graphiti ne font que la mémoire ; Hermes seul met en attente de validation les améliorations de skills, mais n'apporte à la cible que la session ; candidats TypeScript LangGraph.js, Deep Agents, Mastra ; l'appel direct d'Ollama remplit tous les critères et donne le tour le plus court ; pour l'essai, Hermes est le moins coûteux, avec un témoin (Ollama direct ou LangGraph.js).
 
+- [Maquette de l'avis d'orientation et du questionnement](issues/07-maquette.md) : l'avis dans l'onglet « Actions suggérées » (nom gardé), « à faire » suivi des actions suggérées R1 à R15 à gauche, propositions à droite ; le dernier avis du Parcours (TH17) est supprimé ; « Retenir » ouvre le formulaire habituel prérempli ; la séance s'ouvre en panneau latéral depuis l'écran d'un thème ou depuis l'avis ; textes en français et en anglais (branche `prototype/assistant-orientation`).
+
 ## Zones floues
 
 - **Le renforcement du serveur** : dépend de la mesure du ticket 06.
-- **Le dernier avis du Parcours (TH17)** : ce que devient son affichage quand un avis d'orientation existe.
 
 ## Hors périmètre
 
