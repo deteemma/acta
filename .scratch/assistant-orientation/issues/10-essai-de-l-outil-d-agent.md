@@ -1,7 +1,7 @@
 # Essai de l'outil d'agent pour le questionnement
 
 Type: prototype
-Status: open
+Status: claimed
 Label: wayfinder:prototype
 Blocked by: 05, 09
 
