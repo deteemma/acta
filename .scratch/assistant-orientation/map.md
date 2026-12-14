@@ -41,6 +41,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Questionnement par tours : déroulement](issues/05-questionnement-par-tours-deroulement.md) : séance privée sur un thème (depuis l'avis d'orientation ou l'écran d'un thème), lancée par propriétaire ou contributeur ; de 1 à 3 questions par tour, 5 tours au plus, puis une conclusion (synthèse et propositions, Approfondie) ; reprise et abandon possibles, même file que les demandes ; continuité tenue par l'outil d'agent (session), mémoire par BA et par initiative en notes de séance gardées par ACTA ; skills de l'équipe améliorables par l'outil avec validation de la responsable ; propositions écartées listées par ACTA et jamais reproposées ; recherche d'alternatives à Hermes puis essai, repli sur l'historique renvoyé par ACTA.
 
+- [Alternatives à Hermes Agent pour le questionnement par tours](issues/09-alternatives-a-hermes-agent.md) : Zep et Letta écartés, Mem0 et Graphiti ne font que la mémoire ; Hermes seul met en attente de validation les améliorations de skills, mais n'apporte à la cible que la session ; candidats TypeScript LangGraph.js, Deep Agents, Mastra ; l'appel direct d'Ollama remplit tous les critères et donne le tour le plus court ; pour l'essai, Hermes est le moins coûteux, avec un témoin (Ollama direct ou LangGraph.js).
+
 ## Zones floues
 
 - **Le renforcement du serveur** : dépend de la mesure du ticket 06.
