@@ -33,13 +33,13 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Contenu proposé par l'assistant et retenu par le BA](issues/01-contenu-propose-par-l-assistant.md) : propositions de création seulement (partie prenante, besoin, exigence, Question, Risque, Action), dans l'avis d'orientation et le questionnement ; « Retenir » ouvre le formulaire prérempli, avec le droit de création habituel ; mention « proposé par l'assistant » définitive ; retenue ou écartée, marquée dans l'avis.
 
-- [Avis d'orientation : déclencheur et contenu](issues/02-avis-d-orientation-declencheur-et-contenu.md) : passage de nuit (02 h 00 par défaut, réglage d'installation), au plus un avis par nuit pour une initiative non archivée changée depuis son dernier avis réussi, mode Approfondie, après les demandes des BA ; tentatives réglables (1 par défaut, 30 min entre deux, 0 = désactivé) ; trois parties : situation dans le Parcours, un thème désigné, tableau « à faire » / « proposé » pour ce thème ; seul le dernier avis réussi est gardé ; « Prochaines étapes » et « Faire le point » inchangés.
+- [Avis d'orientation : déclencheur et contenu](issues/02-avis-d-orientation-declencheur-et-contenu.md) : passage de nuit (02 h 00 par défaut, réglage d'installation), au plus un avis par nuit pour une initiative non archivée changée depuis son dernier avis réussi, mode Rapide (ticket 06), après les demandes des BA ; tentatives réglables (1 par défaut, 30 min entre deux, 0 = désactivé) ; trois parties : situation dans le Parcours, un thème désigné, tableau « à faire » / « proposé » pour ce thème ; seul le dernier avis réussi est gardé ; « Prochaines étapes » et « Faire le point » inchangés.
 
 - [Capacités de Hermes pour un questionnement par tours](issues/03-capacites-de-hermes-pour-un-questionnement.md) : la continuité est possible par une session Hermes (contraire à l'ADR-0022, point 8) ou par l'historique renvoyé par ACTA à chaque tour (environ 65 000 tokens, résumé au-delà de 49 000) ; un skill n'est qu'un texte, inutilisable sans les outils exclus, mais envoyable dans les instructions ; un tour court prend de 1 min 30 à 3 min ; le modèle du serveur est désormais `batiai/gemma4-26b:iq4`.
 
 - [Avis d'orientation : visibilité dans l'équipe et droits de lecture](issues/04-avis-d-orientation-visibilite-et-droits.md) : visible de tous les membres, lecteurs et parties prenantes invitées compris ; lu la nuit comme par un lecteur, sans rien de personnel ; ni effaçable ni refait à la demande ; l'administrateur n'en voit aucun mais a des chiffres globaux (produits, échoués, durée, passage de nuit) ; mention « L'initiative a changé depuis cet avis » ; aucun signal « non lu » ; nouvel ADR au ticket 08.
 
-- [Questionnement par tours : déroulement](issues/05-questionnement-par-tours-deroulement.md) : séance privée sur un thème (depuis l'avis d'orientation ou l'écran d'un thème), lancée par propriétaire ou contributeur ; de 1 à 3 questions par tour, 5 tours au plus, puis une conclusion (synthèse et propositions, Approfondie) ; reprise et abandon possibles, même file que les demandes ; continuité tenue par l'outil d'agent (session), mémoire par BA et par initiative en notes de séance gardées par ACTA ; skills de l'équipe améliorables par l'outil avec validation de la responsable ; propositions écartées listées par ACTA et jamais reproposées ; recherche d'alternatives à Hermes puis essai, repli sur l'historique renvoyé par ACTA.
+- [Questionnement par tours : déroulement](issues/05-questionnement-par-tours-deroulement.md) : séance privée sur un thème (depuis l'avis d'orientation ou l'écran d'un thème), lancée par propriétaire ou contributeur ; de 1 à 3 questions par tour, 5 tours au plus, puis une conclusion (synthèse et propositions, en Rapide : ticket 06) ; reprise et abandon possibles, même file que les demandes ; continuité tenue par l'outil d'agent (session), mémoire par BA et par initiative en notes de séance gardées par ACTA ; skills de l'équipe améliorables par l'outil avec validation de la responsable ; propositions écartées listées par ACTA et jamais reproposées ; recherche d'alternatives à Hermes puis essai, repli sur l'historique renvoyé par ACTA.
 
 - [Alternatives à Hermes Agent pour le questionnement par tours](issues/09-alternatives-a-hermes-agent.md) : Zep et Letta écartés, Mem0 et Graphiti ne font que la mémoire ; Hermes seul met en attente de validation les améliorations de skills, mais n'apporte à la cible que la session ; candidats TypeScript LangGraph.js, Deep Agents, Mastra ; l'appel direct d'Ollama remplit tous les critères et donne le tour le plus court ; pour l'essai, Hermes est le moins coûteux, avec un témoin (Ollama direct ou LangGraph.js).
 
@@ -49,10 +49,14 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Revue et amélioration du skill de questionnement](issues/11-revue-du-skill-de-questionnement.md) : le skill devient le « Guide de l'assistant », un pour le questionnement et un pour l'avis d'orientation, en français, avec une partie commune et une partie par thème, et une version notée sur tours, conclusions, avis et propositions ; revue préparée par Claude et validée par la responsable, à la demande et à chaque rétro, d'après des chiffres sans contenu pour l'administrateur et le rejeu de deux initiatives fictives ; première version rédigée dans un ticket de réalisation.
 
+- [Charge du serveur : mesure sur des avis et des tours réels](issues/06-charge-du-serveur.md) : en Approfondie, un avis prend de 11 à 42 min selon l'initiative, sans être meilleur ; en Rapide, 2 min 45 s ; décidé : avis d'orientation et conclusion de séance en **Rapide**, une séance n'envoie en détail que les éléments de son thème (le reste en résumé chiffré), aucun nombre maximal de propositions, un avis par nuit au plus inchangé ; la nuit tient pour 10 initiatives ; quatre points renvoyés à la spécification.
+
 ## Zones floues
 
-- **Le renforcement du serveur** : dépend de la mesure du ticket 06.
+Aucune.
 
 ## Hors périmètre
+
+- **Le renforcement du serveur** : la mesure du ticket [Charge du serveur](issues/06-charge-du-serveur.md) ne le justifie pas (décision du 17.12.2026).
 
 - **Le mobile** (décision du 13.12.2026).
