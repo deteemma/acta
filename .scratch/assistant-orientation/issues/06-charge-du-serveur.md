@@ -1,7 +1,7 @@
 # Charge du serveur : mesure sur des avis et des tours réels
 
 Type: task
-Status: open
+Status: claimed
 Label: wayfinder:task
 Blocked by: 02, 05, 10
 
