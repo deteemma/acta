@@ -228,4 +228,18 @@ Autres points :
 
 ## Tickets
 
-Découpage à faire après la validation de cette spécification et des deux ADR, en tranches verticales, dans `.scratch/assistant-orientation/issues/` à partir du numéro 12. La première version des deux guides et les deux initiatives fictives font l'objet d'un ticket à part (ticket 11, point 11).
+Découpage validé par la responsable fonctionnelle le 18.12.2026, en tranches verticales. Ordre : 12 ; puis 13 et 14 ; puis 15, 16 et 18 ; puis 17, 19 et 20 ; enfin 21 et 22.
+
+| Ticket | Bloqué par |
+|---|---|
+| [12 — Vérifications sur Ollama](issues/12-verifications-sur-ollama.md) | — |
+| [13 — Première version des deux guides et des deux initiatives fictives](issues/13-premiere-version-des-guides.md) | 12 |
+| [14 — L'avis d'orientation de bout en bout](issues/14-avis-d-orientation-de-bout-en-bout.md) | 12 |
+| [15 — Tentatives, indisponibilité et échecs de l'avis](issues/15-tentatives-et-echecs-de-l-avis.md) | 14 |
+| [16 — Retenir une proposition](issues/16-retenir-une-proposition.md) | 14 |
+| [17 — Écarter une proposition](issues/17-ecarter-une-proposition.md) | 16 |
+| [18 — Séance de questionnement : les tours](issues/18-seance-de-questionnement-les-tours.md) | 14 |
+| [19 — Conclusion et notes de séance](issues/19-conclusion-et-notes-de-seance.md) | 17, 18 |
+| [20 — Séance : abandon, échecs, droits et effacement](issues/20-seance-abandon-echecs-droits-effacement.md) | 19 |
+| [21 — Administration : réglages de nuit et chiffres](issues/21-administration-reglages-et-chiffres.md) | 15, 20 |
+| [22 — Glossaire, documentation et livraison](issues/22-glossaire-documentation-et-livraison.md) | 13, 21 |
