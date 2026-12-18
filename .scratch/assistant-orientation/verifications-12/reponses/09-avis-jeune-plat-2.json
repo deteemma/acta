@@ -1,0 +1,54 @@
+{
+  "situation": "L'initiative DEMO-SIN a débuté par la planification de l'approche et l'identification des premières parties prenantes. Les besoins fondamentaux et les premières exigences de déclaration ont été esquissés, tout comme un risque lié à l'usage technologique. Le travail progresse vers la définition plus précise des modalités de collecte d'informations.",
+  "theme": {
+    "number": 3,
+    "reason": "Le travail nécessite désormais de structurer la phase de collecte d'informations pour valider les exigences et les besoins identifiés."
+  },
+  "to_do": [
+    {
+      "babok_task": "4.1",
+      "text": "Préparer l'élicitation"
+    },
+    {
+      "babok_task": "4.2",
+      "text": "Conduire l'élicitation",
+      "suggested_action": "AC-003"
+    },
+    {
+      "babok_task": "4.3",
+      "text": "Confirmer les résultats de l'élicitation"
+    },
+    {
+      "babok_task": "4.4",
+      "text": "Communiquer les informations de l'analyse métier"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "question",
+      "title": "Validation du processus de saisie",
+      "text": "Quelles sont les informations minimales indispensables pour qu'un dossier soit considéré comme complet sans intervention humaine ?",
+      "justification": "Cette question vise à préciser le besoin BE-002 en interrogeant les parties prenantes concernées.",
+      "requirement_type": "business"
+    },
+    {
+      "kind": "stakeholder",
+      "title": "Expert en assurance automobile",
+      "text": "Expert métier chargé de valider la conformité technique des déclarations de sinistres.",
+      "justification": "Nécessaire pour valider la pertinence des données recueillies par le nouveau formulaire (EX-002).",
+      "roles": [
+        "domain_sme"
+      ],
+      "influence": "high",
+      "interest": "high"
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité avec l'outil de gestion actuel",
+      "text": "L'outil de gestion actuel pourrait ne pas permettre l'importation automatique des données du formulaire en ligne.",
+      "justification": "Ce risque menace l'atteinte de l'objectif de réduction du délai de traitement lié au besoin BE-002.",
+      "probability": "medium",
+      "impact": "high"
+    }
+  ]
+}

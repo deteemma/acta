@@ -1,0 +1,40 @@
+{
+  "synthesis": "La séance a permis de préciser que l'initiative vise un double objectif de SLA (réduction de la charge et disponibilité 24h/24) et de conformité des données. Les échanges ont mis en lumière des incertitudes sur la portée du formulaire dynamique et la nécessité de définir les mécanismes d'intégration des données. Enfin, la question de la confiance des utilisateurs face à la sécurité des données a été soulevée comme un facteur critique de succès.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance des utilisateurs",
+      "text": "L'abandon du canal en ligne par manque de confiance envers la sécurité des données pourrait compromettre l'objectif de réduction de la charge.",
+      "justification": "Le BA a identifié un risque d'abandon de la saisie en ligne par manque de confiance.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "need",
+      "title": "Garantir l'exactitude et la conformité des données",
+      "text": "Le système doit assurer que les données saisies sont à jour et correspondent strictement au parcours du sinistré.",
+      "justification": "Le BA a précisé que les données doivent être à jour et correspondre au parcours du sinistré.",
+      "nature": "problem",
+      "origin_stakeholders": [
+        "PP-002"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Définition du périmètre du formulaire dynamique",
+      "text": "Quelles sont les règles de gestion qui piloteront la dynamique du formulaire pour garantir la complétude des données sans complexifier l'expérience ?",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini.",
+      "questioned_stakeholders": [
+        "PP-002"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Définir les besoins d'intégration système",
+      "text": "Identifier les systèmes tiers ou bases de données avec lesquels le nouveau canal doit communiquer pour assurer la mise à jour des données.",
+      "justification": "Le BA a indiqué que la question de la correspondance des données avec les systèmes est à définir.",
+      "babok_task": "6.1"
+    }
+  ],
+  "session_note": "Le périmètre du formulaire dynamique et les modalités d'intégration des données restent à définir. Il faudra approfondir la gestion de la confiance utilisateur et la conformité réglementaire lors des prochaines séances."
+}

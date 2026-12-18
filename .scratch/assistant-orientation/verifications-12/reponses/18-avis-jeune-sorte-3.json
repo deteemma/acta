@@ -1,0 +1,64 @@
+{
+  "situation": "L'initiative DEMO-SIN a débuté par l'organisation du travail et l'identification des parties prenantes. Les besoins fondamentaux et les premières exigences ont été identifiés, ainsi qu'un risque lié à l'adoption technologique. Le travail se concentre actuellement sur la définition de la structure de la solution.",
+  "theme": {
+    "number": 5,
+    "reason": "L'initiative dispose de besoins et d'exigences préliminaires qui doivent maintenant être modélisés et structurés pour assurer la traçabilité de la solution."
+  },
+  "to_do": [
+    {
+      "babok_task": "5.1",
+      "text": "Établir la traçabilité entre les besoins des assurés et les exigences de conception."
+    },
+    {
+      "babok_task": "5.2",
+      "text": "Maintenir les exigences au fur et à mesure de l'évolution de l'approche adaptative."
+    },
+    {
+      "babok_task": "7.1",
+      "text": "Spécifier et modéliser les exigences pour le formulaire de déclaration."
+    },
+    {
+      "babok_task": "7.4",
+      "text": "Définir l'architecture des exigences pour assurer la cohérence du système."
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Validation de l'identité de l'assuré",
+      "text": "Le système doit vérifier la validité du contrat d'assurance via l'espace client avant de permettre la saisie du sinistre.",
+      "justification": "Cette exigence répond au besoin BE-001 (PP-001) de permettre une déclaration fluide et sécurisée.",
+      "requirement_type": "business",
+      "needs": [
+        "BE-001"
+      ],
+      "sources": [
+        "PP-001"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Gestion de la connectivité",
+      "text": "Comment le système doit-il réagir si l'assuré perd la connexion internet pendant la saisie du formulaire ?",
+      "justification": "Cette question est nécessaire pour définir les exigences de robustesse liées à l'usage mobile en extérieur.",
+      "questioned_stakeholders": [
+        "PP-004"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Erreur de saisie des données de sinistre",
+      "text": "Les données saisies en ligne pourraient être incomplètes ou erronées, nécessitant une intervention humaine.",
+      "justification": "Ce risque impacte directement l'objectif de réduction du délai d'ouverture du dossier et le besoin BE-002 (PP-002).",
+      "probability": "medium",
+      "impact": "medium"
+    },
+    {
+      "kind": "action",
+      "title": "Modélisation du processus de déclaration",
+      "text": "Utiliser une technique de modélisation de processus pour définir le flux de la déclaration en ligne.",
+      "justification": "Cette action permet de préparer la spécification des exigences (tâche 7.1) en clarifiant le parcours utilisateur.",
+      "babok_task": "7.1"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active avec une approche prédictive. L'analyse a permis d'identifier les parties prenantes et de définir les premiers besoins et exigences. Les activités de collecte de données par observation et ateliers sont en cours ou terminées.",
+  "theme": {
+    "number": 6,
+    "reason": "L'initiative doit stabiliser la définition de sa stratégie de changement et de ses objectifs futurs pour garantir la valeur de la solution avant la fin prévue le 15.12.2026."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique avec le logiciel comptable",
+      "text": "L'export automatique des notes validées pourrait échouer si le logiciel comptable actuel ne supporte pas le format de données généré.",
+      "justification": "Lien avec l'exigence DNF-EX-004 et la question DNF-QU-001.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "question",
+      "title": "Disponibilité du réseau sur le terrain",
+      "text": "Quelle est la qualité de la couverture réseau dans les vergers pour permettre la prise de photo et la synchronisation immédiate ?",
+      "justification": "Lien avec l'exigence DNF-EX-001 et la question DNF-QU-002.",
+      "questioned_stakeholders": [
+        "DNF-PP-005"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Analyser l'écart entre le processus actuel et le processus dématérialisé",
+      "text": "Utiliser la technique de modélisation des processus pour comparer le flux de travail actuel avec le flux cible incluant la validation numérique.",
+      "justification": "Tâche BABOK 6.1 pour analyser l'état actuel.",
+      "babok_task": "6.1"
+    }
+  ]
+}

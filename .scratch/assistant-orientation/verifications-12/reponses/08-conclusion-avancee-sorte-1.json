@@ -1,0 +1,35 @@
+{
+  "synthesis": "La séance a mis en évidence des incertitudes critiques concernant l'acceptation des exigences par les utilisateurs finaux. L'adhésion des collaborateurs de terrain est conditionnée par la résolution de questions techniques (équipement mobile), tandis que l'adhésion des responsables d'équipe est fragilisée par des retards de concertation. Enfin, la validation des exigences de délais et de processus reste suspendue à l'accord de la direction financière.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier la disponibilité des terminaux mobiles",
+      "text": "Déterminer si les collaborateurs du terrain possèdent un téléphone professionnel pour valider la faisabilité de l'exigence DNF-EX-001.",
+      "justification": "Le BA indique que l'adhésion des collaborateurs n'est pas encore prévue car le statut de l'équipement mobile (DNF-QU-002) est inconnu.",
+      "babok_task": "7.3"
+    },
+    {
+      "kind": "action",
+      "title": "Organiser l'atelier avec les responsables d'équipe",
+      "text": "Tenir l'atelier prévu pour obtenir l'adhésion des managers et lever les résistances au changement.",
+      "justification": "L'atelier a été repoussé deux fois et le BA souhaite le tenir en décembre pour gérer le risque DNF-RI-001.",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "action",
+      "title": "Obtenir l'accord de la sponsor sur les délais",
+      "text": "Présenter l'exigence de délai de remboursement (DNF-EX-005) à Hélène Martin pour validation définitive.",
+      "justification": "Le BA précise qu'Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours.",
+      "babok_task": "7.3"
+    },
+    {
+      "kind": "risk",
+      "title": "Incapacité technique de saisie sur le terrain",
+      "text": "Risque que les collaborateurs ne puissent pas utiliser la solution si le matériel n'est pas adapté.",
+      "justification": "Le BA mentionne que l'on ne sait pas si tous les collaborateurs ont un téléphone professionnel.",
+      "probability": "high",
+      "impact": "high"
+    }
+  ],
+  "session_note": "Points à traiter : confirmation de l'équipement mobile des terrain, obtention de l'accord de la DAF sur les délais de remboursement, et tenue impérative de l'atelier avec les responsables d'équipe."
+}

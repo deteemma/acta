@@ -1,0 +1,38 @@
+{
+  "synthesis": "La séance a permis de préciser que la réduction de la charge de travail et la disponibilité 24h/24 sont les deux piliers stratégiques de l'initiative. Les échanges ont mis en lumière des incertitudes majeures concernant la gestion de la sécurité des données et la confiance des utilisateurs, ainsi que le besoin de définir la dynamique du formulaire. Enfin, la question de l'intégration des données avec les systèmes existants reste à clarifier.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance des assurés",
+      "text": "L'abandon de la saisie en ligne par manque de confiance pourrait impacter l'adoption du canal.",
+      "justification": "Le BA a mentionné un risque d'abandon de la saisie en ligne par manque de confiance.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "risk",
+      "title": "Non-conformité de la protection des données",
+      "text": "Le risque de mauvaise gestion ou de fuite des données personnelles saisies dans le formulaire.",
+      "justification": "Le BA a souligné que la protection des données saisies est un impératif important.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "action",
+      "title": "Définition de la logique du formulaire dynamique",
+      "text": "Déterminer les règles de gestion pour le formulaire afin d'assurer la cohérence du parcours.",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini.",
+      "babok_task": "6.1"
+    },
+    {
+      "kind": "question",
+      "title": "Analyse de l'intégration des systèmes",
+      "text": "Quelles sont les interfaces nécessaires pour que les données saisies soient à jour et cohérentes avec le parcours du sinistré ?",
+      "justification": "Le BA a précisé que les données doivent correspondre au parcours du sinistré, mais que l'intégration reste à définir.",
+      "questioned_stakeholders": [
+        "PP-004"
+      ]
+    }
+  ],
+  "session_note": "Points à traiter : définition de la logique du formulaire dynamique, spécifications de la sécurité des données et étude de l'intégration avec les systèmes tiers."
+}

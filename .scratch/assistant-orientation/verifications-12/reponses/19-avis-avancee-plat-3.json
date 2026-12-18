@@ -1,0 +1,39 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition. Les bases de l'analyse sont posées avec une approche prédictive, mais plusieurs exigences sont encore en cours de validation ou de rédaction. La fin de l'initiative est imminente, prévue pour le 15 décembre 2026.",
+  "theme": {
+    "number": 6,
+    "reason": "Plusieurs exigences sont en état 'Proposée' ou 'Brouillon', nécessitant une validation formelle pour stabiliser le périmètre avant la fin du projet."
+  },
+  "to_do": [
+    {
+      "babok_task": "7.3",
+      "text": "Valider les exigences",
+      "suggested_action": "R12"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Lien de l'exigence DNF-EX-004 avec un besoin",
+      "text": "Associer l'exigence DNF-EX-004 à un besoin métier pour garantir sa traçabilité.",
+      "justification": "L'exigence DNF-EX-004 est actuellement sans source et sans lien avec un besoin, conformément à la règle R10.",
+      "requirement_type": "transition",
+      "needs": [
+        "DNF-BE-002"
+      ]
+    },
+    {
+      "kind": "requirement",
+      "title": "Lien de l'exigence DNF-EX-007 avec un besoin",
+      "text": "Définir le besoin métier auquel répond la double validation au-delà de 500 CHF.",
+      "justification": "L'exigence DNF-EX-007 est actuellement orpheline de tout besoin métier selon la règle R10.",
+      "needs": []
+    },
+    {
+      "kind": "question",
+      "title": "Impact de l'absence de téléphone sur la saisie",
+      "text": "Si les collaborateurs du terrain n'ont pas de téléphone professionnel, comment la saisie de la photo du justificatif (DNF-EX-001) sera-t-elle assurée ?",
+      "justification": "Cette question est nécessaire pour valider la faisabilité de l'exigence DNF-EX-001 en lien avec la question DNF-QU-002."
+    }
+  ]
+}

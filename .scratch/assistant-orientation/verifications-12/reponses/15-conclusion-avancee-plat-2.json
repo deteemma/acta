@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a mis en évidence une incertitude majeure concernant la capacité technique des collaborateurs de terrain à utiliser la solution. L'adhésion des responsables d'équipe est fragilisée par des reports successifs de concertation, tandis que la validation des exigences de délais reste suspendue à l'accord du sponsor. Le processus d'acceptation des exigences est donc freiné par des dépendances matérielles et décisionnelles.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier la disponibilité du matériel mobile",
+      "text": "Il est nécessaire de lever l'incertitude sur la question DNF-QU-002 pour valider la faisabilité de l'exigence DNF-EX-001.",
+      "justification": "Le BA indique qu'il ne sait pas si tous les collaborateurs ont un téléphone professionnel."
+    },
+    {
+      "kind": "action",
+      "title": "Obtenir l'accord du sponsor sur le délai de remboursement",
+      "text": "Une validation formelle de Hélène Martin est requise pour confirmer l'exigence DNF-EX-005.",
+      "justification": "Le BA précise que Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours."
+    },
+    {
+      "kind": "risk",
+      "title": "Inadéquation technique des utilisateurs terrain",
+      "text": "Le manque d'équipement mobile pourrait empêcher l'adoption de la nouvelle procédure de saisie par photo.",
+      "justification": "Le BA mentionne que l'usage est crucial mais que la disponibilité des téléphones est inconnue."
+    },
+    {
+      "kind": "action",
+      "title": "Organiser l'atelier de gestion du changement avec les responsables",
+      "text": "L'atelier doit être tenu rapidement pour limiter le risque de refus du changement (DNF-RI-001).",
+      "justification": "Le BA a indiqué que l'atelier a été repoussé deux fois et prévoit de le tenir en décembre."
+    }
+  ],
+  "session_note": "L'acceptation des exigences est bloquée par des incertitudes matérielles (téléphones) et décisionnelles (accord sponsor). Il faudra impérativement lever la question DNF-QU-002 avant de finaliser la stratégie d'acceptation pour les utilisateurs terrain."
+}

@@ -1,0 +1,49 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition. Les besoins et les premières exigences ont été identifiés, et les premières étapes de planification de l'analyse sont terminées. L'observation des processus comptables est actuellement en cours.",
+  "theme": {
+    "number": 6,
+    "reason": "L'analyse doit maintenant se concentrer sur la définition de la stratégie de changement pour stabiliser les exigences et préparer la transition vers l'état futur."
+  },
+  "to_do": [
+    {
+      "babok_task": "7.3",
+      "text": "Valider les exigences proposées",
+      "suggested_action": "R12"
+    },
+    {
+      "babok_task": "7.2",
+      "text": "Vérifier la conformité des exigences par rapport aux besoins"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Lien entre la double validation et la conformité",
+      "text": "L'exigence de double validation pour les montants supérieurs à 500 CHF doit être explicitement liée au besoin de contrôle des dépenses.",
+      "justification": "Cette proposition vise à corriger l'absence de lien avec un besoin pour l'exigence DNF-EX-007.",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-003"
+      ],
+      "sources": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Tracer la source de l'export comptable",
+      "text": "Utiliser la technique de traçabilité pour identifier la source de l'exigence DNF-EX-004.",
+      "justification": "Cette action est nécessaire pour corriger l'absence de source identifiée pour DNF-EX-004.",
+      "babok_task": "5.1",
+      "technique": "10.18"
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique du logiciel comptable",
+      "text": "Le logiciel comptable actuel pourrait ne pas supporter l'importation automatique des données.",
+      "justification": "Ce risque est directement lié à la question ouverte DNF-QU-001 concernant l'import automatique.",
+      "probability": "medium",
+      "impact": "high"
+    }
+  ]
+}

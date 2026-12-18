@@ -1,0 +1,51 @@
+{
+  "situation": "L'initiative DEMO-SIN a débuté par l'organisation du travail et l'identification des parties prenantes. Le besoin a été défini et les premières exigences ont été modélisées. L'analyse s'apprête à approfondir la compréhension du domaine et la définition de la stratégie de changement.",
+  "theme": {
+    "number": 4,
+    "reason": "L'analyse doit maintenant stabiliser l'état futur et évaluer les risques pour transformer la vision actuelle en une stratégie de changement cohérente."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique avec l'outil de gestion",
+      "text": "L'interface de déclaration en ligne pourrait ne pas pouvoir transmettre les données de manière fluide vers l'outil actuel utilisé par les gestionnaires.",
+      "justification": "Risque lié à l'intégration avec le système utilisé par PP-002 et PP-004.",
+      "probability": "medium",
+      "impact": "medium"
+    },
+    {
+      "kind": "need",
+      "title": "Réduction de la charge du centre d'appels",
+      "text": "Diminuer le volume d'appels entrants le lundi pour désaturer le centre d'appels.",
+      "justification": "Besoin découlant de la saturation constatée chez PP-003.",
+      "origin_stakeholders": [
+        "PP-003"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Validation des pièces jointes",
+      "text": "Quels sont les formats de fichiers et la taille maximale autorisés pour les photos de sinistre ?",
+      "justification": "Question destinée à clarifier l'exigence EX-003 auprès de PP-004.",
+      "interest": "low"
+    }
+  ]
+}

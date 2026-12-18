@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a permis de préciser que l'initiative vise un double objectif de SLA (qualité et délai) et de compétitivité via le 24h/24. Les échanges ont mis en lumière des incertitudes sur la portée du formulaire dynamique et la nécessité d'assurer la protection des données. Enfin, la question de la confiance des assurés face au canal numérique a été identifiée comme un enjeu majeur pour éviter l'abandon du processus.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Risque de perte de confiance numérique",
+      "text": "Le risque d'abandon de la saisie par les assurés en raison d'un manque de confiance dans le canal en ligne.",
+      "justification": "Le BA a mentionné un risque d'abandon de la saisie en ligne par manque de confiance."
+    },
+    {
+      "kind": "requirement",
+      "title": "Conformité et sécurité des données",
+      "text": "Le système doit garantir la protection et la conformité des données personnelles saisies par les assurés.",
+      "justification": "Le BA a souligné que la protection des données est un impératif important pour le formulaire."
+    },
+    {
+      "kind": "question",
+      "title": "Définition des règles du formulaire dynamique",
+      "text": "Quels sont les critères de décision qui piloteront la dynamique du formulaire en fonction du type de sinistre ?",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini."
+    },
+    {
+      "kind": "action",
+      "title": "Définir les interfaces de données",
+      "text": "Analyser les besoins d'intégration avec les systèmes tiers pour assurer la mise à jour des données du sinistré.",
+      "justification": "Le BA a précisé que la correspondance des données avec le parcours du sinistré reste à définir."
+    }
+  ],
+  "session_note": "Points à traiter : définition précise du contour du formulaire dynamique, modalités de protection des données et stratégie pour renforcer la confiance des utilisateurs face au canal numérique."
+}

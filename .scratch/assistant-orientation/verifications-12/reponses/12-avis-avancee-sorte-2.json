@@ -1,0 +1,61 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition des exigences. La planification de l'approche et l'identification des parties prenantes sont terminées, tandis que l'observation des processus comptables est en cours. La clôture du projet est prévue pour le 15 décembre 2026.",
+  "theme": {
+    "number": 6,
+    "reason": "L'initiative doit stabiliser la définition des exigences et de la stratégie de changement pour garantir la valeur de la solution avant la fin prévue du projet."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Liaison de l'exigence DNF-EX-004 au besoin",
+      "text": "Assurer la traçabilité de l'exigence d'export vers le besoin de suppression de la saisie manuelle.",
+      "justification": "L'exigence DNF-EX-004 ne possède actuellement aucune source et n'est liée à aucun besoin (Règle R10).",
+      "requirement_type": "transition",
+      "needs": [
+        "DNF-BE-002"
+      ],
+      "sources": [
+        "DNF-PP-002"
+      ]
+    },
+    {
+      "kind": "requirement",
+      "title": "Liaison de l'exigence DNF-EX-007 au besoin",
+      "text": "Assurer la traçabilité de la double validation au besoin de réduction des délais ou de conformité.",
+      "justification": "L'exigence DNF-EX-007 est actuellement orpheline de lien avec un besoin métier (Règle R10).",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-001"
+      ],
+      "sources": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Vérification des exigences proposées",
+      "text": "Réaliser une revue des exigences en état 'Proposée' pour valider leur pertinence.",
+      "justification": "Trois exigences sont en état 'Proposée' depuis plus de 14 jours (Règle R12).",
+      "babok_task": "7.2",
+      "technique": "10.37"
+    }
+  ]
+}

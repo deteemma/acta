@@ -1,0 +1,10 @@
+2026-12-18T18:29:42+00:00 ollama ps : batiai/gemma4-26b:iq4 c017a2df392f 14 GB 100% CPU 65536 llamacpp Forever 
+2026-12-18T18:29:59+00:00 /v1 sans options (17 s)
+2026-12-18T18:29:59+00:00 ollama ps : batiai/gemma4-26b:iq4 c017a2df392f 15 GB 100% CPU 131072 llamacpp Forever 
+2026-12-18T18:30:00+00:00 /v1 avec options.num_ctx=65536 (1 s)
+2026-12-18T18:30:00+00:00 ollama ps : batiai/gemma4-26b:iq4 c017a2df392f 15 GB 100% CPU 131072 llamacpp Forever 
+2026-12-18T18:30:01+00:00 /v1 avec num_ctx=65536 à la racine (1 s)
+2026-12-18T18:30:01+00:00 ollama ps : batiai/gemma4-26b:iq4 c017a2df392f 15 GB 100% CPU 131072 llamacpp Forever 
+2026-12-18T18:30:01+00:00 début des requêtes 41 à 45
+2026-12-18T18:39:48+00:00 ollama ps : batiai/gemma4-26b:iq4 c017a2df392f 14 GB 100% CPU 65536 llamacpp Forever 
+2026-12-18T18:39:48+00:00 terminé

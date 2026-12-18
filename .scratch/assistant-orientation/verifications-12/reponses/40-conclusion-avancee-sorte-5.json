@@ -1,0 +1,37 @@
+{
+  "synthesis": "La séance a mis en lumière des incertitudes majeures concernant l'adoption de la solution par les collaborateurs de terrain, notamment sur l'équipement matériel. L'acceptation des exigences est freinée par des retards dans les ateliers avec les responsables d'équipe et des désaccords potentiels sur les délais de remboursement. Enfin, la validation des exigences proposées reste suspendue à l'accord de la direction financière.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier la disponibilité de terminaux mobiles",
+      "text": "Il est nécessaire de confirmer si les collaborateurs du terrain possèdent un téléphone professionnel pour répondre à l'exigence DNF-EX-001.",
+      "justification": "Le BA indique que l'on ne sait pas encore si tous les collaborateurs ont un téléphone professionnel (DNF-QU-002).",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "action",
+      "title": "Réorganiser l'atelier avec les responsables d'équipe",
+      "text": "Organiser une séance de travail pour obtenir l'adhésion des managers et valider leurs processus de validation.",
+      "justification": "L'atelier a été repoussé deux fois et le BA souhaite le tenir en décembre.",
+      "babok_task": "7.3"
+    },
+    {
+      "kind": "question",
+      "title": "Validation du délai de remboursement par la direction",
+      "text": "Hélène Martin validera-t-elle le délai de 15 jours calendaires pour l'exigence DNF-EX-005 ?",
+      "justification": "Le BA précise que Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours.",
+      "questioned_stakeholders": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique avec le terrain",
+      "text": "L'absence de terminaux mobiles pour les collaborateurs de terrain pourrait empêcher la mise en œuvre de la saisie par photo.",
+      "justification": "Le BA souligne que l'on ne sait pas si les collaborateurs ont un téléphone professionnel (DNF-QU-002).",
+      "probability": "high",
+      "impact": "high"
+    }
+  ],
+  "session_note": "L'adoption par le terrain est une zone d'ombre majeure (matériel inconnu). L'acceptation des exigences est en suspens pour les délais de remboursement et l'implication des managers (atelier repoussé). À suivre : accord de la direction et équipement des collaborateurs."
+}

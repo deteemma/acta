@@ -1,0 +1,14 @@
+Ticket 12, essai réseau sur le PC, 18.12.2026 (Docker Desktop, contexte desktop-linux)
+
+Montage : API d'ACTA (image ghcr.io/deteemma/acta:local) branchée en plus sur le réseau
+acta-assistant-modele (internal=true) par reseau-pc.override.yaml ; Ollama absent du PC,
+remplacé par un conteneur de l'image d'ACTA (node, serveur HTTP sur 11434) joignable sous
+le nom « ollama ». Tout retiré après l'essai (API recréée sans le réseau, réseau supprimé).
+
+API -> ollama:11434/api/tags                              : {"models":[],"remplacant":"essai-12"}  (joint)
+API santé                                                 : healthy ; https://acta.localhost/api/health : 200
+API -> https://example.com (par le réseau socle)          : code 0 (Internet joint, comme aujourd'hui)
+Conteneur sur le seul acta-assistant-modele -> ollama      : {"models":[],"remplacant":"essai-12"}  (joint)
+Conteneur sur le seul acta-assistant-modele -> example.com : wget: bad address 'example.com'
+Conteneur sur le seul acta-assistant-modele -> 1.1.1.1     : Network unreachable
+Remplaçant d'Ollama -> acta-api-1:3000                     : joint (Ollama peut joindre l'API sur ce réseau)

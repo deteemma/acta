@@ -1,0 +1,35 @@
+{
+  "synthesis": "La séance a mis en lumière des incertitudes majeures concernant l'adoption de la solution par les collaborateurs de terrain, notamment en raison de l'absence de confirmation sur la disponibilité de matériel mobile. L'adhésion des responsables d'équipe est fragilisée par le report successif des ateliers de concertation. Enfin, la validation des exigences de délai et de contrôle reste suspendue à des accords de la direction financière.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérification de l'équipement mobile",
+      "text": "Confirmer la disponibilité de téléphones professionnels pour les 210 collaborateurs de terrain afin de valider la faisabilité de la saisie photo (DNF-EX-001).",
+      "justification": "Le BA indique que l'on ne sait pas encore si tous les collaborateurs ont un téléphone professionnel (DNF-QU-002).",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "action",
+      "title": "Organisation de l'atelier de concertation",
+      "text": "Planifier et tenir l'atelier avec les responsables d'équipe pour favoriser l'acceptation du processus de validation.",
+      "justification": "L'atelier a été repoussé deux fois et le BA souhaite le tenir en décembre.",
+      "babok_task": "7.3"
+    },
+    {
+      "kind": "risk",
+      "title": "Délai de remboursement non validé",
+      "text": "Risque de rejet de l'exigence de délai de remboursement par la direction financière.",
+      "justification": "Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours de DNF-EX-005.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "action",
+      "title": "Revue de l'exigence de délai avec le sponsor",
+      "text": "Obtenir l'approbation formelle d'Hélène Martin concernant l'exigence DNF-EX-005.",
+      "justification": "Le BA mentionne que le sponsor n'a pas encore donné son accord sur le délai de 15 jours.",
+      "babok_task": "7.3"
+    }
+  ],
+  "session_note": "L'adhésion des utilisateurs finaux (terrain) et des responsables est incertaine. Points critiques : équipement mobile des collaborateurs et validation du délai de remboursement par la direction. Sujet à reprendre : confirmation de la disponibilité des outils de saisie."
+}

@@ -1,0 +1,58 @@
+{
+  "situation": "L'initiative DEMO-SIN a débuté par l'organisation du travail et l'identification des parties prenantes. Le besoin est partiellement défini et les premières exigences sont en cours de rédaction. Le processus d'élicitation a été amorcé par une question et une action planifiée.",
+  "theme": {
+    "number": 3,
+    "reason": "Le processus d'élicitation est en cours mais nécessite une structuration et une exécution pour valider les informations nécessaires à la définition des exigences."
+  },
+  "to_do": [
+    {
+      "babok_task": "4.1",
+      "text": "Préparer les techniques d'élicitation pour les entretiens à venir."
+    },
+    {
+      "babok_task": "4.2",
+      "text": "Conduire les entretiens avec les gestionnaires de sinistres",
+      "suggested_action": "AC-003"
+    },
+    {
+      "babok_task": "4.3",
+      "text": "Confirmer les résultats de l'élicitation pour s'assurer de la cohérence des données recueillies."
+    },
+    {
+      "babok_task": "4.4",
+      "text": "Communiquer les informations de l'analyse métier aux parties prenantes concernées."
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "question",
+      "title": "Modalités de transmission des pièces jointes",
+      "text": "Quelle est la taille maximale autorisée pour chaque photo téléchargée par l'assuré ?",
+      "justification": "Cette question est nécessaire pour préciser l'exigence EX-003 concernant les photos.",
+      "questioned_stakeholders": [
+        "PP-004"
+      ]
+    },
+    {
+      "kind": "requirement",
+      "title": "Automatisation de l'intégration des données",
+      "text": "Le système doit transférer automatiquement les données du formulaire vers l'outil de gestion des sinistres sans intervention manuelle.",
+      "justification": "Cette exigence répond directement au besoin BE-002 de supprimer la ressaisie.",
+      "requirement_type": "business",
+      "needs": [
+        "BE-002"
+      ],
+      "sources": [
+        "PP-002"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'outil de gestion",
+      "text": "L'outil de gestion actuel pourrait ne pas permettre l'intégration directe des données provenant du portail web.",
+      "justification": "Ce risque menace la réalisation de l'objectif de réduction du délai de traitement et de la suppression de la ressaisie (BE-002).",
+      "probability": "medium",
+      "impact": "high"
+    }
+  ]
+}

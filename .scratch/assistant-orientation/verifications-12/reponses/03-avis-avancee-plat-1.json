@@ -1,0 +1,48 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition. L'approche d'analyse est prédictive et les premières étapes de planification et d'identification des parties prenantes sont terminées. L'analyse se concentre actuellement sur la stabilisation des exigences et la compréhension des processus métier.",
+  "theme": {
+    "number": 6,
+    "reason": "L'initiative doit consolider la définition de l'état futur et des stratégies de changement pour garantir que la solution répondra aux besoins de réduction des délais et de suppression de la saisie manuelle."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Capacité de fonctionnement hors ligne",
+      "text": "L'application doit permettre la saisie des notes de frais même en l'absence de connexion internet (zones de vergers), avec synchronisation automatique dès le retour du réseau.",
+      "justification": "Cette exigence répond au besoin DNF-BE-001 pour les 210 collaborateurs de terrain dont la connectivité est incertaine.",
+      "parent_requirement": "DNF-EX-001"
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'export",
+      "text": "L'impossibilité d'intégrer les données exportées dans le logiciel comptable actuel.",
+      "justification": "Ce risque est lié à la question DNF-QU-001 et à l'exigence DNF-EX-004.",
+      "impact": "medium",
+      "technique": "10.20"
+    },
+    {
+      "kind": "question",
+      "title": "Accessibilité mobile pour les collaborateurs terrain",
+      "text": "Comment les collaborateurs sans téléphone professionnel (référence DNF-QU-002) pourront-ils photographier les justificatifs ?",
+      "justification": "Cette question est nécessaire pour valider la faisabilité de l'exigence DNF-EX-001 auprès de la population terrain."
+    }
+  ]
+}

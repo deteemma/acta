@@ -1,0 +1,55 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition des exigences. L'approche d'analyse est prédictive et le projet arrive vers son terme prévu le 15 décembre 2026. Plusieurs exigences sont actuellement en attente de validation ou présentent des lacunes de traçabilité.",
+  "theme": {
+    "number": 6,
+    "reason": "Il est nécessaire de valider les exigences proposées et de résoudre les incohérences de traçabilité pour assurer la cohérence de la solution avant la fin du projet."
+  },
+  "to_do": [
+    {
+      "babok_task": "7.2",
+      "text": "Vérifier les exigences",
+      "suggested_action": "R12"
+    },
+    {
+      "babok_task": "7.3",
+      "text": "Valider les exigences",
+      "suggested_action": "R12"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Lien avec le besoin de conformité",
+      "text": "Assurer la traçabilité de l'exigence DNF-EX-004 vers un besoin métier spécifique.",
+      "justification": "L'exigence DNF-EX-004 ne possède aucune source ou besoin associé, ce qui nécessite une action de traçabilité (R10).",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-002"
+      ],
+      "sources": [
+        "DNF-PP-002"
+      ]
+    },
+    {
+      "kind": "requirement",
+      "title": "Lien de traçabilité pour la double validation",
+      "text": "Lier l'exigence de double validation au besoin de contrôle des frais.",
+      "justification": "L'exigence DNF-EX-007 n'est actuellement liée à aucun besoin (R10).",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-002"
+      ],
+      "sources": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Revue des exigences proposées",
+      "text": "Réaliser une revue de groupe pour statuer sur les exigences en attente.",
+      "justification": "Trois exigences sont au statut 'Proposée' depuis plus de 14 jours (R12).",
+      "babok_task": "7.2",
+      "technique": "10.37"
+    }
+  ]
+}

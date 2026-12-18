@@ -1,0 +1,37 @@
+{
+  "synthesis": "La séance a mis en évidence une incertitude majeure concernant la capacité technique des collaborateurs de terrain à utiliser la solution. L'adhésion des responsables d'équipe est compromise par des retards de planification, tandis que l'acceptation des exigences de délais de remboursement reste en suspens auprès de la direction financière.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérification de l'équipement mobile",
+      "text": "Confirmer si les 210 collaborateurs de terrain possèdent un téléphone professionnel pour lever l'incertitude sur l'usage de l'application.",
+      "justification": "Le BA indique qu'il ne sait pas encore si tous les collaborateurs ont un téléphone professionnel (DNF-QU-002).",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "action",
+      "title": "Organisation de l'atelier de validation",
+      "text": "Planifier et tenir l'atelier avec les responsables d'équipe pour favoriser l'acceptation des processus de validation.",
+      "justification": "L'atelier avec les responsables d'équipe a été repoussé deux fois et le BA souhaite le tenir en décembre.",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "question",
+      "title": "Validation du délai de remboursement par la direction",
+      "text": "Hélène Martin peut-elle confirmer son accord sur le délai de remboursement de 15 jours défini dans DNF-EX-005 ?",
+      "justification": "Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours (DNF-EX-005).",
+      "questioned_stakeholders": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incapacité technique des utilisateurs terrain",
+      "text": "Risque que les collaborateurs ne puissent pas utiliser la solution de dématérialisation par manque d'équipement adéquat.",
+      "justification": "Le BA souligne que l'on ne sait pas si les collaborateurs ont un téléphone professionnel.",
+      "probability": "high",
+      "impact": "high"
+    }
+  ],
+  "session_note": "L'incertitude sur l'équipement mobile du personnel de terrain est un point bloquant pour l'acceptation. L'adhésion des managers est à risque suite aux reports d'ateliers, et le délai de remboursement (DNF-EX-005) doit impérativement être validé par la sponsor."
+}

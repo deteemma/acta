@@ -1,0 +1,60 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active avec une approche prédictive. Les premières étapes de planification et d'identification des parties prenantes sont terminées, tandis que l'observation des processus comptables est en cours. La fin du projet est prévue pour le 15 décembre 2026.",
+  "theme": {
+    "number": 6,
+    "reason": "Plusieurs exigences sont en attente de validation ou de précision, et la nécessité de définir la stratégie de changement est cruciale face aux risques d'adoption identifiés."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel des processus de notes de frais"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur visé par la dématérialisation"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques liés au changement de processus",
+      "suggested_action": "R12"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement pour la coopérative"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Source de l'export comptable",
+      "text": "Identifier la source de l'exigence DNF-EX-004 pour assurer la traçabilité.",
+      "justification": "L'exigence DNF-EX-004 ne possède aucune source déclarée.",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-002"
+      ],
+      "sources": [],
+      "babok_task": "5.1"
+    },
+    {
+      "kind": "requirement",
+      "title": "Lien de l'exigence de double validation",
+      "text": "Établir le besoin auquel répond l'exigence DNF-EX-007.",
+      "justification": "L'exigence DNF-EX-007 n'est liée à aucun besoin dans les données actuelles.",
+      "requirement_type": "business",
+      "needs": [],
+      "sources": [
+        "DNF-PP-001"
+      ],
+      "babok_task": "5.1"
+    },
+    {
+      "kind": "action",
+      "title": "Revue des exigences proposées",
+      "text": "Effectuer une revue des exigences en statut 'Proposée' pour valider leur contenu.",
+      "justification": "Trois exigences sont en statut 'Proposée' depuis plus de 14 jours.",
+      "babok_task": "7.2",
+      "technique": "10.37"
+    }
+  ]
+}

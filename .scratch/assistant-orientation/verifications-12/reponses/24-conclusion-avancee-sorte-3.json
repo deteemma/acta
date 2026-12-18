@@ -1,0 +1,41 @@
+{
+  "synthesis": "La séance a mis en évidence une incertitude majeure concernant l'équipement technologique des collaborateurs de terrain, ce qui fragilise l'acceptation de la solution. La stratégie d'adhésion des responsables d'équipe est en retard, avec un atelier repoussé à décembre, et l'accord de la direction sur les délais de remboursement reste en suspens. Enfin, la validation des exigences est freinée par l'absence de consensus sur les délais garantis.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier l'équipement mobile du terrain",
+      "text": "Déterminer si les 210 collaborateurs disposent d'un téléphone professionnel pour lever l'incertitude liée à la question DNF-QU-002.",
+      "justification": "Le BA indique qu'il ne sait pas encore si tous les collaborateurs ont un téléphone professionnel.",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "action",
+      "title": "Obtenir l'accord de la direction sur le délai de remboursement",
+      "text": "Solliciter formellement Hélène Martin pour valider l'exigence DNF-EX-005.",
+      "justification": "Le BA a précisé qu'Hélène Martin n'a pas encore donné son accord sur le délai de 15 jours.",
+      "babok_task": "7.2"
+    },
+    {
+      "kind": "risk",
+      "title": "Inaccessibilité technique des collaborateurs de terrain",
+      "text": "Le risque que les collaborateurs ne puissent pas utiliser l'application par manque d'équipement adéquat.",
+      "justification": "Le BA mentionne que l'équipement mobile des collaborateurs est une inconnue majeure.",
+      "probability": "high",
+      "impact": "high"
+    },
+    {
+      "kind": "stakeholder",
+      "title": "Utilisateurs terrain",
+      "text": "Représentants des 210 collaborateurs pour tester l'ergonomie de la saisie par photo.",
+      "justification": "Le BA a souligné que l'adhésion de ces collaborateurs est cruciale mais non encore planifiée.",
+      "name": "Représentants terrain",
+      "roles": [
+        "tester",
+        "implementation_sme"
+      ],
+      "influence": "medium",
+      "interest": "high"
+    }
+  ],
+  "session_note": "L'incertitude sur le matériel des collaborateurs de terrain (DNF-QU-002) est le point critique. L'atelier des responsables est en retard (décembre) et la validation de l'exigence DNF-EX-005 dépend de la direction. À reprendre : stratégie de déploiement pour le terrain."
+}

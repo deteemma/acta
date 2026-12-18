@@ -1,0 +1,52 @@
+{
+  "situation": "L'initiative DEMO-SIN a débuté par l'organisation du travail et l'identification des premières parties prenantes. Le besoin métier est défini et les premières exigences sont esquissées, tandis que les risques de base ont été identifiés. Le processus de collecte d'informations est en cours d'amorçage.",
+  "theme": {
+    "number": 3,
+    "reason": "L'étape de planification de l'analyse est terminée et les premiers éléments de connaissance sont disponibles, il est désormais nécessaire de structurer la collecte de l'information pour valider les besoins."
+  },
+  "to_do": [
+    {
+      "babok_task": "4.1",
+      "text": "Préparer l'élicitation"
+    },
+    {
+      "babok_task": "4.2",
+      "text": "Conduire l'élicitation",
+      "suggested_action": "AC-003"
+    },
+    {
+      "babok_task": "4.3",
+      "text": "Confirmer les résultats de l'élicitation"
+    },
+    {
+      "babok_task": "4.4",
+      "text": "Communiquer les informations de l'analyse métier"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "question",
+      "title": "Complexité de la saisie des données",
+      "text": "Quel est le niveau de détail technique requis pour les informations sur les véhicules impliqués ?",
+      "justification": "Cette question vise à préciser le contenu de l'exigence EX-002 pour assurer la complétude des données.",
+      "questioned_stakeholders": [
+        "PP-002"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'outil de gestion",
+      "text": "L'outil de gestion actuel peut-il recevoir les données structurées via le nouveau formulaire sans modification majeure ?",
+      "justification": "Un problème d'intégration impacterait la réalisation du besoin BE-002.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "action",
+      "title": "Validation de la structure des données",
+      "text": "Utiliser la technique de modélisation de données pour vérifier la compatibilité avec l'outil existant.",
+      "justification": "Cette action est nécessaire pour garantir la faisabilité technique de l'exigence EX-002.",
+      "babok_task": "7.1"
+    }
+  ]
+}

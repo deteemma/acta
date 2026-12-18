@@ -1,0 +1,46 @@
+{
+  "situation": "L'initiative DEMO-SIN est en phase de structuration initiale. L'organisation du travail et l'identification des parties prenantes ont été amorcées, tout comme la définition des premiers besoins et exigences. L'élicitation a débuté par une question et une action planifiée.",
+  "theme": {
+    "number": 3,
+    "reason": "Le processus de collecte d'informations doit être consolidé pour transformer les intentions en exigences précises."
+  },
+  "to_do": [
+    {
+      "babok_task": "4.1",
+      "text": "Préparer l'élicitation"
+    },
+    {
+      "babok_task": "4.2",
+      "text": "Conduire l'élicitation",
+      "suggested_action": "AC-003"
+    },
+    {
+      "babok_task": "4.3",
+      "text": "Confirmer les résultats de l'élicitation"
+    },
+    {
+      "babok_task": "4.4",
+      "text": "Communiquer les informations de l'analyse métier"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "question",
+      "title": "Disponibilité des données de l'espace client",
+      "text": "Quelles informations de l'espace client actuel peuvent être automatiquement récupérées pour pré-remplir le formulaire de sinistre ?",
+      "justification": "Cette question vise à valider la faisabilité technique de l'exigence EX-001 auprès du service informatique."
+    },
+    {
+      "kind": "risk",
+      "title": "Incohérence des données saisies",
+      "text": "Risque que les informations saisies en ligne soient incomplètes ou erronées, nécessitant une intervention humaine.",
+      "justification": "Ce risque impacte directement la réalisation du besoin BE-002 concernant la réduction de la ressaisie."
+    },
+    {
+      "kind": "action",
+      "title": "Définition des types de sinistres",
+      "text": "Utiliser la technique de prototypage pour valider les champs du formulaire avec les utilisateurs.",
+      "justification": "Cette action permet de préciser la nature des exigences détaillées dans EX-002."
+    }
+  ]
+}

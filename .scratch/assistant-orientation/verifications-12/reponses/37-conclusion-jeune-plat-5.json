@@ -1,0 +1,24 @@
+{
+  "synthesis": "La séance a permis de préciser que la réduction de la charge et l'amélioration du SLA sont les moteurs de l'initiative, tout en soulignant l'impératif de disponibilité 24h/24. Les échanges ont mis en lumière des incertitudes majeures sur la définition du contour du formulaire dynamique et sur les modalités d'intégration des données. Enfin, la question de la confiance des utilisateurs et de la sécurité des données personnelles a été identifiée comme un enjeu de réussite critique.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Risque de perte de confiance numérique",
+      "text": "Le risque d'abandon de la saisie en ligne par manque de confiance est élevé si le formulaire n'est pas perçu comme sécurisé.",
+      "justification": "Le BA a mentionné un risque d'abandon de la saisie en ligne par manque de confiance."
+    },
+    {
+      "kind": "action",
+      "title": "Définition du périmètre du formulaire dynamique",
+      "text": "Déterminer les règles de gestion et les champs variables du formulaire pour assurer la cohérence du parcours.",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini."
+    },
+    {
+      "kind": "question",
+      "title": "Interfaçage des données",
+      "text": "Quelles sont les sources de données nécessaires pour garantir que les informations saisies correspondent au parcours du sinistré ?",
+      "justification": "Le BA a précisé que la correspondance des données avec le parcours est un impératif à définir."
+    }
+  ],
+  "session_note": "Le BA a une vision claire des objectifs de SLA et de charge, mais le périmètre fonctionnel (formulaire dynamique) et technique (intégration des données) reste à structurer. Il faudra approfondir la gestion des risques liés à la confiance utilisateur et à la sécurité des données lors de la prochaine séance."
+}

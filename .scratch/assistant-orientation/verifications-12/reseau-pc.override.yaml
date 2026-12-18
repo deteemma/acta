@@ -1,0 +1,7 @@
+# Ticket 12, essai réseau sur le PC : l'API rejoint le réseau assistant-modele (ADR-0035,
+# point 6), comme le prévoit le ticket 14. Utilisé une fois avec
+# « docker compose -f compose.yaml -f <ce fichier> up -d api », puis retiré.
+services:
+  api:
+    networks:
+      assistant-modele: {}

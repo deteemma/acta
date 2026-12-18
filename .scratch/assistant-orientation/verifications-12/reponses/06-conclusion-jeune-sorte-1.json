@@ -1,0 +1,40 @@
+{
+  "synthesis": "La séance a permis de préciser que l'objectif de l'initiative repose sur un double impératif de SLA (réduction de la charge et délai de traitement) et de compétitivité (disponibilité 24h/24). Les discussions ont mis en lumière des incertitudes majeures sur la définition du périmètre du formulaire dynamique et sur les modalités d'intégration des données pour garantir la cohérence du parcours. Enfin, la question de la confiance des utilisateurs et de la sécurité des données a été identifiée comme un enjeu clé pour éviter l'abandon du canal numérique.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance des assurés",
+      "text": "Le risque d'abandon de la saisie en ligne par manque de confiance envers le canal numérique, comme mentionné par le BA.",
+      "justification": "Le BA a identifié un risque d'abandon de la saisie en ligne par manque de confiance.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "need",
+      "title": "Garantir la conformité et la sécurité des données",
+      "text": "Assurer la protection des données personnelles et la sécurité des pièces jointes pour répondre aux impératifs de sécurité.",
+      "justification": "Le BA a souligné que la protection des données saisies est un impératif important.",
+      "nature": "problem",
+      "origin_stakeholders": [
+        "PP-001 Assurés particuliers"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Définition du périmètre du formulaire dynamique",
+      "text": "Quels sont les éléments de données nécessaires pour que le formulaire soit considéré comme complet et conforme au parcours du sinistré ?",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini.",
+      "questioned_stakeholders": [
+        "PP-002 Gestionnaires de sinistres"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Définir les règles de gestion du formulaire dynamique",
+      "text": "Déterminer les règles de branchement du formulaire pour répondre aux différents types de sinistres (vol, bris de glace, accident).",
+      "justification": "Le BA a précisé que le contour du formulaire dynamique reste à définir.",
+      "babok_task": "8.3"
+    }
+  ],
+  "session_note": "Le périmètre du formulaire dynamique et ses règles de gestion sont à définir. La question de l'intégration des données et de la sécurité (RGPD/pièces jointes) reste un point critique à approfondir pour valider la faisabilité du besoin."
+}

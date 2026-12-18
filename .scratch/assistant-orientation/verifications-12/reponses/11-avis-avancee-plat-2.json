@@ -1,0 +1,53 @@
+{
+  "situation": "L'initiative DNF est en phase active avec une approche prédictive. Les premières étapes de planification et d'identification des parties prenantes sont terminées, tandis que l'élicitation est en cours via des observations et des ateliers. La date de fin de projet approche rapidement.",
+  "theme": {
+    "number": 6,
+    "reason": "L'analyse de la valeur et la définition de la stratégie de changement sont cruciales alors que plusieurs exigences sont encore en état de proposition ou de brouillon, et que l'échéance finale est imminente."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Définition de la procédure de refus",
+      "text": "Spécifier les motifs de refus types que le responsable d'équipe doit sélectionner lors de la validation de la note DNF-EX-002.",
+      "justification": "Cette exigence complète la tâche de validation définie dans DNF-EX-002.",
+      "requirement_type": "business",
+      "sources": [
+        "DNF-PP-005"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'export",
+      "text": "Risque que le format d'export des notes validées ne soit pas compatible avec le logiciel comptable actuel.",
+      "justification": "Ce risque est lié à l'exigence DNF-EX-004 et à l'incertitude soulevée par la question DNF-QU-001.",
+      "probability": "medium",
+      "impact": "high",
+      "babok_task": "6.3"
+    },
+    {
+      "kind": "question",
+      "title": "Accessibilité mobile pour le terrain",
+      "text": "Quels sont les moyens de saisie disponibles pour les 210 collaborateurs sur le terrain afin de garantir l'usage de l'application ?",
+      "justification": "Cette question approfondit la problématique de la question DNF-QU-002 concernant les téléphones professionnels.",
+      "babok_task": "4.2"
+    }
+  ]
+}

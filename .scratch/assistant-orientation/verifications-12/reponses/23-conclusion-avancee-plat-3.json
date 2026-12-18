@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a mis en évidence des incertitudes majeures concernant l'acceptation des exigences par les utilisateurs finaux, notamment en raison du manque de visibilité sur les outils matériels des collaborateurs de terrain. L'adhésion des responsables d'équipe est fragilisée par des retards de concertation, tandis que la validation des délais de remboursement reste en suspens auprès de la direction. La stratégie de gestion du changement pour les utilisateurs et les décideurs n'est pas encore formalisée.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier la disponibilité des terminaux mobiles",
+      "text": "Déterminer si les 210 collaborateurs de terrain possèdent un téléphone professionnel pour valider la faisabilité de l'exigence DNF-EX-001.",
+      "justification": "Le BA indique que l'usage est crucial mais que la question de la possession d'un téléphone reste ouverte (DNF-QU-002)."
+    },
+    {
+      "kind": "action",
+      "title": "Obtenir l'accord de la direction sur les délais",
+      "text": "Solliciter formellement l'approbation d'Hélène Martin concernant le délai de remboursement de 15 jours.",
+      "justification": "Le BA précise qu'Hélène Martin n'a pas encore donné son accord sur l'exigence DNF-EX-005."
+    },
+    {
+      "kind": "risk",
+      "title": "Incapacité technique de saisie sur le terrain",
+      "text": "Risque que les collaborateurs ne puissent pas utiliser l'application si le matériel n'est pas adapté.",
+      "justification": "Le BA souligne que l'adhésion dépend de la possession d'un téléphone professionnel encore incertaine."
+    },
+    {
+      "kind": "action",
+      "title": "Organiser l'atelier avec les responsables d'équipe",
+      "text": "Planifier et tenir l'atelier de concertation prévu pour décembre afin de limiter le risque de refus du changement.",
+      "justification": "Le BA mentionne que l'atelier a été repoussé deux fois et qu'il souhaite le tenir en décembre."
+    }
+  ],
+  "session_note": "L'adhésion des utilisateurs est compromise par des incertitudes matérielles (téléphones) et des validations de délais (Hélène Martin) en attente. Le risque de refus du changement chez les managers est élevé suite aux reports d'ateliers. Il faudra stabiliser la faisabilité technique pour les collaborateurs terrain avant de finaliser les exigences."
+}

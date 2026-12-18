@@ -1,0 +1,50 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active de définition. Les bases de l'approche et l'identification des parties prenantes sont terminées, tandis que les activités d'élicitation, notamment l'observation au service comptable, sont en cours. L'échéance finale approche rapidement.",
+  "theme": {
+    "number": 6,
+    "reason": "Plusieurs exigences sont en état 'Proposée' ou 'Brouillon' et nécessitent une validation ou une vérification pour stabiliser le périmètre de la solution avant la fin du projet."
+  },
+  "to_do": [
+    {
+      "babok_task": "7.2",
+      "text": "Vérifier les exigences",
+      "suggested_action": "R12"
+    },
+    {
+      "babok_task": "7.3",
+      "text": "Valider les exigences"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Lien entre l'exigence de double validation et le besoin de conformité",
+      "text": "L'exigence DNF-EX-007 doit être rattachée à un besoin métier pour assurer la traçabilité.",
+      "justification": "L'exigence DNF-EX-007 est actuellement orpheline de tout besoin selon la règle R10.",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-003"
+      ],
+      "sources": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Disponibilité des terminaux mobiles pour le terrain",
+      "text": "Quelle est la proportion exacte de collaborateurs sur le terrain ne possédant pas de téléphone professionnel ?",
+      "justification": "Cette information est nécessaire pour valider la faisabilité de la saisie via photo (DNF-EX-001) pour les 210 collaborateurs de terrain.",
+      "questioned_stakeholders": [
+        "DNF-PP-004"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'export comptable",
+      "text": "Risque que le format d'export des notes validées ne soit pas compatible avec le logiciel comptable actuel.",
+      "justification": "L'exigence DNF-EX-004 repose sur une incertitude technique concernant l'importation automatique (DNF-QU-001).",
+      "probability": "medium",
+      "impact": "high"
+    }
+  ]
+}

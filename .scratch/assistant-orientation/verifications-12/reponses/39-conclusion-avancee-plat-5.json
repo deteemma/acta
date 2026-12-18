@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a mis en lumière des incertitudes majeures concernant l'adoption de la solution par les collaborateurs de terrain, notamment sur la disponibilité de l'équipement nécessaire. L'adhésion des responsables d'équipe est fragilisée par des reports successifs d'ateliers de concertation. Enfin, la validation des exigences est bloquée par des arbitrages en attente, particulièrement sur les délais de remboursement garantis.",
+  "proposals": [
+    {
+      "kind": "action",
+      "title": "Vérifier la disponibilité des terminaux mobiles",
+      "text": "Déterminer si les 210 collaborateurs de terrain disposent d'un téléphone professionnel pour répondre à l'incertitude de la question DNF-QU-002.",
+      "justification": "L'absence de réponse sur la possession de téléphones professionnels rend l'usage de la photo de justificatif incertain."
+    },
+    {
+      "kind": "action",
+      "title": "Organiser l'atelier de concertation avec les responsables",
+      "text": "Planifier et tenir l'atelier avec les 12 responsables d'équipe pour favoriser l'acceptation du changement.",
+      "justification": "L'atelier a été repoussé deux fois et est nécessaire pour limiter le risque de refus du changement (DNF-RI-001)."
+    },
+    {
+      "kind": "question",
+      "title": "Validation du délai de remboursement par le sponsor",
+      "text": "Hélène Martin a-t-elle validé le délai de 15 jours de l'exigence DNF-EX-005 ?",
+      "justification": "Le BA indique que la directrice financière n'a pas encore donné son accord sur ce délai."
+    },
+    {
+      "kind": "risk",
+      "title": "Inadéquation de l'équipement technologique",
+      "text": "Risque que les collaborateurs ne puissent pas utiliser l'application faute de matériel adéquat.",
+      "justification": "Le BA précise qu'il ne sait pas si tous les collaborateurs de terrain possèdent un téléphone professionnel."
+    }
+  ],
+  "session_note": "Les points critiques pour la suite sont la confirmation de l'équipement mobile des équipes terrain et l'obtention de l'accord du sponsor sur les délais de remboursement. La gestion du changement auprès des responsables d'équipe doit être accélérée via l'atelier prévu en décembre."
+}

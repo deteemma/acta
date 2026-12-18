@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a permis de préciser que l'initiative vise un double objectif de SLA (réduction des délais et de la charge de travail) et de compétitivité (disponibilité 24h/24). Les discussions ont mis en évidence des incertitudes sur la nature de la charge à réduire (centre d'appels vs gestionnaires) et sur la gestion de la confiance des utilisateurs. Enfin, la nécessité de sécuriser les données et de définir la dynamique du formulaire a été soulevée comme un point critique pour éviter l'abandon du parcours.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance des assurés",
+      "text": "Le risque d'abandon du canal en ligne par manque de confiance dans la sécurité ou la simplicité du processus.",
+      "justification": "Le BA a mentionné un risque d'abandon de la saisie en ligne par manque de confiance."
+    },
+    {
+      "kind": "need",
+      "title": "Garantir la conformité et la sécurité des données",
+      "text": "Assurer que les données saisies et les pièces jointes respectent les normes de protection en vigueur.",
+      "justification": "Le BA a souligné que la protection des données saisies est un impératif important."
+    },
+    {
+      "kind": "action",
+      "title": "Définir la logique du formulaire dynamique",
+      "text": "Déterminer les règles de gestion qui permettront au formulaire de s'adapter au parcours du sinistré.",
+      "justification": "Le BA a précisé que le contour du formulaire dynamique n'est pas encore défini."
+    },
+    {
+      "kind": "question",
+      "title": "Périmètre de la réduction de charge",
+      "text": "La réduction de la charge vise-t-elle exclusivement le centre d'appels ou inclut-elle également la suppression de la ressaisie par les gestionnaires ?",
+      "justification": "Le BA a identifié deux impacts de charge mais n'a pas tranché sur la répartition exacte entre les deux fonctions."
+    }
+  ],
+  "session_note": "Le périmètre de la réduction de charge (appels vs saisie) et la logique de dynamisme du formulaire restent à définir. La question de l'intégration des données avec des systèmes tiers est également en suspens."
+}

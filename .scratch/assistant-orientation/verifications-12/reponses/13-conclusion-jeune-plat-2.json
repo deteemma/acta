@@ -1,0 +1,30 @@
+{
+  "synthesis": "La séance a permis de préciser que l'initiative vise un double objectif : améliorer le SLA (délais et qualité) et répondre aux attentes du marché via la disponibilité 24h/24. Les échanges ont mis en lumière des incertitudes majeures sur la portée du formulaire dynamique et la nécessité de sécuriser les données et les échanges. Enfin, la question de la confiance des assurés face au canal numérique a été identifiée comme un facteur clé de succès.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance liée à la complexité",
+      "text": "Le risque d'abandon de la saisie en ligne est lié à la perception de la complexité du formulaire dynamique par l'utilisateur.",
+      "justification": "Le BA a mentionné un risque d'abandon par manque de confiance lié à un formulaire dynamique dont le contour reste à définir."
+    },
+    {
+      "kind": "need",
+      "title": "Garantir la conformité et la sécurité des données",
+      "text": "Assurer la protection des données personnelles et la sécurité des pièces jointes lors du parcours de déclaration.",
+      "justification": "Le BA a souligné que la protection des données saisies est un impératif important pour l'initiative."
+    },
+    {
+      "kind": "question",
+      "title": "Définition des systèmes sources",
+      "text": "Quels sont les systèmes tiers ou bases de données externes avec lesquels les données de déclaration doivent être synchronisées ?",
+      "justification": "Le BA a indiqué que la correspondance des données avec le parcours du sinistré reste à définir."
+    },
+    {
+      "kind": "action",
+      "title": "Définir le périmètre du formulaire dynamique",
+      "text": "Délimiter les règles de gestion et les champs variables du formulaire pour assurer la fluidité du parcours.",
+      "justification": "Le BA a précisé que le contour du formulaire dynamique n'est pas encore défini."
+    }
+  ],
+  "session_note": "Points à traiter : définir le contour du formulaire dynamique, préciser les besoins d'intégration avec les systèmes tiers et approfondir la stratégie de sécurisation des données pour lever le risque de perte de confiance."
+}

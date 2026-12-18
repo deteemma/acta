@@ -1,0 +1,57 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est entrée dans sa phase de finalisation avec une échéance prévue au 15 décembre 2026. Les processus d'élicitation et d'analyse sont largement engagés, bien que certaines exigences soient encore en état de brouillon ou sans source identifiée. La gestion de la valeur de la solution doit maintenant être consolidée.",
+  "theme": {
+    "number": 6,
+    "reason": "Plusieurs exigences sont en attente de validation ou présentent des incohérences de traçabilité, nécessitant une analyse approfondie de la stratégie de changement et de la définition de l'état futur pour garantir la cohérence de la solution."
+  },
+  "to_do": [
+    {
+      "babok_task": "6.1",
+      "text": "Analyser l'état actuel"
+    },
+    {
+      "babok_task": "6.2",
+      "text": "Définir l'état futur"
+    },
+    {
+      "babok_task": "6.3",
+      "text": "Évaluer les risques"
+    },
+    {
+      "babok_task": "6.4",
+      "text": "Définir la stratégie de changement"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Définition de la procédure de gestion des exceptions",
+      "text": "Définir les modalités de traitement des notes de frais dont le justificatif est illisible ou manquant.",
+      "justification": "Cette exigence est nécessaire pour compléter l'état futur de la solution face aux imprévus de saisie (référence DNF-EX-001).",
+      "requirement_type": "business",
+      "needs": [
+        "DNF-BE-003"
+      ],
+      "sources": [
+        "DNF-PP-002"
+      ]
+    },
+    {
+      "kind": "risk",
+      "title": "Incompatibilité technique de l'export",
+      "text": "L'export automatique pourrait échouer si le format des données générées ne correspond pas aux attentes du logiciel comptable actuel.",
+      "justification": "Ce risque impacte la réalisation de l'exigence DNF-EX-004 et la réponse au besoin DNF-BE-002.",
+      "probability": "medium",
+      "impact": "medium"
+    },
+    {
+      "kind": "question",
+      "title": "Capacité de stockage des justificatifs",
+      "text": "Quel est le volume de stockage nécessaire pour garantir la conservation des justificatifs pendant dix ans conformément à la loi ?",
+      "justification": "Cette question est nécessaire pour valider la faisabilité de l'exigence DNF-EX-006.",
+      "questioned_stakeholders": [
+        "DNF-PP-002"
+      ]
+    }
+  ]
+}

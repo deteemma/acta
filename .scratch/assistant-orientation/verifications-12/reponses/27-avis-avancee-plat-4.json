@@ -1,0 +1,46 @@
+{
+  "situation": "L'initiative de dématérialisation des notes de frais est en phase active avec une approche prédictive. L'analyse a permis d'identifier les parties prenantes et de définir plusieurs besoins et exigences. Le projet arrive en fin de cycle avec une échéance prévue au 15 décembre 2026.",
+  "theme": {
+    "number": 6,
+    "reason": "L'analyse doit se concentrer sur la validation et la vérification des exigences afin de finaliser la définition de la solution avant la fin du projet."
+  },
+  "to_do": [
+    {
+      "babok_task": "7.2",
+      "text": "Vérifier les exigences",
+      "suggested_action": "R12"
+    },
+    {
+      "babok_task": "7.3",
+      "text": "Valider les exigences"
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "requirement",
+      "title": "Lien entre l'exigence de double validation et le besoin de conformité",
+      "text": "Établir la traçabilité de l'exigence DNF-EX-007 vers un besoin de contrôle financier ou de conformité.",
+      "justification": "L'exigence DNF-EX-007 est actuellement sans lien avec un besoin identifié (Règle R10).",
+      "requirement_type": "business",
+      "sources": [
+        "DNF-PP-001"
+      ]
+    },
+    {
+      "kind": "requirement",
+      "title": "Source de l'exigence d'exportation",
+      "text": "Identifier la partie prenante ou le besoin qui justifie l'exportation automatique vers la comptabilité.",
+      "justification": "L'exigence DNF-EX-004 ne possède aucune source documentée (Règle R10).",
+      "requirement_type": "business",
+      "sources": []
+    },
+    {
+      "kind": "action",
+      "title": "Revue de la conformité des exigences",
+      "text": "Conduire une revue des exigences proposées pour s'assurer de leur qualité et de leur faisabilité.",
+      "justification": "Trois exigences sont en statut 'Proposée' depuis plus de 14 jours (Règle R12).",
+      "babok_task": "7.2",
+      "technique": "10.37"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "synthesis": "La séance a permis de préciser que l'initiative vise un double objectif : répondre à un impératif de marché (disponibilité 24h/24) et améliorer les SLA (réduction de la charge et des délais). Les échanges ont mis en lumière des incertitudes majeures sur la nature dynamique du formulaire et sur les modalités d'intégration des données. Enfin, la question de la confiance des utilisateurs et de la sécurité des données a été identifiée comme un enjeu de réussite critique.",
+  "proposals": [
+    {
+      "kind": "risk",
+      "title": "Perte de confiance des assurés",
+      "text": "L'assuré pourrait abandonner le parcours en ligne par manque de confiance envers le nouveau canal numérique.",
+      "justification": "Le BA a mentionné un risque d'abandon de la saisie en ligne par manque de confiance.",
+      "probability": "medium",
+      "impact": "high"
+    },
+    {
+      "kind": "requirement",
+      "title": "Dynamisme du formulaire",
+      "text": "Le formulaire doit s'adapter dynamiquement en fonction des réponses saisies par l'assuré.",
+      "justification": "Le BA a précisé que le formulaire sera dynamique mais que son contour n'est pas encore défini.",
+      "requirement_type": "business",
+      "needs": [
+        "BE-001",
+        "BE-002"
+      ],
+      "sources": [
+        "BA"
+      ]
+    },
+    {
+      "kind": "question",
+      "title": "Intégration des données de tiers",
+      "text": "Quels sont les systèmes tiers ou bases de données externes avec lesquels le formulaire doit interagir pour garantir la cohérence des données ?",
+      "justification": "Le BA a indiqué que la correspondance des données avec le parcours du sinistré reste à définir.",
+      "questioned_stakeholders": [
+        "PP-004"
+      ]
+    },
+    {
+      "kind": "action",
+      "title": "Définition des règles de gestion du formulaire dynamique",
+      "text": "Définir les règles de branchement du formulaire selon le type de sinistre.",
+      "justification": "Le BA a indiqué que le contour du formulaire dynamique n'est pas encore défini.",
+      "babok_task": "3.3"
+    }
+  ],
+  "session_note": "Le périmètre du formulaire dynamique et ses règles de gestion sont à définir. La question de l'intégration des données avec les systèmes existants reste en suspens."
+}
