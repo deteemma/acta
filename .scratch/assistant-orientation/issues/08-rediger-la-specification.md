@@ -1,7 +1,7 @@
 # Rédiger la spécification et les ADR
 
 Type: task
-Status: claimed
+Status: resolved
 Label: wayfinder:task
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 09, 10, 11
 
@@ -25,3 +25,7 @@ Rassembler les décisions de la carte dans `.scratch/assistant-orientation/spec.
 - Q10 : langue de la séance : celle de l'auteur à chaque tour.
 
 Livré pour relecture : [spec.md](../spec.md) (AO1 à AO59), [ADR-0034](../../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) et [ADR-0035](../../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md), au statut « proposé ». Le ticket se résout à leur validation.
+
+## Réponse
+
+Validé par la responsable fonctionnelle le 18.12.2026, tel quel : la spécification [spec.md](../spec.md) (AO1 à AO59) et les ADR [ADR-0034](../../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) (avis d'orientation produit la nuit, lu comme un lecteur, partagé avec tous les membres, non effaçable, chiffré pour l'administrateur, trois Réglages d'installation, dernier avis des demandes retiré d'« Actions suggérées ») et [ADR-0035](../../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md) (appel direct d'Ollama pour l'avis et la séance, mémoire tenue par ACTA, guides dans les instructions, API sur le réseau d'Ollama), désormais acceptés. Les points « à confirmer à la relecture » et les textes nouveaux d'AO59 sont validés avec le reste. Destination de la carte atteinte ; suite : découpage en tickets de réalisation à partir du numéro 12.

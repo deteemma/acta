@@ -1,6 +1,6 @@
 # ADR-0035 — Avis d'orientation et séance : ACTA appelle Ollama directement et garde la mémoire
 
-- **Statut** : proposé (18.12.2026)
+- **Statut** : accepté (validé par la responsable fonctionnelle le 18.12.2026)
 - **Date** : 2026-12-18
 
 ## Contexte

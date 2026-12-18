@@ -51,6 +51,8 @@ Une `spec.md` de l'assistant qui oriente le BA sur le web, validée par la respo
 
 - [Charge du serveur : mesure sur des avis et des tours réels](issues/06-charge-du-serveur.md) : en Approfondie, un avis prend de 11 à 42 min selon l'initiative, sans être meilleur ; en Rapide, 2 min 45 s ; décidé : avis d'orientation et conclusion de séance en **Rapide**, une séance n'envoie en détail que les éléments de son thème (le reste en résumé chiffré), aucun nombre maximal de propositions, un avis par nuit au plus inchangé ; la nuit tient pour 10 initiatives ; quatre points renvoyés à la spécification.
 
+- [Rédiger la spécification et les ADR](issues/08-rediger-la-specification.md) : spécification AO1-AO59 validée le 18.12.2026, avec ADR-0034 (avis d'orientation partagé, produit la nuit) et ADR-0035 (Ollama direct pour l'avis et la séance, mémoire tenue par ACTA) ; dix questions tranchées (avis aussi en appel direct, action suggérée reprise retirée par ACTA, limites des demandes, langue du premier propriétaire…). **Destination atteinte : carte terminée.**
+
 ## Zones floues
 
 Aucune.

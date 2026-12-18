@@ -1,6 +1,6 @@
 # ADR-0034 — Avis d'orientation : produit la nuit sans auteur, partagé avec tous les membres
 
-- **Statut** : proposé (18.12.2026)
+- **Statut** : accepté (validé par la responsable fonctionnelle le 18.12.2026)
 - **Date** : 2026-12-18
 
 ## Contexte

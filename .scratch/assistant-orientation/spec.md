@@ -1,8 +1,8 @@
 # Spécification — L'assistant qui oriente le BA (web)
 
-Décidée avec la responsable fonctionnelle du 13 au 18.12.2026, au fil de la carte [`map.md`](map.md). Décisions d'architecture proposées : [ADR-0034](../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) et [ADR-0035](../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md). Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), sections « Aide à la décision » et « Parcours de l'initiative ».
+Décidée avec la responsable fonctionnelle du 13 au 18.12.2026, au fil de la carte [`map.md`](map.md). Décisions d'architecture : [ADR-0034](../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) et [ADR-0035](../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md). Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), sections « Aide à la décision » et « Parcours de l'initiative ».
 
-**Statut : proposée à la relecture de la responsable fonctionnelle le 18.12.2026.**
+**Statut : validée par la responsable fonctionnelle le 18.12.2026, prête à découper en tickets.**
 
 ## Objectif
 
