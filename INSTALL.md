@@ -202,7 +202,8 @@ Ce que l'installation garantit :
 - Hermes n'a ni port publié, ni nom de domaine, ni accès à Internet, et ne
   rejoint pas le réseau `socle`. Il est sur deux réseaux internes :
   - `monappli_assistant` : l'API et Hermes, rien d'autre ;
-  - `monappli-assistant-modele` : Hermes et Ollama.
+  - `monappli-assistant-modele` : Hermes, Ollama et l'API, qui demande
+    directement à Ollama les avis d'orientation (ADR-0035).
 - Sa configuration est `hermes/config.yaml` : aucun outil, ni mémoire, ni skill
   écrit par Hermes, ni révision automatique, ni titre de session ; journaux
   limités aux avertissements. `deployer.sh` la déploie avec la version.
@@ -235,7 +236,21 @@ COMPOSE_PROFILES=assistant
 HERMES_URL=http://assistant:8642
 OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=batiai/gemma4-26b:iq4    # nom exact donné par « ollama list »
+ORIENTATION_NIGHTLY_TIME=02:00        # heure du passage de nuit (voir ci-dessous)
+APP_TIMEZONE=Europe/Zurich            # fuseau horaire d'ACTA
 ```
+
+**Avis d'orientation.** Chaque jour, à `ORIENTATION_NIGHTLY_TIME`, ACTA prépare un
+avis pour chaque initiative non archivée qui a changé depuis son dernier avis. Au
+premier passage, toutes les initiatives en reçoivent un : le modèle est alors
+occupé longtemps, mais les demandes des Utilisateurs passent toujours avant. Si
+ACTA est arrêté à cette heure, le passage a lieu à son redémarrage, le même jour ;
+installer la version après cette heure lance donc un premier passage aussitôt.
+Sans `OLLAMA_URL`, il n'y a ni avis ni passage de nuit ; le reste de l'assistant
+fonctionne. Après un changement : `docker compose up -d api`.
+
+`APP_TIMEZONE` fixe aussi la date du jour dont dépendent les retards d'échéance
+et les actions suggérées.
 
 L'adresse (`HERMES_URL`) peut aussi être saisie par un administrateur dans
 *Administration › Assistant* (§ 8) : dès que `HERMES_API_KEY` est dans `.env`,
@@ -264,6 +279,7 @@ docker network connect monappli-assistant-modele ollama
 docker compose exec assistant curl -s -o /dev/null -w "%{http_code}\n" http://ollama:11434/api/tags  # 200
 docker compose exec assistant curl -s -m 5 -o /dev/null -w "%{http_code}\n" https://example.com      # 000 : pas d'Internet
 docker compose exec api wget -qO- http://assistant:8642/health                                        # {"status": "ok"...}
+docker compose exec api wget -qO- http://ollama:11434/api/version                                     # {"version": ...}
 ```
 
 Le branchement d'Ollama se garde après un redémarrage du serveur. Il est à
@@ -286,15 +302,20 @@ docker compose up -d api
 ### 7.4 Accès depuis le poste de développement
 
 Pour essayer l'assistant sur `https://monappli.localhost` avec l'instance Hermes
-du serveur, sans publier de port de Hermes : un tunnel SSH, ouvert depuis le
-poste, relie un port local au conteneur Hermes en passant par l'hôte du serveur.
+et Ollama du serveur, sans publier leurs ports : un tunnel SSH, ouvert depuis le
+poste, relie un port local à chacun des deux conteneurs en passant par l'hôte du
+serveur.
 
 1. Dans le `.env` **local** (jamais versionné), ajouter :
 
    ```
    HERMES_URL=http://host.docker.internal:8642
    HERMES_API_KEY=<la valeur de HERMES_API_KEY du .env du serveur>
+   OLLAMA_URL=http://host.docker.internal:11434   # seulement pour essayer les avis d'orientation
    ```
+
+   Avec `OLLAMA_URL`, le passage de nuit du poste fait travailler le modèle du
+   serveur, pour toutes les initiatives du poste : le retirer après l'essai.
 
    Ne pas ajouter `assistant` à `COMPOSE_PROFILES` en local : aucune instance
    Hermes ne tourne sur le poste.
@@ -305,8 +326,8 @@ poste, relie un port local au conteneur Hermes en passant par l'hôte du serveur
    bash scripts/ouvrir-acces-assistant.sh vps   # « vps » : alias SSH du serveur
    ```
 
-   Le script lit l'adresse du conteneur Hermes sur le serveur (elle change à
-   chaque redémarrage de Hermes : relancer alors le script).
+   Le script lit l'adresse des conteneurs Hermes et Ollama sur le serveur (elle
+   change à leur redémarrage : relancer alors le script).
 
 3. Redémarrer l'API locale : `docker compose up -d api`.
 
@@ -314,6 +335,7 @@ poste, relie un port local au conteneur Hermes en passant par l'hôte du serveur
 
    ```bash
    docker compose exec api wget -qO- http://host.docker.internal:8642/health
+   docker compose exec api wget -qO- http://host.docker.internal:11434/api/version
    ```
 
 Fermer le tunnel (Ctrl+C) coupe l'accès : les demandes restent alors « En

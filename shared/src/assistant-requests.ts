@@ -329,20 +329,6 @@ export const isAssistantRefusal = (value: unknown): value is AssistantRefusal =>
   ASSISTANT_REFUSALS.some((r) => r === value);
 
 /**
- * Dernier avis de l'initiative, montré à côté des actions suggérées (AS22) :
- * l'avis arrivé le plus récemment parmi les demandes qui se rangent sur
- * l'initiative et qui l'ont lue. Une question libre n'y figure que si l'initiative
- * lui a été jointe (décisions du 29.11.2026 et du 30.11.2026, AS42). Une réponse
- * approfondie posée avant une rapide peut arriver après elle.
- */
-export function latestAdvice(requests: readonly AssistantRequestDto[]): AssistantRequestDto | null {
-  const arrivedAt = (r: AssistantRequestDto) => r.finishedAt ?? r.createdAt;
-  return requests
-    .filter((r) => r.status === 'answered' && placedOn(r) === null && (r.usage !== 'free_question' || r.initiativeSent))
-    .reduce<AssistantRequestDto | null>((latest, r) => (!latest || arrivedAt(r) > arrivedAt(latest) ? r : latest), null);
-}
-
-/**
  * Fil de l'assistant de l'initiative (AS22) : toutes les demandes de l'auteur sur
  * elle, avec ou sans élément, de la plus ancienne à la plus récente.
  */

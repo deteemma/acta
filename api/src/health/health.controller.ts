@@ -31,6 +31,7 @@ export class HealthController {
       mobileClientId: 'mobile',
       // Adresse effective, Réglage d'installation (ADR-0029, RI4).
       assistant: (await this.installation.assistantConnection()) !== null,
+      orientation: await this.installation.hasOrientation(),
       // Lu sans connexion par le mobile (HL33).
       latestApkVersion: await readLatestApkVersion(this.config.apkDir),
     };

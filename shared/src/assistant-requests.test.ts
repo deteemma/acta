@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   ASSISTANT_SETTINGS_DEFAULTS,
   type AssistantRequestDto,
-  type AssistantRequestStatus,
   type AssistantUsage,
   applicableTimeoutMinutes,
   canCancel,
@@ -24,7 +23,6 @@ import {
   isThoroughAdvised,
   isTimedOut,
   isUnread,
-  latestAdvice,
   placedOn,
   requestsOnInitiative,
   requestsOnAction,
@@ -388,64 +386,6 @@ test('référentiel BABOK pour Prochaines étapes, Faire le point et Préparer u
       receivesBabok,
     ),
     ['next_steps', 'prepare_workshop', 'status_review'],
-  );
-});
-
-test('dernier avis : l’avis arrivé le plus récemment, sur une demande sans élément qui lit l’initiative (AS22)', () => {
-  const request = (
-    id: string,
-    usage: AssistantUsage,
-    status: AssistantRequestStatus,
-    createdAt: string,
-    finishedAt: string | null = null,
-  ): AssistantRequestDto => ({
-    id,
-    initiativeId: 'i',
-    usage,
-    elementIds: usage === 'review_page' ? [P1] : [],
-    elementReferences: usage === 'review_page' ? ['DNF-PA-001'] : [],
-    mode: 'quick',
-    // Question libre : rien de joint par défaut (AS42).
-    initiativeSent: usage !== 'free_question',
-    placedOnPage: false,
-    question: null,
-    status,
-    createdAt,
-    readAt: null,
-    finishedAt,
-    timeoutMinutes: null,
-    advice: status === 'answered' ? 'Avis' : null,
-    failureReason: null,
-    cancellationReason: null,
-    openedAt: null,
-    queueAhead: null,
-    assistantUnavailable: false,
-    changes: [],
-  });
-  assert.equal(latestAdvice([]), null);
-  assert.equal(
-    latestAdvice([
-      request('ancien', 'status_review', 'answered', '2026-11-20T10:00:00.000Z', '2026-11-20T10:05:00.000Z'),
-      request('échoué', 'next_steps', 'failed', '2026-11-26T10:00:00.000Z', '2026-11-26T10:20:00.000Z'),
-      request('récent', 'next_steps', 'answered', '2026-11-25T10:00:00.000Z', '2026-11-25T10:04:00.000Z'),
-      // Une demande sur un élément se range sur l'élément, pas sur l'initiative.
-      request('page', 'review_page', 'answered', '2026-11-27T10:00:00.000Z', '2026-11-27T10:10:00.000Z'),
-      // La question libre ne lit pas l'initiative : elle n'est pas montrée (décision du 29.11.2026).
-      request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z', '2026-11-26T11:04:00.000Z'),
-    ])?.id,
-    'récent',
-  );
-  assert.equal(latestAdvice([request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z')]), null);
-  // Question libre avec l'initiative jointe : elle l'a lue, elle est montrée (décision du 30.11.2026, AS42).
-  const withInitiative = { ...request('libre', 'free_question', 'answered', '2026-11-26T11:00:00.000Z'), initiativeSent: true };
-  assert.equal(latestAdvice([withInitiative])?.id, 'libre');
-  // Une réponse approfondie posée avant, arrivée après : c'est elle, le dernier avis.
-  assert.equal(
-    latestAdvice([
-      request('approfondie', 'next_steps', 'answered', '2026-11-27T09:00:00.000Z', '2026-11-27T09:50:00.000Z'),
-      request('rapide', 'status_review', 'answered', '2026-11-27T09:10:00.000Z', '2026-11-27T09:15:00.000Z'),
-    ])?.id,
-    'approfondie',
   );
 });
 

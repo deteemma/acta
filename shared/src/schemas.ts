@@ -267,6 +267,8 @@ export interface PublicConfigDto {
   mobileClientId: string;
   /** Assistant installé (AS25) : faux, rien de l'assistant n'apparaît. */
   assistant: boolean;
+  /** Avis d'orientation proposés : assistant installé et adresse d'Ollama connue (AO4). */
+  orientation: boolean;
   /** Numéro du dernier APK publié (ADR-0031, décision 4) ; null : aucun APK publié (HL33). */
   latestApkVersion: string | null;
 }

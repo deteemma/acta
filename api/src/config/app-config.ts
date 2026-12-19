@@ -1,5 +1,5 @@
 // Le module ne connaît le socle que par ses variables d'environnement (ADR-0007).
-import { assistantApiKey, fileSettingValue, INSTALLATION_SETTINGS, type InstallationSetting } from '@app/shared';
+import { assistantApiKey, fileSettingValue, INSTALLATION_SETTINGS, type InstallationSetting, nightlyTime } from '@app/shared';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -29,6 +29,10 @@ const envSchema = z.object({
   // Modèle d'Ollama, valeur du fichier d'un Réglage d'installation (ADR-0029) ;
   // compose.yaml donne à l'API la même valeur par défaut qu'à l'assistant.
   OLLAMA_MODEL: z.string().optional(),
+  // Adresse d'Ollama pour les appels directs (ADR-0035) ; vide = pas d'avis d'orientation (AO4).
+  OLLAMA_URL: z.union([z.literal(''), z.url()]).optional(),
+  // Heure du passage de nuit, HH:MM ; toute autre valeur vaut 02:00 (AO53).
+  ORIENTATION_NIGHTLY_TIME: z.string().optional(),
 });
 
 /** Accès à l'API d'administration de Keycloak par le compte technique « api-admin ». */
@@ -57,6 +61,10 @@ export class AppConfig {
    * Réglage d'installation : InstallationSettingsService.assistantConnection().
    */
   readonly assistantApiKey: string | null;
+  /** Adresse d'Ollama pour les appels directs (ADR-0035) ; null : pas d'avis d'orientation (AO4). */
+  readonly ollamaUrl: string | null;
+  /** Heure du passage de nuit, HH:MM, à l'heure du serveur (AO7, AO53). */
+  readonly nightlyTime: string;
   /** Valeurs des Réglages d'installation données par .env (RI4) ; vide si absente. */
   readonly fileSettings: Readonly<Record<InstallationSetting, string>>;
 
@@ -75,6 +83,8 @@ export class AppConfig {
       ? keycloakAdminConfig(this.oidcJwksUrl, parsed.KEYCLOAK_ADMIN_CLIENT_SECRET)
       : null;
     this.assistantApiKey = assistantApiKey(parsed.HERMES_API_KEY);
+    this.ollamaUrl = parsed.OLLAMA_URL || null;
+    this.nightlyTime = nightlyTime(parsed.ORIENTATION_NIGHTLY_TIME);
     const raw = {
       assistantUrl: parsed.HERMES_URL,
       assistantModel: parsed.OLLAMA_MODEL,

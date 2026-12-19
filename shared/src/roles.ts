@@ -87,6 +87,12 @@ export const INITIATIVE_PERMISSIONS = {
    * marquage (migration 0046).
    */
   openAssistantAdvice: 'reader',
+  /**
+   * Lire l'avis d'orientation (AO57, ADR-0034) : tout membre, initiative archivée
+   * comprise ; l'administrateur seulement comme membre. Personne ne l'écrit ni ne
+   * l'efface : seul le traitement de fond le produit (migration 0058).
+   */
+  viewOrientationAdvice: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -106,6 +112,8 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'cancelAssistantRequest',
   'eraseAssistantRequest',
   'openAssistantAdvice',
+  // L'avis d'orientation reste lisible (AO16).
+  'viewOrientationAdvice',
 ];
 
 export function can(

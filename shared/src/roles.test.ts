@@ -96,6 +96,14 @@ test('propriétaire et contributeurs écartent une suggestion ; lecteurs non ; a
   assert.equal(can('contributor', 'dismissSuggestedActions', { archived: true }), false);
 });
 
+test('avis d’orientation : tout membre le lit, lecteur compris, initiative archivée comprise ; un non-membre, non (AO16, AO57)', () => {
+  for (const role of ['owner', 'contributor', 'reader'] as const) {
+    assert.equal(can(role, 'viewOrientationAdvice'), true, role);
+    assert.equal(can(role, 'viewOrientationAdvice', { archived: true }), true, `${role}, archivée`);
+  }
+  assert.equal(can(null, 'viewOrientationAdvice'), false);
+});
+
 test('liens : propriétaire et contributeur les créent et les retirent ; lecteur et initiative archivée : lecture seule', () => {
   assert.equal(can('owner', 'editLinks'), true);
   assert.equal(can('contributor', 'editLinks'), true);

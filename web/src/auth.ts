@@ -10,6 +10,11 @@ export function isAssistantInstalled(): boolean {
   return publicConfig?.assistant === true;
 }
 
+/** Avis d'orientation proposés (AO4) : sinon, rien qui les évoque. */
+export function isOrientationOffered(): boolean {
+  return isAssistantInstalled() && publicConfig?.orientation === true;
+}
+
 /**
  * L'adresse de l'assistant vient d'être réglée par l'administrateur (ADR-0029) :
  * l'assistant apparaît ou disparaît sans recharger la configuration.

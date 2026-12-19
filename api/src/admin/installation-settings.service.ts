@@ -78,6 +78,16 @@ export class InstallationSettingsService {
     if (!(await this.assistantConnection())) throw new NotFoundException();
   }
 
+  /** Avis d'orientation proposés : assistant installé et adresse d'Ollama donnée à l'API (AO4). */
+  async hasOrientation(): Promise<boolean> {
+    return this.config.ollamaUrl !== null && (await this.assistantConnection()) !== null;
+  }
+
+  /** Routes de l'avis d'orientation : elles n'existent pas sans ces deux conditions (AO4). */
+  async requireOrientation(): Promise<void> {
+    if (!(await this.hasOrientation())) throw new NotFoundException();
+  }
+
   /**
    * Onglet « Assistant » (RI7, RI9, RI10) : ouvert dès que la clé de Hermes est
    * dans .env, même sans adresse, pour que l'administrateur puisse la saisir

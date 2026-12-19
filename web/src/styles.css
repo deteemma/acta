@@ -2962,24 +2962,6 @@ details.ticket-type h5 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Tableau de bord : le dernier avis à côté des actions suggérées (AS22). */
-.suggested-with-advice {
-  display: grid;
-  gap: var(--space-4);
-}
-/* Sans avis (ou sans actions suggérées, initiative archivée) : une seule colonne. */
-.suggested-with-advice > div:empty {
-  display: none;
-}
-@media (min-width: 64rem) {
-  .suggested-with-advice:not(:has(> div:empty)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-.assistant-latest-usage {
-  margin: 0 0 var(--space-2);
-}
 .assistant-warning {
   display: flex;
   gap: var(--space-2);
@@ -3252,6 +3234,118 @@ details.ticket-type h5 {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+/* Avis d'orientation (spécification « L'assistant qui oriente le BA », AO17 à AO20 ; maquette, variante C). */
+.orientation {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.orientation-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.orientation h3:not(.group-title) {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-section-title);
+}
+/* Texte écrit par l'assistant : ses retours à la ligne sont gardés. */
+.orientation-text {
+  margin: 0 0 var(--space-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.orientation-summary,
+.orientation-table {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (min-width: 70rem) {
+  .orientation-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .orientation-table:has(> section + section) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+.orientation-theme {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+.orientation-theme-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.orientation-to-do,
+.orientation-proposals {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.orientation-to-do > li {
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.orientation-to-do .orientation-text {
+  margin: var(--space-1) 0;
+}
+.orientation-proposal {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.orientation-proposal header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.orientation-proposal p {
+  margin: 0;
+}
+.orientation-proposal dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-small);
+}
+.orientation-proposal dl > div {
+  display: flex;
+  gap: var(--space-1);
+}
+.orientation-proposal dt {
+  flex: none;
+  color: var(--muted);
+}
+.orientation-proposal dd {
+  margin: 0;
+}
+.orientation-proposal .orientation-why {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.orientation-reminder {
+  max-width: 75ch;
+  margin: 0 0 var(--space-3);
 }
 
 /* Parcours de l'initiative (spécification « thèmes », TH13 à TH15 ; maquette du ticket 04, variante B). */

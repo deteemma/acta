@@ -39,6 +39,7 @@ import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
+import { DesignatedThemeReminder, useOrientationAdvice } from './orientation-advice';
 import { canEditPages } from './page-screen';
 import { canEditRequirements } from './requirement-screen';
 import { useOpenNode } from './references';
@@ -148,6 +149,7 @@ export function ThemeScreen({
   const taskIds = outside ? [] : themeDefinition(place).taskIds;
   const { open } = useDialogs();
   const suggested = useSuggestedTemplates(initiative, place);
+  const { advice } = useOrientationAdvice(initiative);
   return (
     <ScreenLayout
       // « {initiative} › Parcours » : la fiche de l'initiative, puis le Parcours, onglet « Thèmes » (TH19).
@@ -159,6 +161,7 @@ export function ThemeScreen({
       kind={outside ? undefined : t('theme.kicker', { n: place })}
       title={themeName(locale, place)}
     >
+      {advice?.theme === place && <DesignatedThemeReminder advice={advice} />}
       <details
         className="theme-expected"
         open={!collapsed}

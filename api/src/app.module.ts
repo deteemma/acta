@@ -38,6 +38,12 @@ import { AssistantRequestsController, UnreadAdviceController } from './assistant
 import { AssistantRequestsService } from './assistant/assistant-requests.service.js';
 import { AssistantWorker } from './assistant/assistant-worker.service.js';
 import { HermesClient } from './assistant/hermes-client.service.js';
+import { OllamaClient } from './assistant/ollama-client.service.js';
+import { OrientationAdviceController } from './assistant/orientation-advice.controller.js';
+import { OrientationAdviceService } from './assistant/orientation-advice.service.js';
+import { DatabaseOrientationQueue } from './assistant/orientation-queue.service.js';
+import { OrientationReadingService } from './assistant/orientation-reading.service.js';
+import { OrientationWorker } from './assistant/orientation-worker.service.js';
 import { AppConfig } from './config/app-config.js';
 import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -73,6 +79,7 @@ import { UsersService } from './users/users.service.js';
     ActionsController,
     AssistantRequestsController,
     UnreadAdviceController,
+    OrientationAdviceController,
     LinksController,
     CommentsController,
     AttachmentsController,
@@ -138,6 +145,11 @@ import { UsersService } from './users/users.service.js';
     AssistantRequestsService,
     AssistantAvailability,
     DatabaseAssistantQueue,
+    OllamaClient,
+    OrientationReadingService,
+    OrientationAdviceService,
+    DatabaseOrientationQueue,
+    OrientationWorker,
     AssistantWorker,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

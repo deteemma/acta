@@ -6,6 +6,7 @@ import type {
   AssistantCancellationReason,
   AssistantFailureReason,
   AssistantMode,
+  AssistantProposal,
   AssistantRequestStatus,
   AssistantUsage,
   BackgroundSnapshot,
@@ -14,6 +15,7 @@ import type {
   LinkKind,
   Locale,
   NeedNature,
+  OrientationAdviceContent,
   PageDoc,
   PageTemplateOrigin,
   ReadElement,
@@ -353,6 +355,41 @@ export interface AssistantRequestTable {
   opened_at: ColumnType<Date | null, never, Date | string>;
 }
 
+/** Dernier avis d'orientation réussi d'une initiative (migration 0058, AO16) : écrit par le traitement de fond seul. */
+export interface OrientationAdviceTable {
+  initiative_id: ColumnType<string, string, never>;
+  read_at: ColumnType<Date, Date, Date>;
+  locale: Locale;
+  guide_version: string;
+  situation: string;
+  /** Thème du Parcours, de 1 à 8. */
+  theme: number;
+  theme_reason: string;
+  to_do: ColumnType<OrientationAdviceContent['toDo'], string, string>;
+  proposals: ColumnType<AssistantProposal[], string, string>;
+  /** Empreintes des éléments lus (AO8, AO19). */
+  read_elements: ColumnType<ReadElement[], string, string>;
+}
+
+/** Passage de nuit commencé (migration 0058, AO7) ; `night` au format AAAA-MM-JJ. */
+export interface OrientationNightTable {
+  night: ColumnType<Date, string, never>;
+  started_at: ColumnType<Date, never, never>;
+}
+
+/** Avis d'orientation en file, en cours ou terminé (migration 0058, AO7, AO9) : traitement de fond seul. */
+export interface OrientationJobTable {
+  id: ColumnType<string, never, never>;
+  initiative_id: ColumnType<string, string, never>;
+  night: ColumnType<Date, string, never>;
+  status: ColumnType<'pending' | 'running' | 'succeeded' | 'failed', never, 'running' | 'succeeded' | 'failed'>;
+  created_at: ColumnType<Date, Date, never>;
+  read_at: ColumnType<Date | null, never, Date>;
+  finished_at: ColumnType<Date | null, never, Date>;
+  timeout_minutes: ColumnType<number | null, never, number>;
+  failure_reason: ColumnType<string | null, never, 'timeout' | 'unavailable' | 'noAnswer'>;
+}
+
 /** Pièce jointe d'un ticket ou d'une page (migration 0024) : auteur, dates et taille écrits par la base. */
 export interface AttachmentTable {
   id: ColumnType<string, string, never>;
@@ -627,6 +664,9 @@ export interface Database {
   initiative_member: InitiativeMemberTable;
   need: NeedTable;
   need_stakeholder: NeedStakeholderTable;
+  orientation_advice: OrientationAdviceTable;
+  orientation_job: OrientationJobTable;
+  orientation_night: OrientationNightTable;
   owner_designation: OwnerDesignationTable;
   page: PageTable;
   gherkin_scenario: GherkinScenarioTable;

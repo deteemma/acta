@@ -56,6 +56,20 @@ export class DatabaseService implements OnModuleDestroy {
   }
 
   /**
+   * Transaction qui lit une initiative pour l'avis d'orientation (ADR-0034), sans
+   * utilisateur : la base lui donne les droits d'un lecteur de cette seule
+   * initiative (migration 0058), et rien de ce qui appartient à une personne.
+   * En lecture seule, quoi que fasse `work`.
+   */
+  asOrientationReader<T>(initiativeId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction().execute(async (tx) => {
+      await sql`SET TRANSACTION READ ONLY`.execute(tx);
+      await sql`SELECT set_config('app.orientation_initiative_id', ${initiativeId}, true)`.execute(tx);
+      return work(tx);
+    });
+  }
+
+  /**
    * Transaction de l'API elle-même, sans utilisateur (démarrage) : aucune
    * politique RLS ne lui ouvre de donnée ; elle n'appelle que des fonctions
    * prévues pour elle (ex. identity_provider_choices, migration 0052).

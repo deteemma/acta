@@ -16,13 +16,43 @@ import { BabokPreview } from './actions';
 import { api } from './api';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
+import type { InitiativeData } from './initiative-tree';
+import { OrientationAdvice, useOrientationAdvice } from './orientation-advice';
 import { useOpenNode } from './references';
 
-export function SuggestedActions({
+/**
+ * Contenu de l'onglet : l'avis d'orientation, qui contient alors les actions
+ * suggérées (AO18) ; sans avis, les actions suggérées seules (AO20).
+ */
+export function SuggestedTab({ data, babok, onActionCreated }: { data: InitiativeData; babok: BabokDto; onActionCreated: () => void }) {
+  const { t } = useI18n();
+  const { advice, error } = useOrientationAdvice(data.initiative);
+  if (advice === undefined) return <p>{t('common.loading')}</p>;
+  const suggestedActions = (title: string) => (
+    <SuggestedActions title={title} initiative={data.initiative} babok={babok} onActionCreated={onActionCreated} />
+  );
+  if (advice) {
+    return (
+      <OrientationAdvice advice={advice} data={data} babok={babok}>
+        {suggestedActions(t('orientation.fixedRules'))}
+      </OrientationAdvice>
+    );
+  }
+  return (
+    <>
+      <ErrorMessage error={error} />
+      {suggestedActions(t('suggestedActions.title'))}
+    </>
+  );
+}
+
+function SuggestedActions({
+  title: sectionTitle,
   initiative,
   babok,
   onActionCreated,
 }: {
+  title: string;
   /** Relue après chaque écriture qui peut faire naître ou disparaître une suggestion : l'encart se recharge. */
   initiative: InitiativeDto;
   babok: BabokDto;
@@ -82,8 +112,8 @@ export function SuggestedActions({
   const shown = showAll ? suggestions : suggestions.slice(0, SUGGESTED_ACTIONS_SHOWN);
   return (
     <>
-      <h3 className="group-title">{t('suggestedActions.title')}</h3>
-      <section className="suggested-actions" aria-label={t('suggestedActions.title')}>
+      <h3 className="group-title">{sectionTitle}</h3>
+      <section className="suggested-actions" aria-label={sectionTitle}>
         <ErrorMessage error={error} />
         {suggestions.length === 0 && <p>{t('suggestedActions.empty')}</p>}
         <ul className="links">
