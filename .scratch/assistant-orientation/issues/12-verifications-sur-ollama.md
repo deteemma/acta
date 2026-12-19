@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human
+**Status:** done
 
 Règles : [spécification](../spec.md), « Points de vigilance » 1 à 3 ; ADR-0035, points 1, 6 et 7. Données d'essai : initiatives fictives de [`mesures-06/`](../mesures-06/) seulement, jamais une initiative réelle.
 
@@ -81,6 +81,8 @@ Alternance appel direct à 65 536 tokens, demande par Hermes, appel direct, dema
 - **(a)** les appels directs demandent 131 072 tokens, le contexte réel de Hermes : plus aucun rechargement. La mémoire passe de 14 à 15 Go, comme aujourd'hui à chaque demande par Hermes. Le chiffre du point 7 de l'ADR-0035 doit changer, par un nouvel ADR ;
 - **(b)** chercher à faire passer Hermes par l'interface native d'Ollama (`/api`), où la taille de contexte est respectée. C'est une recherche à mener sur Hermes : je ne sais pas si sa configuration le permet ;
 - **(c)** accepter environ 15 s de rechargement à chaque bascule entre une demande du premier lot et un appel direct.
+
+**Décision de la responsable fonctionnelle (19.12.2026) : (a)**, inscrite dans l'[ADR-0036](../../../docs/adr/0036-contexte-des-appels-directs-celui-du-modele.md), validé le même jour. Les 131 072 tokens sont la taille inscrite dans le modèle (`num_ctx` de `/api/show`), et non son maximum (262 144) : ACTA lit cette valeur pour le modèle en service.
 
 Recommandation de Claude : **(a)**. C'est la seule option qui tient l'intention du point 7 (ne pas faire recharger le modèle) sans rien changer à Hermes ni au premier lot.
 

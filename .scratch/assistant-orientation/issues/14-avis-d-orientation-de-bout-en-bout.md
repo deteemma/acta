@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-Règles : [spécification](../spec.md) AO1 à AO4, AO7 à AO9, AO11 à AO20, AO23, AO24, AO57 (lecture de l'avis), AO58 (avis) ; ADR-0034, points 1 à 4 et 8 à 10 ; ADR-0035. Aspect et textes : variante C de la maquette (ticket 07, points 1 à 5 et 8). Guide : celui du ticket 13 s'il est validé, sinon le guide d'essai de `mesures-06/` en attendant.
+Règles : [spécification](../spec.md) AO1 à AO4, AO7 à AO9, AO11 à AO20, AO23, AO24, AO57 (lecture de l'avis), AO58 (avis) ; ADR-0034, points 1 à 4 et 8 à 10 ; ADR-0035 ; ADR-0036. Schéma de la réponse et note technique sur le délai d'appel : [ticket 12](12-verifications-sur-ollama.md), compte rendu, point 5. Aspect et textes : variante C de la maquette (ticket 07, points 1 à 5 et 8). Guide : celui du ticket 13 s'il est validé, sinon le guide d'essai de `mesures-06/` en attendant.
 
-- [ ] L'API appelle Ollama directement (`OLLAMA_URL`), Rapide, contexte 65 536 tokens, modèle du Réglage d'installation (AO1 à AO3) ; l'API rejoint le réseau `assistant-modele` dans `compose.yaml` (ADR-0035, point 6).
+- [ ] L'API appelle Ollama directement (`OLLAMA_URL`), Rapide, contexte inscrit dans le modèle (131 072 tokens aujourd'hui, ADR-0036), modèle du Réglage d'installation (AO1 à AO3) ; l'API rejoint le réseau `assistant-modele` dans `compose.yaml` (ADR-0035, point 6).
 - [ ] Rien de nouveau sans assistant installé ou sans `OLLAMA_URL` ; le premier lot reste inchangé (AO4).
 - [ ] Passage de nuit à l'heure de `ORIENTATION_NIGHTLY_TIME` (02:00 si absente, vide ou hors bornes), heure du serveur ; une initiative changée depuis son dernier avis réussi, ou sans avis, est mise en file ; jamais une initiative archivée ; un avis par nuit au plus (AO7).
 - [ ] Changement au sens d'AO8 (retenir une proposition compris, écarter non).

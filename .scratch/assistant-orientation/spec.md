@@ -1,6 +1,6 @@
 # Spécification — L'assistant qui oriente le BA (web)
 
-Décidée avec la responsable fonctionnelle du 13 au 18.12.2026, au fil de la carte [`map.md`](map.md). Décisions d'architecture : [ADR-0034](../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) et [ADR-0035](../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md). Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), sections « Aide à la décision » et « Parcours de l'initiative ».
+Décidée avec la responsable fonctionnelle du 13 au 18.12.2026, au fil de la carte [`map.md`](map.md). Décisions d'architecture : [ADR-0034](../../docs/adr/0034-avis-d-orientation-partage-produit-la-nuit.md) et [ADR-0035](../../docs/adr/0035-acta-appelle-ollama-pour-l-orientation-et-la-seance.md), dont le point 7 est remplacé par l'[ADR-0036](../../docs/adr/0036-contexte-des-appels-directs-celui-du-modele.md) (19.12.2026). Vocabulaire : [`CONTEXT.md`](../../CONTEXT.md), sections « Aide à la décision » et « Parcours de l'initiative ».
 
 **Statut : validée par la responsable fonctionnelle le 18.12.2026, prête à découper en tickets.**
 
@@ -53,7 +53,7 @@ Maquette de référence : branche jetable `prototype/assistant-orientation` (com
 
 - **AO1** — L'avis d'orientation, les tours et la conclusion d'une séance sont produits par un **appel direct d'Ollama** par l'API d'ACTA, sans Hermes (tickets 10 et Q1). Chaque appel est sans état : ACTA envoie tout ce qu'il faut, à chaque fois ; rien n'est gardé ailleurs que dans la base d'ACTA.
 - **AO2** — **Mode Rapide**, sans réflexion du modèle, pour l'avis, les tours et la conclusion (ticket 06, (a) et (b)). Personne ne choisit le mode.
-- **AO3** — **Contexte du modèle** : 65 536 tokens, le même que celui de Hermes (`hermes/config.yaml`), pour qu'Ollama ne recharge pas le modèle d'un appel à l'autre (ticket 06, constat 8). Le modèle est celui du Réglage d'installation « modèle de l'assistant » (ADR-0029).
+- **AO3** — **Contexte du modèle** : la taille de contexte inscrite dans le modèle (paramètre `num_ctx` lu par `/api/show` d'Ollama), celle qu'Ollama applique aux demandes de Hermes ; 131 072 tokens avec `batiai/gemma4-26b:iq4` ; sans valeur dans le modèle, aucune taille imposée. Ainsi Ollama ne recharge pas le modèle d'un appel à l'autre (ticket 06, constat 8 ; ticket 12 ; ADR-0036, qui remplace les 65 536 tokens de l'ADR-0035, point 7). Le modèle est celui du Réglage d'installation « modèle de l'assistant » (ADR-0029).
 - **AO4** — **Conditions** : les nouveautés n'existent que si l'assistant est installé (AS25 : adresse et clé de Hermes) **et** que l'adresse d'Ollama est donnée à l'API (`OLLAMA_URL`). Sinon, ni avis d'orientation, ni passage de nuit, ni séance, ni réglages de nuit, ni chiffres de ces fonctions, ni rien qui les évoque ; les demandes du premier lot fonctionnent comme avant (Q5).
 - **AO5** — **Indisponibilité**, comme AS38 (Q6) : Ollama injoignable avant l'envoi, le travail reste dans la file sans consommer de tentative (un tour affiche « Assistant momentanément indisponible : votre demande partira dès son retour. ») ; coupure après l'envoi, échec « assistant indisponible » ; réponse vide ou inexploitable, échec « l'assistant n'a pas pu répondre ».
 - **AO6** — **Limites des demandes** (Q3) : le plafond « Taille maximale des données lues » (AS20, AS21, AS32) et le « Délai maximal, réponse rapide » (AS5, AS32) s'appliquent à l'avis, à chaque tour et à la conclusion, avec les mêmes raisons d'échec (« données trop volumineuses », « délai dépassé »). Un thème volumineux fait seulement attendre plus longtemps. Le délai applicable est celui en vigueur au début du traitement.
@@ -212,7 +212,7 @@ Maquette de référence : branche jetable `prototype/assistant-orientation` (com
 
 1. **Réponse structurée.** Les mesures du ticket 06 ont obtenu du Markdown. Vérifier qu'Ollama, avec `batiai/gemma4-26b:iq4` sans réflexion, rend de façon fiable une réponse structurée (schéma JSON) pour l'avis et la conclusion, et mesurer la durée par rapport aux 2 min 45 s du ticket 06.
 2. **Réseau.** L'API rejoint le réseau `assistant-modele` (ADR-0035) ; vérifier qu'elle joint Ollama sans gagner d'accès à Internet, sur le PC et en production.
-3. **Contexte du modèle.** Vérifier que les appels directs avec 65 536 tokens ne font plus recharger le modèle entre une demande par Hermes et un tour (ticket 06, constat 8).
+3. **Contexte du modèle.** Vérifier que les appels directs avec 65 536 tokens ne font plus recharger le modèle entre une demande par Hermes et un tour (ticket 06, constat 8). *Résultat contraire au ticket 12 (Hermes travaille à 131 072 tokens, la taille inscrite dans le modèle) : remplacé par AO3 et l'ADR-0036.*
 4. **Cache entre les tours.** Les données relues à chaque tour changent le début du message si l'initiative a changé : placer instructions et guide en tête, stables, pour garder le cache d'Ollama (tours suivants de 15 à 25 s au ticket 10).
 
 Autres points :
