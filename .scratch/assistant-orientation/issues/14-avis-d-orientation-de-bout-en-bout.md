@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Vérifications sur Ollama
 
-**Status:** ready-for-agent
+**Status:** done
 
 Règles : [spécification](../spec.md) AO1 à AO4, AO7 à AO9, AO11 à AO20, AO23, AO24, AO57 (lecture de l'avis), AO58 (avis) ; ADR-0034, points 1 à 4 et 8 à 10 ; ADR-0035 ; ADR-0036. Schéma de la réponse et note technique sur le délai d'appel : [ticket 12](12-verifications-sur-ollama.md), compte rendu, point 5. Aspect et textes : variante C de la maquette (ticket 07, points 1 à 5 et 8). Guide : celui du ticket 13 s'il est validé, sinon le guide d'essai de `mesures-06/` en attendant.
 
@@ -22,7 +22,7 @@ Règles : [spécification](../spec.md) AO1 à AO4, AO7 à AO9, AO11 à AO20, AO2
 - [x] Sans avis : actions suggérées seules ; dernier avis des demandes retiré de l'onglet (TH17) ; rappel « Désigné par l'assistant » et raison sur l'écran du thème désigné (AO20).
 - [x] RLS et `shared/src/roles.ts` : lecture par tout membre, écriture par le traitement de fond seulement ; section de `scripts/roles/` : lecteur lit, non-membre et administrateur non membre ne lisent pas, aucune demande à l'assistant n'entre dans les données de l'avis (AO57, AO58).
 - [x] Textes en français et en anglais (AO59).
-- [ ] Validation à la main sur acta.localhost : passage de nuit déclenché à une heure proche, avis d'une initiative fictive, vue d'un lecteur.
+- [x] Validation à la main sur acta.localhost : passage de nuit déclenché à une heure proche, avis d'une initiative fictive, vue d'un lecteur.
 
 ## Décisions de la responsable fonctionnelle (19.12.2026)
 
