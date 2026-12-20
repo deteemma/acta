@@ -84,6 +84,11 @@ const readsPages = ({ usage, elementIds }: Pick<ReadRequest, 'usage' | 'elementI
 const transmitted = (data: Omit<AssistantContext, 'initiativeSent'>, initiativeSent: boolean): AssistantContext =>
   initiativeSent ? { ...data, initiativeSent } : onlyChosenPages({ ...data, initiativeSent });
 
+/** Toute l'initiative, sans élément choisi : ce que lit l'avis d'orientation (AO12). */
+const wholeInitiative = (
+  common: Omit<AssistantContext, 'initiativeSent' | 'chosenPages' | 'chosenAction' | 'chosenRequirements'>,
+): AssistantContext => ({ ...common, initiativeSent: true, chosenPages: [], chosenAction: null, chosenRequirements: [] });
+
 const name = (row: { user_id: string; email: string | null; display_name: string | null }) =>
   memberName({ userId: row.user_id, email: row.email, displayName: row.display_name });
 
@@ -175,12 +180,23 @@ export class AssistantContextService {
     return result;
   }
 
+  /** Toute l'initiative, référentiel BABOK et actions suggérées compris : données de l'avis d'orientation (AO12). */
+  async readInitiative(tx: Tx, initiativeId: string, locale: Locale): Promise<AssistantContext> {
+    return wholeInitiative(await this.readCommon(tx, initiativeId, locale, { babok: true, suggestedActions: 'withKeys' }));
+  }
+
+  /** Empreintes de toute l'initiative, pour comparer à celles d'un avis d'orientation (AO8, AO19). */
+  async currentInitiativeElements(tx: Tx, initiativeId: string, locale: Locale): Promise<ReadElement[]> {
+    return readElements(wholeInitiative(await this.readCommon(tx, initiativeId, locale, { babok: false, suggestedActions: false })));
+  }
+
   /** Partie commune des données lues (AS14), avec le référentiel BABOK et les actions suggérées si demandés. */
   private async readCommon(
     tx: Tx,
     initiativeId: string,
     locale: Locale,
-    include: { babok: boolean; suggestedActions: boolean },
+    /** « withKeys » : les actions suggérées avec leur clé (« R12 »), que l'avis d'orientation peut citer. */
+    include: { babok: boolean; suggestedActions: boolean | 'withKeys' },
   ): Promise<Omit<AssistantContext, 'initiativeSent' | 'chosenPages' | 'chosenAction' | 'chosenRequirements'>> {
     const now = new Date();
     const babok: BabokDto = await this.babok.load(tx);
@@ -358,7 +374,10 @@ export class AssistantContextService {
           description: closed ? null : t.description,
         };
       }),
-      suggestedActions: suggested.map((s) => suggestedActionText(babok, locale, s)),
+      suggestedActions: suggested.map((s) => ({
+        ...suggestedActionText(babok, locale, s),
+        ...(include.suggestedActions === 'withKeys' && { key: s.key }),
+      })),
       pages: pages.map((p) => ({
         reference: p.reference,
         title: p.title,

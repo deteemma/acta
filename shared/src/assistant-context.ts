@@ -95,7 +95,12 @@ export interface AssistantContext {
     description: string | null;
   }[];
   /** Actions suggérées affichées aujourd'hui, sans celles qui ont été écartées. */
-  suggestedActions: { title: string; justification: string }[];
+  suggestedActions: {
+    /** Clé de la suggestion (« R12 »), pour l'avis d'orientation seulement : il y renvoie (AO17). */
+    key?: string;
+    title: string;
+    justification: string;
+  }[];
   /** Liste des pages, sans leur contenu (AS14). */
   pages: { reference: string; title: string; parent: string | null }[];
   /** Référentiel BABOK, pour Prochaines étapes, Faire le point et Préparer un atelier ; null sinon. */
@@ -348,7 +353,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
   if (sent) lines.push(
     ...section(
       t('assistantContext.suggestedActions'),
-      data.suggestedActions.map((s) => `- ${s.title} — ${s.justification}`),
+      data.suggestedActions.map((s) => `- ${s.key ? `${s.key} — ` : ''}${s.title} — ${s.justification}`),
     ),
   );
 

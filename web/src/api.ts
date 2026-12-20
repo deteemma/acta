@@ -64,6 +64,7 @@ import type {
   MarkAlertsSeenInput,
   MeDto,
   OrphanInitiativeDto,
+  OrientationAdviceResponse,
   OwnerDesignationDto,
   CreateNeedInput,
   CreateRequirementInput,
@@ -339,6 +340,8 @@ export const api = {
     request<void>(`/initiatives/${id}/actions/${actionId}`, { method: 'DELETE' }),
   // Encart « Actions suggérées » (ticket 14).
   listSuggestedActions: (id: string) => request<SuggestedAction[]>(`/initiatives/${id}/suggested-actions`),
+  /** Dernier avis d'orientation de l'initiative, le même pour tous ses membres (AO16). */
+  getOrientationAdvice: (id: string) => request<OrientationAdviceResponse>(`/initiatives/${id}/orientation-advice`),
   /** Mes demandes à l'assistant sur l'initiative, de la plus récente à la plus ancienne (AS9). */
   listAssistantRequests: (id: string) => request<AssistantRequestDto[]>(`/initiatives/${id}/assistant-requests`),
   createAssistantRequest: (id: string, input: CreateAssistantRequestInput) =>

@@ -93,7 +93,8 @@ export const [alice, bruno, chloe, admin] = await Promise.all(['alice', 'bruno',
 for (const u of [bruno, chloe, admin]) await call(u, 'GET', '/initiatives');
 
 // Code unique à chaque exécution : 2 à 10 caractères, commence par une lettre.
-export const code = `T${Date.now().toString(36).toUpperCase().slice(-8)}`;
+// Finit toujours par « 0 » : finissant par « S », `${code}C` prenait le code du suffixe « SC ».
+export const code = `T${Date.now().toString(36).toUpperCase().slice(-8, -1)}0`;
 
 /** Plusieurs requêtes dans une même transaction annulée, chacune « en tant que » son utilisateur. */
 export async function inDbTransaction(steps) {

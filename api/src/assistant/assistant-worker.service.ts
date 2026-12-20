@@ -35,6 +35,7 @@ import {
   HermesUnreachableError,
   releaseHermesWork,
 } from './hermes-client.service.js';
+import { OrientationWorker } from './orientation-worker.service.js';
 
 /**
  * Intervalle entre deux passages : bien en deçà de l'heure au-delà de laquelle
@@ -76,6 +77,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     @Inject(AssistantContextService) private readonly data: AssistantReader,
     @Inject(HermesClient) private readonly hermes: HermesPort,
     private readonly availability: AssistantAvailability,
+    @Inject(OrientationWorker) private readonly orientation: Pick<OrientationWorker, 'inProgress' | 'tick'>,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -95,7 +97,10 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
       const current = (await this.address.assistantConnection())?.url ?? null;
       await this.followRunning(now, current);
       // Sans adresse effective, les demandes restent En attente.
-      if (current) await this.startPending(now, current);
+      if (!current) return;
+      await this.startPending(now, current);
+      // Les avis d'orientation passent après les demandes des BA (AO9).
+      await this.orientation.tick(now);
     } catch (error) {
       this.logger.error(`passage du traitement de fond : ${error instanceof Error ? error.message : 'échec'}`);
     } finally {
@@ -142,9 +147,9 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
-  /** Demandes En attente, premier arrivé, premier servi, dans la limite du parallélisme (AS4). */
+  /** Demandes En attente, premier arrivé, premier servi, dans la limite du parallélisme (AS4), avis d'orientation en cours compris (AO9). */
   private async startPending(now: () => Date, url: string): Promise<void> {
-    const { settings, pending } = await this.queue.nextPending((s, running) => freeSlots(s.concurrency, running));
+    const { settings, pending } = await this.queue.nextPending((s, running) => freeSlots(s.concurrency, running + this.orientation.inProgress));
     if (pending.length === 0) return;
     const model = await this.address.assistantModel();
 

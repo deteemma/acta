@@ -236,6 +236,11 @@ test('données lues de « Faire le point » : faits calculés en tête, partie c
   assert.equal(assistantContextText('fr', data), expectedFr);
 });
 
+test('avis d’orientation : une action suggérée porte sa clé, pour que l’assistant puisse y renvoyer (AO17)', () => {
+  const text = assistantContextText('fr', { ...data, suggestedActions: data.suggestedActions.map((s) => ({ ...s, key: 'R3' })) });
+  assert.ok(text.includes('\n- R3 — Identifier les parties prenantes — Peu de parties prenantes sont connues.\n'));
+});
+
 test('jamais transmise : la description d’un ticket fermé (AS15)', () => {
   assert.ok(!assistantContextText('fr', data).includes('DESCRIPTION-FERMEE'));
 });

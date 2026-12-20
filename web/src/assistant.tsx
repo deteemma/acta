@@ -31,7 +31,6 @@ import {
   isRequirementUsage,
   isThoroughAdvised,
   isValidAssistantRequest,
-  latestAdvice,
   type Locale,
   type MessageKey,
   type OfferedAssistantUsage,
@@ -1528,24 +1527,5 @@ function AdviceCard({ request, advice }: { request: AssistantRequestDto; advice:
         />
       )}
     </article>
-  );
-}
-
-/**
- * Dernier avis de l'initiative, à côté des actions suggérées du Parcours
- * (AS22 ; emplacement décidé par la responsable le 27.11.2026). Rien sans avis.
- */
-export function LatestAdvice({ initiativeId }: { initiativeId: string }) {
-  const { t } = useI18n();
-  const latest = latestAdvice(useAssistantRequests(initiativeId) ?? []);
-  if (!latest?.advice) return null;
-  return (
-    <section aria-label={t('assistant.latestAdvice')}>
-      <h3 className="group-title">{t('assistant.latestAdvice')}</h3>
-      <p className="assistant-latest-usage">
-        <strong>{t(`assistant.usage.${latest.usage}`)}</strong>
-      </p>
-      <AdviceCard request={latest} advice={latest.advice} />
-    </section>
   );
 }

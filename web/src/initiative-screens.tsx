@@ -39,7 +39,6 @@ import {
   AssistantRequests,
   AssistantThread,
   gherkinOption,
-  LatestAdvice,
   useAssistantRequests,
 } from './assistant';
 import { isAssistantInstalled } from './auth';
@@ -70,7 +69,7 @@ import {
   StakeholderOrigin,
   StakeholderSheet,
 } from './stakeholder-screen';
-import { SuggestedActions } from './suggested-actions';
+import { SuggestedTab } from './suggested-actions';
 import { canEditPages, PageList, PageScreen } from './page-screen';
 import { OwnerDesignations, TeamMembers } from './team-section';
 import { TicketScreen } from './ticket-screen';
@@ -271,17 +270,7 @@ export function InitiativeDataScreen({
           ) : screen.tab === 'tasks' ? (
             <DashboardTasks initiativeId={initiativeId} babok={babok} actionsVersion={actionsVersion} />
           ) : (
-            // Le dernier avis de l'assistant à côté des actions suggérées (AS22).
-            <div className="suggested-with-advice">
-              <div>
-                <SuggestedActions initiative={initiative} babok={babok} onActionCreated={onActionCreated} />
-              </div>
-              {assistantInstalled && (
-                <div>
-                  <LatestAdvice initiativeId={initiativeId} />
-                </div>
-              )}
-            </div>
+            <SuggestedTab data={data} babok={babok} onActionCreated={onActionCreated} />
           )}
         </DataScreen>
       );

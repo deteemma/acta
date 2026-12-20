@@ -220,6 +220,8 @@ let assistantUrl: string | null;
 /** Modèle effectif de l'assistant, réglable par un administrateur (ticket 04). */
 const OLD_MODEL = 'batiai/gemma4-26b:iq4';
 let assistantModel: string;
+/** Avis d'orientation simulés : combien sont en cours, et les demandes En attente à chacun de leurs passages. */
+let orientation: { inProgress: number; pendingAtTick: number[]; tick(): Promise<void> };
 const newWorker = () =>
   new AssistantWorker(
     { assistantApiKey: null },
@@ -231,8 +233,9 @@ const newWorker = () =>
     reader,
     hermes,
     availability,
+    orientation,
   );
-const tick = (at: Date = T0) => worker.tick(() => at);
+const tick =(at: Date = T0) => worker.tick(() => at);
 
 beforeEach(() => {
   queue = new MemoryQueue();
@@ -241,7 +244,39 @@ beforeEach(() => {
   availability = new AssistantAvailability();
   assistantUrl = OLD_URL;
   assistantModel = OLD_MODEL;
+  orientation = {
+    inProgress: 0,
+    pendingAtTick: [],
+    async tick() {
+      this.pendingAtTick.push(queue.requests.filter((r) => r.status === 'pending').length);
+    },
+  };
   worker = newWorker();
+});
+
+describe('avis d’orientation, derrière les demandes (carte « assistant qui oriente le BA », AO9)', () => {
+  test('un avis en cours occupe une place : la demande attend sa fin', async () => {
+    orientation.inProgress = 1;
+    queue.add({ id: 'r1' });
+    await tick();
+    assert.equal(queue.get('r1').status, 'pending');
+
+    orientation.inProgress = 0;
+    await tick(minutesLater(1));
+    assert.equal(queue.get('r1').status, 'running');
+  });
+
+  test('les avis passent après l’envoi des demandes', async () => {
+    queue.add({ id: 'r1' });
+    await tick();
+    assert.deepEqual(orientation.pendingAtTick, [0]);
+  });
+
+  test('sans assistant installé, aucun avis (AO4)', async () => {
+    assistantUrl = null;
+    await tick();
+    assert.deepEqual(orientation.pendingAtTick, []);
+  });
 });
 
 describe('changement de modèle de l’assistant (ticket 04, RI5)', () => {
