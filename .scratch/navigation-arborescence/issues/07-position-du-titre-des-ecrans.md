@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 21.12.2026, sur acta.localhost)
 
 Règles : [spec](../spec.md) N11 ; [spec des thèmes](../../themes/spec.md) TH19.
 
@@ -16,7 +16,7 @@ La correction a été demandée par la responsable fonctionnelle le 21.12.2026, 
 
 ## Critères
 
-- [ ] Le surtitre est seul sur sa ligne ; le titre est dessous, aligné à gauche.
-- [ ] Les étiquettes (nature, statut) suivent le titre ; les boutons restent à droite, sur la ligne du titre, et passent dessous s'ils n'y tiennent pas.
-- [ ] Un écran sans surtitre garde son titre à gauche.
-- [ ] Validation sur acta.localhost par la responsable fonctionnelle.
+- [x] Le surtitre est seul sur sa ligne ; le titre est dessous, aligné à gauche.
+- [x] Les étiquettes (nature, statut) suivent le titre ; les boutons restent à droite, sur la ligne du titre, et passent dessous s'ils n'y tiennent pas.
+- [x] Un écran sans surtitre garde son titre à gauche.
+- [x] Validation sur acta.localhost par la responsable fonctionnelle.
