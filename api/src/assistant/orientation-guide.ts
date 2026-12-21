@@ -1,7 +1,7 @@
 /**
  * Guide de l'assistant pour l'avis d'orientation (AO49) : PROVISOIRE, texte d'essai
- * du ticket 06 (`mesures-06/donnees/guide-avis-essai.md`), remplacé au ticket 13
- * par le guide que la responsable fonctionnelle aura validé. Sa version est notée
+ * du ticket 06 (`mesures-06/donnees/guide-avis-essai.md`), remplacé au ticket 22
+ * par le guide validé au ticket 13 (`shared/assistant-guides/avis-d-orientation.md`, 1.1). Sa version est notée
  * avec chaque avis (AO16).
  */
 export const ORIENTATION_GUIDE = {
