@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 — L'avis d'orientation de bout en bout
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 21.12.2026, sur acta.localhost)
 
 Règles : [spécification](../spec.md) AO33 à AO40, AO57 (séance), AO58 ; [ticket 05](05-questionnement-par-tours-deroulement.md), points 1 à 9 ; ADR-0035, points 2 et 3. Aspect et textes : variante B de la maquette (ticket 07, points 9 et 10). Guide : celui du ticket 13 s'il est validé, sinon le skill d'essai du ticket 10.
 
@@ -18,7 +18,7 @@ Règles : [spécification](../spec.md) AO33 à AO40, AO57 (séance), AO58 ; [tic
 - [x] Après le 5e tour, seul « Conclure maintenant » reste proposé (AO36).
 - [x] Privée à son auteur, administrateur compris : RLS, `shared/src/roles.ts`, section de `scripts/roles/` (un autre membre et l'administrateur ne voient ni ne comptent la séance ; aucune séance dans les données d'un avis) (AO33, AO57, AO58).
 - [x] Textes en français et en anglais.
-- [ ] Validation à la main : séance de trois tours sur l'initiative fictive, une demande en cours qui bloque un tour, vue d'un autre membre.
+- [x] Validation à la main : séance de trois tours sur l'initiative fictive, une demande en cours qui bloque un tour, vue d'un autre membre.
 
 ## Décisions de la responsable fonctionnelle (21.12.2026)
 
