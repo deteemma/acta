@@ -92,15 +92,21 @@ export class DatabaseOrientationQueue implements OrientationQueue {
         .limit(1)
         .executeTakeFirst();
       if (!job) return null;
-      const requests = await tx
-        .selectFrom('assistant_request')
-        .select((eb) => [
-          eb.fn.countAll<string>().filterWhere('status', '=', 'pending').as('pending'),
-          eb.fn.countAll<string>().filterWhere('status', '=', 'running').as('running'),
-        ])
-        .executeTakeFirstOrThrow();
+      // Demandes des BA, tours de séance compris (AO9, AO40).
+      const waiting = { pending: 0, running: 0 };
+      for (const table of ['assistant_request', 'questioning_turn'] as const) {
+        const counts = await tx
+          .selectFrom(table)
+          .select((eb) => [
+            eb.fn.countAll<string>().filterWhere('status', '=', 'pending').as('pending'),
+            eb.fn.countAll<string>().filterWhere('status', '=', 'running').as('running'),
+          ])
+          .executeTakeFirstOrThrow();
+        waiting.pending += Number(counts.pending);
+        waiting.running += Number(counts.running);
+      }
       const settings = await loadAssistantSettings(tx);
-      if (Number(requests.pending) > 0 || freeSlots(settings.concurrency, Number(requests.running) + adviceInProgress) === 0) return null;
+      if (waiting.pending > 0 || freeSlots(settings.concurrency, waiting.running + adviceInProgress) === 0) return null;
       // Toujours en mode Rapide (AO2, AO6).
       return { job: { id: job.id, initiativeId: job.initiative_id }, timeoutMinutes: applicableTimeoutMinutes('quick', settings) };
     });

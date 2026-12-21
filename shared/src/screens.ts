@@ -102,8 +102,8 @@ export type Screen =
   | { kind: 'assistantThread'; initiativeId: string }
   /** Parcours, écran d'accueil de l'initiative (TH13) ; hors de l'arborescence, au-dessus d'elle. */
   | { kind: 'journey'; initiativeId: string; tab: JourneyTab }
-  /** Un des huit thèmes, ou « Hors des thèmes » (TH14). */
-  | { kind: 'theme'; initiativeId: string; theme: ThemePlace }
+  /** Un des huit thèmes, ou « Hors des thèmes » (TH14) ; `session` : le panneau de la séance ouvert par-dessus un des huit (AO35). */
+  | { kind: 'theme'; initiativeId: string; theme: ThemePlace; session?: true }
   | { kind: 'team'; initiativeId: string; tab: TeamTab }
   /** Membre de l'équipe, par l'identifiant de son compte. */
   | { kind: 'member'; initiativeId: string; userId: string }
@@ -136,6 +136,8 @@ const ASSISTANT_THREAD = 'assistant-thread';
 /** Segments du Parcours et de ses thèmes. */
 const JOURNEY = 'journey';
 const THEMES = 'themes';
+/** Segment du panneau de la séance de questionnement (AO35). */
+const SESSION = 'session';
 /**
  * Ancien nœud Tableau de bord (ADR-0033) : son adresse nue était l'onglet Tâches BABOK.
  * Liste figée à dessein, indépendante de JOURNEY_TABS : elle décrit des adresses déjà envoyées.
@@ -183,7 +185,7 @@ export function screenPath(screen: Screen): string {
     case 'journey':
       return `${base}/${JOURNEY}${tabSegment(JOURNEY_TABS, screen.tab)}`;
     case 'theme':
-      return `${base}/${JOURNEY}/${THEMES}/${screen.theme}`;
+      return `${base}/${JOURNEY}/${THEMES}/${screen.theme}${screen.session ? `/${SESSION}` : ''}`;
     case 'team':
       return `${base}/team${tabSegment(TEAM_TABS, screen.tab)}`;
     case 'member':
@@ -265,7 +267,9 @@ function parseInitiativePath(path: string): Screen | null {
       const [tabName, place, ...extra] = rest;
       if (tabName === THEMES && place !== undefined) {
         const theme = readThemePlace(place);
-        return theme !== null && extra.length === 0 ? { kind: 'theme', initiativeId, theme } : null;
+        if (theme === null || extra.length > 1) return null;
+        if (extra.length === 0) return { kind: 'theme', initiativeId, theme };
+        return extra[0] === SESSION && theme !== OUTSIDE_THEMES ? { kind: 'theme', initiativeId, theme, session: true } : null;
       }
       const tab = readTab(JOURNEY_TABS, rest);
       return tab && { kind: 'journey', initiativeId, tab };

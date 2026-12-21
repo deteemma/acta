@@ -105,7 +105,7 @@ export interface AssistantContext {
   pages: { reference: string; title: string; parent: string | null }[];
   /** Référentiel BABOK, pour Prochaines étapes, Faire le point et Préparer un atelier ; null sinon. */
   babok: {
-    tasks: { label: string; covered: boolean }[];
+    tasks: { id: string; label: string; covered: boolean }[];
     /** Horizons de l'Extension Agile, si le module est activé ; null sinon. */
     agileHorizons: string[] | null;
   } | null;
@@ -191,8 +191,20 @@ export function onlyChosenPages(data: AssistantContext): AssistantContext {
   };
 }
 
-/** Le texte des données lues, en Markdown, faits calculés en tête (AS16). */
-export function assistantContextText(locale: Locale, data: AssistantContext): string {
+/** Rubriques qu'une séance de questionnement ne montre que si son thème les contient, ou jamais (AO37). */
+export type OptionalContextSection = 'stakeholders' | 'needs' | 'requirements' | 'suggestedActions';
+
+/**
+ * Le texte des données lues, en Markdown, faits calculés en tête (AS16). Une
+ * séance de questionnement ne détaille que son thème (`sections`), mais ses faits
+ * calculés portent sur toute l'initiative (`whole`, AO37).
+ */
+export function assistantContextText(
+  locale: Locale,
+  data: AssistantContext,
+  { whole = data, sections }: { whole?: AssistantContext; sections?: ReadonlySet<OptionalContextSection> } = {},
+): string {
+  const shows = (name: OptionalContextSection) => !sections || sections.has(name);
   const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
   const date = (iso: string | null) => (iso ? assistantDate(locale, iso) : EMPTY);
   const days = (n: number) => t(n === 1 ? 'assistantContext.day' : 'assistantContext.days', { n });
@@ -223,7 +235,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
       }`,
     );
   }
-  const overdue = data.tickets.filter((ticket) => !ticket.closed && ticket.dueDate != null && ticket.dueDate < today);
+  const overdue = whole.tickets.filter((ticket) => !ticket.closed && ticket.dueDate != null && ticket.dueDate < today);
   if (overdue.length === 0) facts.push(`- ${t('assistantContext.noOverdue')}`);
   else {
     facts.push(`- ${t('assistantContext.overdue')}${colon(locale).trimEnd()}`);
@@ -232,17 +244,17 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
       facts.push(`  - ${t('assistantContext.overdueItem', { reference: ticket.reference, days: late, date: date(ticket.dueDate) })}`);
     }
   }
-  if (data.requirements.length > 0) {
+  if (whole.requirements.length > 0) {
     facts.push(`- ${t('assistantContext.statusAge')}${colon(locale).trimEnd()}`);
-    for (const r of data.requirements) {
-      const age = Math.floor((Date.parse(data.now) - Date.parse(r.statusSince)) / DAY_MS);
+    for (const r of whole.requirements) {
+      const age = Math.floor((Date.parse(whole.now) - Date.parse(r.statusSince)) / DAY_MS);
       facts.push(`  - ${t('assistantContext.statusAgeItem', { reference: r.reference, status: r.status, days: days(age) })}`);
     }
   }
-  if (data.tickets.length > 0) {
+  if (whole.tickets.length > 0) {
     facts.push(`- ${t('assistantContext.ticketCounts')}${colon(locale).trimEnd()}`);
     const byType = new Map<string, Map<string, number>>();
-    for (const ticket of data.tickets) {
+    for (const ticket of whole.tickets) {
       const statuses = byType.get(ticket.type) ?? new Map<string, number>();
       byType.set(ticket.type, statuses);
       statuses.set(ticket.status, (statuses.get(ticket.status) ?? 0) + 1);
@@ -251,9 +263,9 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
       facts.push(`  - ${type}${colon(locale)}${[...statuses].map(([status, n]) => `${status} ${n}`).join(', ')}`);
     }
   }
-  if (data.babok) {
-    const covered = data.babok.tasks.filter((task) => task.covered).length;
-    facts.push(`- ${t('assistantContext.coveredTasks', { covered, total: data.babok.tasks.length })}`);
+  if (whole.babok) {
+    const covered = whole.babok.tasks.filter((task) => task.covered).length;
+    facts.push(`- ${t('assistantContext.coveredTasks', { covered, total: whole.babok.tasks.length })}`);
   }
   if (sent) lines.push(...section(t('assistantContext.facts'), facts));
 
@@ -281,7 +293,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
   );
 
   const level = (value: StakeholderLevel | null) => (value ? t(`stakeholderLevel.${value}`) : EMPTY);
-  if (sent) lines.push(
+  if (sent && shows('stakeholders')) lines.push(
     ...section(
       t('tree.stakeholders'),
       data.stakeholders.map(
@@ -295,7 +307,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  if (withLinked) lines.push(
+  if (withLinked && shows('needs')) lines.push(
     ...section(
       t(sent ? 'tree.needs' : 'assistantContext.linkedNeedsTitle'),
       data.needs.flatMap((n) => [
@@ -308,7 +320,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  if (withLinked) lines.push(
+  if (withLinked && shows('requirements')) lines.push(
     ...section(
       t(sent ? 'tree.requirements' : 'assistantContext.linkedRequirementsTitle'),
       data.requirements.flatMap((r) => {
@@ -350,7 +362,7 @@ export function assistantContextText(locale: Locale, data: AssistantContext): st
     ),
   );
 
-  if (sent) lines.push(
+  if (sent && shows('suggestedActions')) lines.push(
     ...section(
       t('assistantContext.suggestedActions'),
       data.suggestedActions.map((s) => `- ${s.key ? `${s.key} — ` : ''}${s.title} — ${s.justification}`),

@@ -203,7 +203,8 @@ Ce que l'installation garantit :
   rejoint pas le réseau `socle`. Il est sur deux réseaux internes :
   - `monappli_assistant` : l'API et Hermes, rien d'autre ;
   - `monappli-assistant-modele` : Hermes, Ollama et l'API, qui demande
-    directement à Ollama les avis d'orientation (ADR-0035).
+    directement à Ollama les avis d'orientation et les tours des séances de
+    questionnement (ADR-0035).
 - Sa configuration est `hermes/config.yaml` : aucun outil, ni mémoire, ni skill
   écrit par Hermes, ni révision automatique, ni titre de session ; journaux
   limités aux avertissements. `deployer.sh` la déploie avec la version.
@@ -246,7 +247,7 @@ premier passage, toutes les initiatives en reçoivent un : le modèle est alors
 occupé longtemps, mais les demandes des Utilisateurs passent toujours avant. Si
 ACTA est arrêté à cette heure, le passage a lieu à son redémarrage, le même jour ;
 installer la version après cette heure lance donc un premier passage aussitôt.
-Sans `OLLAMA_URL`, il n'y a ni avis ni passage de nuit ; le reste de l'assistant
+Sans `OLLAMA_URL`, il n'y a ni avis, ni passage de nuit, ni séance de questionnement ; le reste de l'assistant
 fonctionne. Après un changement : `docker compose up -d api`.
 
 `APP_TIMEZONE` fixe aussi la date du jour dont dépendent les retards d'échéance
@@ -311,7 +312,7 @@ serveur.
    ```
    HERMES_URL=http://host.docker.internal:8642
    HERMES_API_KEY=<la valeur de HERMES_API_KEY du .env du serveur>
-   OLLAMA_URL=http://host.docker.internal:11434   # seulement pour essayer les avis d'orientation
+   OLLAMA_URL=http://host.docker.internal:11434   # seulement pour essayer les avis d'orientation et les séances
    ```
 
    Avec `OLLAMA_URL`, le passage de nuit du poste fait travailler le modèle du

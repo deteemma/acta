@@ -18,6 +18,7 @@ import type {
   OrientationAdviceContent,
   PageDoc,
   PageTemplateOrigin,
+  QuestioningFailureReason,
   ReadElement,
   ReferenceCategory,
   RequirementSnapshot,
@@ -390,6 +391,42 @@ export interface OrientationJobTable {
   failure_reason: ColumnType<string | null, never, 'timeout' | 'unavailable' | 'noAnswer'>;
 }
 
+/** Séance de questionnement (migration 0059, AO33), privée à son auteur. */
+export interface QuestioningSessionTable {
+  id: ColumnType<string, never, never>;
+  initiative_id: ColumnType<string, string, never>;
+  author_id: ColumnType<string, string, never>;
+  /** Thème du Parcours, de 1 à 8. */
+  theme: ColumnType<number, number, never>;
+  status: ColumnType<'open' | 'concluded' | 'abandoned', never, never>;
+  created_at: ColumnType<Date, never, never>;
+}
+
+/** Tour d'une séance (migration 0059, AO36) : le traitement de fond le fait avancer, son auteur y répond. */
+export interface QuestioningTurnTable {
+  id: ColumnType<string, never, never>;
+  session_id: ColumnType<string, string, never>;
+  /** Ceux de la séance, vérifiés par la base. */
+  initiative_id: ColumnType<string, string, never>;
+  author_id: ColumnType<string, string, never>;
+  number: ColumnType<number, number, never>;
+  locale: ColumnType<Locale, Locale, never>;
+  status: ColumnType<AssistantRequestStatus, never, AssistantRequestStatus>;
+  created_at: ColumnType<Date, never, never>;
+  read_at: ColumnType<Date | null, never, Date>;
+  finished_at: ColumnType<Date | null, never, never>;
+  timeout_minutes: ColumnType<number | null, never, number>;
+  /** Guide de l'assistant envoyé avec ce tour (AO51). */
+  guide_version: ColumnType<string | null, never, string>;
+  questions: ColumnType<string[] | null, never, string>;
+  /** Une réponse par question, null si laissée sans réponse. */
+  answers: ColumnType<(string | null)[] | null, never, string>;
+  failure_reason: ColumnType<QuestioningFailureReason | null, never, QuestioningFailureReason>;
+  cancellation_reason: ColumnType<AssistantCancellationReason | null, never, AssistantCancellationReason>;
+  /** Ouverture du panneau par l'auteur, datée par la base (AO40). */
+  opened_at: ColumnType<Date | null, never, Date | string>;
+}
+
 /** Pièce jointe d'un ticket ou d'une page (migration 0024) : auteur, dates et taille écrits par la base. */
 export interface AttachmentTable {
   id: ColumnType<string, string, never>;
@@ -668,6 +705,8 @@ export interface Database {
   orientation_job: OrientationJobTable;
   orientation_night: OrientationNightTable;
   owner_designation: OwnerDesignationTable;
+  questioning_session: QuestioningSessionTable;
+  questioning_turn: QuestioningTurnTable;
   page: PageTable;
   gherkin_scenario: GherkinScenarioTable;
   gherkin_feature: GherkinFeatureTable;

@@ -51,6 +51,8 @@ export interface PendingRequest {
   /** L'initiative est transmise (AS41, migration 0048). */
   initiativeSent: boolean;
   locale: Locale;
+  /** Arrivée dans la file, commune avec les tours de séance (AS4, AO40). */
+  createdAt: Date;
 }
 
 /**
@@ -114,7 +116,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
           ? []
           : await tx
               .selectFrom('assistant_request')
-              .select(['id', 'initiative_id', 'author_id', 'usage', 'element_ids', 'question', 'mode', 'initiative_sent', 'locale'])
+              .select(['id', 'initiative_id', 'author_id', 'usage', 'element_ids', 'question', 'mode', 'initiative_sent', 'locale', 'created_at'])
               .where('status', '=', 'pending')
               .orderBy('created_at')
               .orderBy('id')
@@ -130,6 +132,7 @@ export class DatabaseAssistantQueue implements AssistantQueue {
         mode: row.mode,
         initiativeSent: row.initiative_sent,
         locale: row.locale,
+        createdAt: row.created_at,
       }));
       return { settings, pending };
     });

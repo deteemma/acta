@@ -8,7 +8,7 @@ import {
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
-import { OllamaClient, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
+import { directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { ORIENTATION_GUIDE } from './orientation-guide.js';
 import { DatabaseOrientationQueue, type OrientationJob, type OrientationQueue } from './orientation-queue.service.js';
 import { type OrientationReading, OrientationReadingService } from './orientation-reading.service.js';
@@ -75,7 +75,7 @@ export class OrientationWorker {
         return false;
       }
       // Une initiative en défaut n'arrête pas les suivantes.
-      await this.fail(job, error instanceof OllamaRefusedError ? 'noAnswer' : 'unavailable', error);
+      await this.fail(job, directCallFailure(error), error);
       return true;
     }
   }
@@ -100,8 +100,7 @@ export class OrientationWorker {
       if (!content) await this.fail(job, 'noAnswer', 'réponse inexploitable');
       else await this.queue.succeed(job, { readAt, locale: read.locale, guideVersion: ORIENTATION_GUIDE.version, content, elements: read.elements });
     } catch (error) {
-      const reason = signal.aborted ? 'timeout' : error instanceof OllamaRefusedError ? 'noAnswer' : 'unavailable';
-      await this.fail(job, reason, error).catch((e: unknown) => this.logger.error(`avis d'orientation ${job.id} : ${describe(e)}`));
+      await this.fail(job, directCallFailure(error, signal), error).catch((e: unknown) => this.logger.error(`avis d'orientation ${job.id} : ${describe(e)}`));
     } finally {
       this.running.delete(job.id);
     }

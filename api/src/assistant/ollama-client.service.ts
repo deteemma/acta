@@ -9,6 +9,10 @@ export class OllamaUnreachableError extends Error {}
 /** Ollama refuse l'appel (modèle inconnu, demande invalide) ou échoue en répondant : « l'assistant n'a pas pu répondre » (AO5). */
 export class OllamaRefusedError extends Error {}
 
+/** Raison d'échec d'un appel direct (AO5, AO6) ; `signal` : celui de son délai maximal, s'il était parti. */
+export const directCallFailure = (error: unknown, signal?: AbortSignal): 'timeout' | 'noAnswer' | 'unavailable' =>
+  signal?.aborted ? 'timeout' : error instanceof OllamaRefusedError ? 'noAnswer' : 'unavailable';
+
 export interface ChatRequest {
   model: string;
   messages: ChatMessage[];

@@ -158,8 +158,8 @@ const data: AssistantContext = {
   ],
   babok: {
     tasks: [
-      { label: '3.1 Planifier l’approche de l’analyse métier', covered: true },
-      { label: '3.2 Planifier l’engagement des parties prenantes', covered: false },
+      { id: '3.1', label: '3.1 Planifier l’approche de l’analyse métier', covered: true },
+      { id: '3.2', label: '3.2 Planifier l’engagement des parties prenantes', covered: false },
     ],
     agileHorizons: null,
   },

@@ -3356,6 +3356,92 @@ details.ticket-type h5 {
   margin: 0 0 var(--space-3);
 }
 
+/* Séance de questionnement (AO35 ; maquette, variante B) : panneau latéral par-dessus l'écran du thème. */
+.questioning-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(30rem, 100vw);
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+.questioning-panel > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.questioning-panel h2,
+.questioning-panel h3,
+.questioning-panel p {
+  margin: 0;
+}
+.questioning-body {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) var(--space-8);
+}
+.questioning-turn {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+}
+.questioning-turn label {
+  display: grid;
+  gap: var(--space-1);
+}
+.questioning-turn textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+.questioning-question {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-weight: 600;
+}
+.questioning-question .lucide {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-top: 0.2em;
+  color: var(--accent);
+}
+.questioning-past,
+.questioning-past > div {
+  display: grid;
+  gap: var(--space-2);
+}
+.questioning-answer {
+  margin-left: var(--space-6);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.questioning-waiting {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--tone-progress-bg);
+  color: var(--tone-progress-fg);
+}
+.questioning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* Parcours de l'initiative (spécification « thèmes », TH13 à TH15 ; maquette du ticket 04, variante B). */
 .journey-entry {
   align-items: center;

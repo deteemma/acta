@@ -91,7 +91,7 @@ test('le passage du temps ne compte pas, ni les actions suggérées ni la couver
     // Sans historique, la date du statut suit l'instant de la lecture.
     requirements: [requirement('DNF-EX-001', { statusSince: '2027-01-15T10:00:00.000Z' }), requirement('DNF-EX-002')],
     suggestedActions: [{ title: 'Relancer les tickets en retard', justification: '1 ticket en retard' }],
-    babok: { tasks: [{ label: '3.1 Planifier', covered: true }], agileHorizons: null },
+    babok: { tasks: [{ id: '3.1', label: '3.1 Planifier', covered: true }], agileHorizons: null },
   });
   assert.deepEqual(changes(context(), later), []);
 });

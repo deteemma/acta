@@ -65,6 +65,9 @@ import type {
   MeDto,
   OrphanInitiativeDto,
   OrientationAdviceResponse,
+  OpenQuestioningSessionDto,
+  SendAnswersInput,
+  StartQuestioningInput,
   OwnerDesignationDto,
   CreateNeedInput,
   CreateRequirementInput,
@@ -342,6 +345,15 @@ export const api = {
   listSuggestedActions: (id: string) => request<SuggestedAction[]>(`/initiatives/${id}/suggested-actions`),
   /** Dernier avis d'orientation de l'initiative, le même pour tous ses membres (AO16). */
   getOrientationAdvice: (id: string) => request<OrientationAdviceResponse>(`/initiatives/${id}/orientation-advice`),
+  /** Ma séance de questionnement ouverte sur l'initiative (AO34) ; seul son auteur la voit. */
+  getQuestioningSession: (id: string) => request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session`),
+  startQuestioningSession: (id: string, input: StartQuestioningInput) =>
+    request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session`, { method: 'POST', body: JSON.stringify(input) }),
+  sendQuestioningAnswers: (id: string, sessionId: string, input: SendAnswersInput) =>
+    request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}/answers`, { method: 'POST', body: JSON.stringify(input) }),
+  /** Panneau de la séance ouvert : ses tours sont lus (AO40). */
+  openQuestioningSession: (id: string, sessionId: string) =>
+    request<void>(`/initiatives/${id}/questioning-session/${sessionId}/open`, { method: 'POST' }),
   /** Mes demandes à l'assistant sur l'initiative, de la plus récente à la plus ancienne (AS9). */
   listAssistantRequests: (id: string) => request<AssistantRequestDto[]>(`/initiatives/${id}/assistant-requests`),
   createAssistantRequest: (id: string, input: CreateAssistantRequestInput) =>

@@ -122,6 +122,15 @@ test('le Parcours a son adresse, et chacun de ses onglets ; « Thèmes » est ce
   assert.equal(screenInitiativeId({ kind: 'journey', initiativeId: ID, tab: 'themes' }), ID);
 });
 
+test('le panneau de la séance a son adresse, sur l’écran d’un des huit thèmes (AO33, AO35)', () => {
+  const screen = { kind: 'theme', initiativeId: ID, theme: 3, session: true } as const;
+  const path = `/initiatives/${ID}/journey/themes/3/session`;
+  assert.equal(screenPath(screen), path);
+  assert.deepEqual(parseScreenPath(path), screen);
+  assert.equal(sameScreen(screen, { kind: 'theme', initiativeId: ID, theme: 3 }), false);
+  assert.deepEqual(parseScreenPath(`/initiatives/${ID}/journey/themes/outside/session`), { kind: 'myActions' });
+});
+
 test('chaque thème et « Hors des thèmes » ont leur adresse (TH14)', () => {
   const cases = [
     [{ kind: 'theme', initiativeId: ID, theme: 1 }, `/initiatives/${ID}/journey/themes/1`],

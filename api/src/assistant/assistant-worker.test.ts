@@ -20,8 +20,9 @@ import {
 } from '@app/shared';
 import { AssistantAvailability } from './assistant-availability.js';
 import type { AuthorAccess, ReadRequest, ReadResult } from './assistant-context.service.js';
+import type { PendingTurn } from './questioning-queue.service.js';
 import type { AssistantQueue, PendingRequest, RunStart, RunningRequest } from './assistant-queue.service.js';
-import { AssistantWorker, type AssistantReader } from './assistant-worker.service.js';
+import { AssistantWorker, type AssistantReader, type QuestioningTurns } from './assistant-worker.service.js';
 import {
   type HermesPort,
   HermesRefusedError,
@@ -42,6 +43,7 @@ interface StoredRequest {
   mode: AssistantMode;
   initiativeSent: boolean;
   status: AssistantRequestStatus;
+  createdAt: Date;
   readAt: Date | null;
   readElements: ReadElement[] | null;
   timeoutMinutes: number | null;
@@ -67,6 +69,7 @@ class MemoryQueue implements AssistantQueue {
       mode: 'quick',
       initiativeSent: true,
       status: 'pending',
+      createdAt: T0,
       readAt: null,
       readElements: null,
       timeoutMinutes: null,
@@ -114,6 +117,7 @@ class MemoryQueue implements AssistantQueue {
         mode: r.mode,
         initiativeSent: r.initiativeSent,
         locale: 'fr',
+        createdAt: r.createdAt,
       }));
     return { settings: { ...this.settings }, pending };
   }
@@ -222,6 +226,33 @@ const OLD_MODEL = 'batiai/gemma4-26b:iq4';
 let assistantModel: string;
 /** Avis d'orientation simulés : combien sont en cours, et les demandes En attente à chacun de leurs passages. */
 let orientation: { inProgress: number; pendingAtTick: number[]; tick(): Promise<void> };
+/** Tours de séance simulés : ceux En attente, ceux lancés, et ce que devient chaque lancement. */
+class FakeQuestioning implements QuestioningTurns {
+  inProgress = 0;
+  outcome: 'started' | 'ended' | 'unreachable' = 'started';
+  waiting: PendingTurn[] = [];
+  readonly started: string[] = [];
+  abandonedChecks = 0;
+  add(id: string, createdAt: Date) {
+    this.waiting.push({ id, initiativeId: 'initiative', authorId: id, theme: 3, locale: 'fr', history: [], createdAt });
+  }
+  async failAbandoned() {
+    this.abandonedChecks += 1;
+  }
+  async pending(limit: number) {
+    return this.waiting.slice(0, limit);
+  }
+  async start(turn: PendingTurn) {
+    if (this.outcome === 'unreachable') return this.outcome;
+    this.waiting = this.waiting.filter((t) => t !== turn);
+    if (this.outcome === 'started') {
+      this.started.push(turn.id);
+      this.inProgress += 1;
+    }
+    return this.outcome;
+  }
+}
+let questioning: FakeQuestioning;
 const newWorker = () =>
   new AssistantWorker(
     { assistantApiKey: null },
@@ -234,6 +265,7 @@ const newWorker = () =>
     hermes,
     availability,
     orientation,
+    questioning,
   );
 const tick =(at: Date = T0) => worker.tick(() => at);
 
@@ -244,6 +276,7 @@ beforeEach(() => {
   availability = new AssistantAvailability();
   assistantUrl = OLD_URL;
   assistantModel = OLD_MODEL;
+  questioning = new FakeQuestioning();
   orientation = {
     inProgress: 0,
     pendingAtTick: [],
@@ -276,6 +309,56 @@ describe('avis d’orientation, derrière les demandes (carte « assistant qui o
     assistantUrl = null;
     await tick();
     assert.deepEqual(orientation.pendingAtTick, []);
+  });
+});
+
+describe('tours de séance, dans la même file que les demandes (AO40)', () => {
+  test('premier arrivé, premier servi, demandes et tours confondus', async () => {
+    questioning.add('t1', minutesLater(-2));
+    queue.add({ id: 'r1', createdAt: minutesLater(-1) });
+    await tick();
+    assert.deepEqual(questioning.started, ['t1']);
+    assert.equal(queue.get('r1').status, 'pending');
+
+    questioning.inProgress = 0;
+    questioning.add('t2', T0);
+    await tick(minutesLater(1));
+    assert.equal(queue.get('r1').status, 'running');
+    assert.deepEqual(questioning.started, ['t1']);
+  });
+
+  test('le parallélisme compte les demandes et les tours', async () => {
+    queue.settings = { ...queue.settings, concurrency: 2 };
+    queue.add({ id: 'r1', createdAt: minutesLater(-3) });
+    questioning.add('t1', minutesLater(-2));
+    queue.add({ id: 'r2', authorId: 'bruno', createdAt: minutesLater(-1) });
+    await tick();
+    assert.equal(queue.get('r1').status, 'running');
+    assert.deepEqual(questioning.started, ['t1']);
+    assert.equal(queue.get('r2').status, 'pending');
+  });
+
+  test('Hermes injoignable n’arrête pas un tour, Ollama injoignable n’arrête pas une demande', async () => {
+    queue.settings = { ...queue.settings, concurrency: 2 };
+    hermes.reachable = false;
+    queue.add({ id: 'r1', createdAt: minutesLater(-2) });
+    questioning.add('t1', minutesLater(-1));
+    await tick();
+    assert.deepEqual(questioning.started, ['t1']);
+    assert.equal(queue.get('r1').status, 'pending');
+
+    hermes.reachable = true;
+    questioning.inProgress = 0;
+    questioning.outcome = 'unreachable';
+    questioning.add('t2', minutesLater(-3));
+    await tick(minutesLater(1));
+    assert.equal(queue.get('r1').status, 'running');
+    assert.deepEqual(questioning.waiting.map((t) => t.id), ['t2']);
+  });
+
+  test('chaque passage termine les tours laissés par un arrêt d’ACTA', async () => {
+    await tick();
+    assert.equal(questioning.abandonedChecks, 1);
   });
 });
 

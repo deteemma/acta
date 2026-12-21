@@ -93,6 +93,16 @@ export const INITIATIVE_PERMISSIONS = {
    * l'efface : seul le traitement de fond le produit (migration 0058).
    */
   viewOrientationAdvice: 'reader',
+  /**
+   * Lancer et poursuivre sa séance de questionnement (AO34, AO57) : propriétaire ou
+   * contributeur, initiative non archivée ; il faut aussi un compte actif (vérifié par la RLS).
+   */
+  conductQuestioningSession: 'contributor',
+  /**
+   * Lire sa propre séance et marquer un tour comme lu (AO40, AO57) : seulement son
+   * auteur, encore membre ; ni les autres membres, ni l'administrateur (migration 0059).
+   */
+  viewQuestioningSession: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -114,6 +124,8 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'openAssistantAdvice',
   // L'avis d'orientation reste lisible (AO16).
   'viewOrientationAdvice',
+  // Sa propre séance reste lisible (AO43).
+  'viewQuestioningSession',
 ];
 
 export function can(

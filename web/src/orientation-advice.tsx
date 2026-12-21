@@ -20,6 +20,7 @@ import { isOrientationOffered } from './auth';
 import { toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import type { InitiativeData } from './initiative-tree';
+import { QuestioningButton, useQuestioningSession } from './questioning-session';
 import { useScreens } from './screens';
 
 /**
@@ -61,6 +62,7 @@ export function OrientationAdvice({
   const { t, locale } = useI18n();
   const { goTo } = useScreens();
   const initiativeId = data.initiative.id;
+  const questioning = useQuestioningSession(initiativeId);
   return (
     <article className="orientation" aria-label={t('orientation.kicker')}>
       <header className="orientation-head">
@@ -88,9 +90,13 @@ export function OrientationAdvice({
             <span className="theme-number is-used">{advice.theme}</span> <strong>{themeName(locale, advice.theme)}</strong>
           </p>
           <p className="orientation-text">{advice.themeReason}</p>
-          <button type="button" onClick={() => void goTo({ kind: 'theme', initiativeId, theme: advice.theme })}>
-            {t('theme.openThis')}
-          </button>
+          <div className="questioning-actions">
+            <button type="button" onClick={() => void goTo({ kind: 'theme', initiativeId, theme: advice.theme })}>
+              {t('theme.openThis')}
+            </button>
+            {/* La séance s'ouvre sur l'écran du thème désigné (AO35). */}
+            <QuestioningButton initiative={data.initiative} theme={advice.theme} state={questioning} />
+          </div>
         </section>
       </div>
       <div className="orientation-table">

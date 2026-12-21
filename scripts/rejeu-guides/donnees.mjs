@@ -109,7 +109,7 @@ export function lireInitiative(nom, babok, locale = 'fr') {
     }),
     suggestedActions: suggested.map((s) => ({ ...suggestedActionText(babok, locale, s), key: s.key })),
     pages: i.pages.map(({ reference, title, parent }) => ({ reference, title, parent })),
-    babok: { tasks: babok.tasks.map((t) => ({ label: label(babok.tasks, t.id), covered: covered.has(t.id) })), agileHorizons: null },
+    babok: { tasks: babok.tasks.map((t) => ({ id: t.id, label: label(babok.tasks, t.id), covered: covered.has(t.id) })), agileHorizons: null },
     chosenPages: [],
     chosenAction: null,
     chosenRequirements: [],
