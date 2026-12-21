@@ -7,6 +7,7 @@ export * from './assistant.js';
 export * from './assistant-admin.js';
 export * from './assistant-changes.js';
 export * from './assistant-context.js';
+export * from './assistant-guide.js';
 export * from './assistant-proposals.js';
 export * from './assistant-requests.js';
 export * from './attachments.js';

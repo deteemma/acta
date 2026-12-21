@@ -1,0 +1,51 @@
+{
+  "_note": "Initiative FICTIVE (AO52, ticket 11, point 8) : l'avancée, « Dématérialisation des notes de frais », reprise des tickets 06 et 12 (thèmes 1 à 6 entamés). Statuts d'exigence ramenés aux statuts du BABOK d'ACTA (Brouillon devient Proposée, Proposée devient Vérifiée). Codes d'ACTA ; la lecture est datée pour un rejeu reproductible.",
+  "now": "2026-11-25T02:00:00.000Z",
+  "today": "2026-11-25",
+  "initiative": {
+    "code": "DNF",
+    "name": "Dématérialisation des notes de frais",
+    "analysisApproach": "predictive",
+    "startDate": "2026-09-01",
+    "plannedEndDate": "2026-12-15",
+    "agileExtensionEnabled": false,
+    "members": [
+      { "name": "Claire Dumont", "role": "owner" },
+      { "name": "Marc Favre", "role": "contributor" },
+      { "name": "Sophie Rey", "role": "reader" }
+    ]
+  },
+  "stakeholders": [
+    { "id": "pp1", "name": "Hélène Martin", "roles": ["sponsor"], "influence": "high", "interest": "high" },
+    { "id": "pp2", "name": "Paul Girard", "roles": ["domain_sme"], "influence": "high", "interest": "high" },
+    { "id": "pp3", "name": "Équipe comptabilité (4 personnes)", "roles": ["end_user"], "influence": "medium", "interest": "high" },
+    { "id": "pp4", "name": "Nadia Roux", "roles": ["domain_sme"], "influence": "medium", "interest": "medium" },
+    { "id": "pp5", "name": "Responsables d'équipe (12 personnes)", "roles": ["end_user"], "influence": "medium", "interest": "medium" }
+  ],
+  "needs": [
+    { "id": "be1", "reference": "DNF-BE-001", "title": "Réduire le délai de remboursement des frais aux collaborateurs", "nature": "problem", "description": "La Coopérative Les Vergers du Lac compte 380 collaborateurs, dont 210 sur le terrain (vergers, entrepôts, livraisons).", "stakeholderIds": ["pp1", "pp4"] },
+    { "id": "be2", "reference": "DNF-BE-002", "title": "Supprimer la ressaisie manuelle des notes par la comptabilité", "nature": "problem", "description": null, "stakeholderIds": ["pp2", "pp3"] },
+    { "id": "be3", "reference": "DNF-BE-003", "title": "Disposer de justificatifs conformes pour la révision des comptes", "nature": "problem", "description": null, "stakeholderIds": ["pp2"] }
+  ],
+  "requirements": [
+    { "id": "ex1", "reference": "DNF-EX-001", "title": "Saisie d'une note de frais avec photo du justificatif", "type": "solution", "subtype": "functional", "status": "validated", "statusSince": "2026-10-02T09:00:00.000Z", "statement": "Le collaborateur saisit une note de frais (date, catégorie, montant TTC, commentaire) et joint la photo du justificatif. La note est enregistrée à l'état « Soumise ».", "parent": null, "needIds": ["be2"], "stakeholderIds": ["pp3"] },
+    { "id": "ex2", "reference": "DNF-EX-002", "title": "Validation par le responsable d'équipe", "type": "solution", "subtype": "functional", "status": "validated", "statusSince": "2026-10-02T09:00:00.000Z", "statement": "Le responsable d'équipe du collaborateur valide ou refuse chaque note soumise. Un refus porte obligatoirement un motif. Le collaborateur est informé de la décision.", "parent": null, "needIds": ["be1"], "stakeholderIds": ["pp5"] },
+    { "id": "ex3", "reference": "DNF-EX-003", "title": "Contrôle des plafonds par catégorie de dépense", "type": "solution", "subtype": "functional", "status": "verified", "statusSince": "2026-10-06T09:00:00.000Z", "statement": "Le système refuse la soumission d'une note dont le montant dépasse le plafond de sa catégorie (repas : 35 CHF par personne ; nuitée : 180 CHF ; kilomètre : 0,70 CHF), sauf si le collaborateur saisit une justification.", "parent": null, "needIds": ["be2"], "stakeholderIds": ["pp2"] },
+    { "id": "ex4", "reference": "DNF-EX-004", "title": "Export des notes validées vers la comptabilité", "type": "solution", "subtype": "functional", "status": "verified", "statusSince": "2026-10-06T09:00:00.000Z", "statement": "Chaque nuit, les notes validées sont exportées vers le logiciel comptable.", "parent": null, "needIds": ["be2"], "stakeholderIds": [] },
+    { "id": "ex5", "reference": "DNF-EX-005", "title": "Remboursement dans un délai garanti", "type": "solution", "subtype": "non_functional", "status": "verified", "statusSince": "2026-10-08T09:00:00.000Z", "statement": "Une note validée est remboursée dans un délai de 15 jours calendaires.", "parent": null, "needIds": ["be1"], "stakeholderIds": ["pp1"] },
+    { "id": "ex6", "reference": "DNF-EX-006", "title": "Archivage des justificatifs pendant dix ans", "type": "solution", "subtype": "non_functional", "status": "proposed", "statusSince": "2026-10-20T09:00:00.000Z", "statement": "Les justificatifs sont conservés pendant dix ans et restent consultables par la comptabilité.", "parent": null, "needIds": ["be3"], "stakeholderIds": ["pp2"] },
+    { "id": "ex7", "reference": "DNF-EX-007", "title": "Double validation au-delà de 500 CHF", "type": "solution", "subtype": "functional", "status": "proposed", "statusSince": "2026-10-22T09:00:00.000Z", "statement": "Une note de plus de 500 CHF est validée par le responsable d'équipe puis par la directrice administrative et financière.", "parent": null, "needIds": [], "stakeholderIds": ["pp1"] }
+  ],
+  "tickets": [
+    { "id": "t1", "reference": "DNF-AC-001", "type": "action", "title": "Planifier l'approche de l'analyse", "status": "done", "dueDate": "2026-09-15", "assignee": "Claire Dumont", "taskId": "3.1", "techniqueId": null, "description": null, "stakeholderIds": [] },
+    { "id": "t2", "reference": "DNF-AC-002", "type": "action", "title": "Identifier les parties prenantes", "status": "done", "dueDate": "2026-09-22", "assignee": "Claire Dumont", "taskId": "3.2", "techniqueId": "10.43", "description": null, "stakeholderIds": ["pp1", "pp2", "pp3", "pp4", "pp5"] },
+    { "id": "t3", "reference": "DNF-AC-003", "type": "action", "title": "Entretiens avec la comptabilité", "status": "done", "dueDate": "2026-09-30", "assignee": "Marc Favre", "taskId": "4.2", "techniqueId": "10.25", "description": null, "stakeholderIds": ["pp2", "pp3"] },
+    { "id": "t4", "reference": "DNF-AC-004", "type": "action", "title": "Atelier avec les responsables d'équipe", "status": "todo", "dueDate": "2026-10-10", "assignee": "Claire Dumont", "taskId": "4.2", "techniqueId": "10.50", "description": "Recueillir les attentes des responsables d'équipe sur la validation des notes.", "stakeholderIds": ["pp5"] },
+    { "id": "t5", "reference": "DNF-AC-005", "type": "action", "title": "Observer le traitement des notes au service comptable", "status": "in_progress", "dueDate": "2026-10-31", "assignee": "Marc Favre", "taskId": "4.2", "techniqueId": "10.31", "description": null, "stakeholderIds": ["pp3"] },
+    { "id": "t6", "reference": "DNF-QU-001", "type": "question", "title": "Le logiciel comptable accepte-t-il un import automatique ?", "status": "open", "dueDate": "2026-10-15", "assignee": "Marc Favre", "taskId": null, "techniqueId": null, "description": null, "stakeholderIds": ["pp2"] },
+    { "id": "t7", "reference": "DNF-QU-002", "type": "question", "title": "Les collaborateurs du terrain ont-ils un téléphone professionnel ?", "status": "open", "dueDate": null, "assignee": null, "taskId": null, "techniqueId": null, "description": null, "stakeholderIds": [] },
+    { "id": "t8", "reference": "DNF-RI-001", "type": "risk", "title": "Refus du changement par les responsables d'équipe", "status": "identified", "dueDate": null, "assignee": "Claire Dumont", "taskId": null, "techniqueId": null, "description": null, "stakeholderIds": ["pp5"] },
+    { "id": "t9", "reference": "DNF-RI-002", "type": "risk", "title": "Fin du contrat de maintenance du logiciel comptable au 31.12.2026", "status": "identified", "dueDate": null, "assignee": null, "taskId": null, "techniqueId": null, "description": null, "stakeholderIds": [] }
+  ],
+  "pages": []
+}

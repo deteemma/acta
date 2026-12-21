@@ -1,0 +1,99 @@
+{
+  "nom": "jeune",
+  "theme": 3,
+  "tours": [
+    {
+      "questions": [
+        "Concernant l'action DEMOSIN-AC-003, avez-vous déjà préparé les supports ou les questions spécifiques pour les entretiens avec les trois gestionnaires de sinistres ?",
+        "Au-delà des entretiens prévus, prévoyez-vous d'utiliser d'autres techniques d'élicitation, comme l'observation des gestionnaires ou l'analyse de documents de déclaration actuels ?",
+        "Comment comptez-vous confirmer que les informations recueillies lors de ces entretiens sont exactes et complètes ?"
+      ],
+      "conclude": false,
+      "duree": 137,
+      "answers": [
+        "Je suis en cours et j'ai pris du retard",
+        "Tu dois m'aider à savoir ce qui est opportun",
+        "Par une validation des gestionnaire"
+      ]
+    },
+    {
+      "questions": [
+        "Pour la validation des résultats, quels gestionnaires ou quelles personnes seront spécifiquement responsables de confirmer que les informations recueillies sont exactes ?",
+        "Concernant les supports d'entretien, quels sont les éléments précis qui vous font dire que vous avez pris du retard par rapport à votre planification ?",
+        "Pourriez-vous me préciser si les documents de déclaration actuels (ceux que les gestionnaires saisissent aujourd'hui) sont déjà à votre disposition pour analyse ?"
+      ],
+      "conclude": false,
+      "duree": 31,
+      "answers": [
+        null,
+        "Je n'ai pas commencé à les rédiger",
+        "Je n'ai pas encore tout collecté et il me manque d'identifier des groupes de gestionnaires"
+      ]
+    },
+    {
+      "questions": [
+        "Quels sont les critères ou les informations essentielles que vous devez absolument identifier pour définir ces groupes de gestionnaires ?",
+        "Quels types de documents (formulaires papier, captures d'écran de l'outil actuel, etc.) devez-vous impérativement collecter pour comprendre le processus de saisie ?",
+        "Quelles sont les étapes de votre processus de validation pour vous assurer que les informations recueillies sont conformes aux besoins métier ?"
+      ],
+      "conclude": false,
+      "duree": 29,
+      "answers": [
+        "J'ai une liste de groupes qui m'a été transmises et je dois discuter avec chaque responsable pour avoir un nom de gestionnaire",
+        "Les documents légaux et j'attends la liste",
+        "Etape de validation par un supérieur"
+      ]
+    },
+    {
+      "questions": [
+        "Qui est ce supérieur hiérarchique qui doit valider les résultats de l'élicitation ?",
+        "Une fois que vous aurez obtenu les noms des gestionnaires et les documents légaux, quelle sera votre prochaine étape concrète pour préparer les entretiens ?",
+        "Comment comptez-vous communiquer les résultats de vos recherches aux autres parties prenantes, comme le Responsable du centre d'appels ou le Service informatique ?"
+      ],
+      "conclude": false,
+      "duree": 29,
+      "answers": [
+        "C'est le responsable de chaque groupe, mais je dois comprendre pourquoi c'est aussi rigide",
+        "Avoir la documentation actuelle",
+        "Par une séance de validation"
+      ]
+    },
+    {
+      "questions": [],
+      "conclude": true,
+      "duree": 16
+    }
+  ],
+  "conclusion": {
+    "synthesis": "La séance a permis de mettre en lumière un retard dans la préparation des supports d'entretien pour les gestionnaires de sinistres. Vous avez indiqué que la collecte des documents légaux est en cours et que l'identification des gestionnaires dépend de discussions avec des responsables de groupes. Enfin, vous avez précisé que la validation des informations recueillies devra être effectuée par les supérieurs hiérarchiques lors d'une séance de validation.",
+    "proposals": [
+      {
+        "kind": "question",
+        "title": "Compréhension de la structure de validation",
+        "text": "Pourquoi le processus de validation par les responsables de groupe est-il si rigide ?",
+        "justification": "Le BA a exprimé une incompréhension concernant la rigidité de la validation par les supérieurs hiérarchiques : « je dois comprendre pourquoi c'est aussi rigide » .",
+        "questioned_stakeholders": [
+          "Gestionnaires de sinistres"
+        ]
+      },
+      {
+        "kind": "action",
+        "title": "Rédaction des supports d'entretien",
+        "text": "Rédiger les guides d'entretien et les questions spécifiques pour les gestionnaires de sinistres.",
+        "justification": "Le BA a admis un retard car il n'a pas encore commencé la rédaction : « Je n'ai pas commencé à les rédiger » .",
+        "babok_task": "4.1",
+        "technique": "10.25"
+      },
+      {
+        "kind": "action",
+        "title": "Collecte de la documentation actuelle",
+        "text": "Récupérer les documents légaux et la documentation du processus de saisie actuel.",
+        "justification": "L'étape suivante après l'obtention des noms et des documents est d'avoir la documentation actuelle pour préparer les entretiens.",
+        "babok_task": "4.1",
+        "technique": "10.12"
+      }
+    ],
+    "session_note": "Points ouverts : Identification précise des gestionnaires par groupe, collecte des documents légaux et rédaction des supports d'entretien. À ne pas redemander : la méthode de validation (supérieur hiérarchique).",
+    "duree": 259
+  }
+}

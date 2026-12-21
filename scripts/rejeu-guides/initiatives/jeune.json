@@ -1,0 +1,66 @@
+{
+  "_note": "Initiative FICTIVE (AO52, ticket 11, point 8) : la jeune, « Déclaration de sinistre automobile en ligne » (ticket 10). Codes d'ACTA ; la lecture est datée pour un rejeu reproductible.",
+  "now": "2026-11-25T02:00:00.000Z",
+  "today": "2026-11-25",
+  "initiative": {
+    "code": "DEMOSIN",
+    "name": "Déclaration de sinistre automobile en ligne",
+    "analysisApproach": "adaptive",
+    "startDate": "2026-11-02",
+    "plannedEndDate": "2027-03-31",
+    "agileExtensionEnabled": false,
+    "members": [{ "name": "Julie Perret", "role": "owner" }]
+  },
+  "stakeholders": [
+    { "id": "pp1", "name": "Assurés particuliers", "roles": ["customer", "end_user"], "influence": null, "interest": null },
+    { "id": "pp2", "name": "Gestionnaires de sinistres", "roles": ["end_user", "domain_sme"], "influence": "medium", "interest": "high" },
+    { "id": "pp3", "name": "Responsable du centre d'appels", "roles": ["sponsor"], "influence": "high", "interest": "high" },
+    { "id": "pp4", "name": "Service informatique", "roles": ["implementation_sme"], "influence": null, "interest": null }
+  ],
+  "needs": [
+    {
+      "id": "be1",
+      "reference": "DEMOSIN-BE-001",
+      "title": "Déclarer un sinistre à toute heure, sans attendre au téléphone",
+      "nature": "opportunity",
+      "description": "Permettre aux assurés particuliers de déclarer en ligne un sinistre automobile (accident, bris de glace, vol), 24 h sur 24, au lieu du téléphone. Environ 40 000 déclarations par an, 85 % par téléphone ; le centre d'appels est saturé le lundi.",
+      "stakeholderIds": ["pp1"]
+    },
+    {
+      "id": "be2",
+      "reference": "DEMOSIN-BE-002",
+      "title": "Recevoir des déclarations complètes, sans ressaisie",
+      "nature": "problem",
+      "description": "Les gestionnaires de sinistres ressaisissent les déclarations dans l'outil de gestion. Objectif : ramener le délai d'ouverture d'un dossier de 3 jours à 1 jour.",
+      "stakeholderIds": ["pp2"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "ex1", "reference": "DEMOSIN-EX-001", "title": "Connexion par l'espace client avant de déclarer",
+      "type": "solution", "subtype": "functional", "status": "proposed", "statusSince": "2026-11-18T09:00:00.000Z",
+      "statement": "L'assuré se connecte avec son espace client avant de déclarer un sinistre.",
+      "parent": null, "needIds": ["be1"], "stakeholderIds": []
+    },
+    {
+      "id": "ex2", "reference": "DEMOSIN-EX-002", "title": "Contenu du formulaire de déclaration",
+      "type": "solution", "subtype": "functional", "status": "proposed", "statusSince": "2026-11-18T09:00:00.000Z",
+      "statement": "Le formulaire demande la date, le lieu, les circonstances et les véhicules impliqués.",
+      "parent": null, "needIds": ["be2"], "stakeholderIds": ["pp2"]
+    },
+    {
+      "id": "ex3", "reference": "DEMOSIN-EX-003", "title": "Photos jointes à la déclaration",
+      "type": "solution", "subtype": "functional", "status": "proposed", "statusSince": "2026-11-18T09:00:00.000Z",
+      "statement": "L'assuré peut joindre jusqu'à 10 photos à sa déclaration.",
+      "parent": null, "needIds": ["be2"], "stakeholderIds": []
+    }
+  ],
+  "tickets": [
+    { "id": "t1", "reference": "DEMOSIN-AC-001", "type": "action", "title": "Atelier de lancement avec le sponsor", "status": "done", "dueDate": "2026-11-05", "assignee": "Julie Perret", "taskId": "3.1", "techniqueId": "10.50", "description": null, "stakeholderIds": ["pp3"] },
+    { "id": "t2", "reference": "DEMOSIN-AC-002", "type": "action", "title": "Planifier les entretiens", "status": "done", "dueDate": "2026-11-12", "assignee": "Julie Perret", "taskId": "3.2", "techniqueId": null, "description": null, "stakeholderIds": [] },
+    { "id": "t3", "reference": "DEMOSIN-AC-003", "type": "action", "title": "Entretiens avec trois gestionnaires de sinistres", "status": "todo", "dueDate": "2026-12-04", "assignee": "Julie Perret", "taskId": "4.2", "techniqueId": "10.25", "description": "Comprendre comment une déclaration téléphonique est saisie aujourd'hui et ce qui manque le plus souvent.", "stakeholderIds": ["pp2"] },
+    { "id": "t4", "reference": "DEMOSIN-QU-001", "type": "question", "title": "Le constat amiable doit-il être obligatoire en cas d'accident avec un tiers ?", "status": "open", "dueDate": null, "assignee": null, "taskId": null, "techniqueId": null, "description": null, "stakeholderIds": ["pp2"] },
+    { "id": "t5", "reference": "DEMOSIN-RI-001", "type": "risk", "title": "Les assurés âgés n'utilisent pas le canal en ligne", "status": "identified", "dueDate": null, "assignee": null, "taskId": null, "techniqueId": null, "description": "Probabilité moyenne, impact faible.", "stakeholderIds": ["pp1"] }
+  ],
+  "pages": []
+}
