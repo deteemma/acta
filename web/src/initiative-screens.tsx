@@ -279,6 +279,7 @@ export function InitiativeDataScreen({
         <ThemeScreen
           data={data}
           place={screen.theme}
+          session={screen.session === true}
           babok={babok}
           collapsed={expectedOfYouCollapsed}
           onCollapsedChange={onExpectedOfYouCollapsed}

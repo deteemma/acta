@@ -20,6 +20,7 @@ import {
   isTeamRefusal,
   isTicketRefusal,
   type MessageKey,
+  NOT_CURRENT_TURN,
   type TeamRefusal,
 } from '@app/shared';
 import { ApiError } from './api';
@@ -48,6 +49,7 @@ export function toUiError(error: unknown): UiError {
     if (isReferenceRefusal(error.refusal)) return { key: `reference.refusal.${error.refusal}` };
     // `unfinished` nomme la demande en cours : son texte est composé par assistant.tsx.
     if (isAssistantRefusal(error.refusal) && error.refusal !== 'unfinished') return { key: `assistant.refusal.${error.refusal}` };
+    if (error.refusal === NOT_CURRENT_TURN) return { key: 'questioning.refusal.notCurrentTurn' };
     if (isRequirementRefusal(error.refusal)) return { key: `requirement.refusal.${error.refusal}` };
     if (isScenarioRefusal(error.refusal)) return { key: `scenario.refusal.${error.refusal}` };
     if (isRequirementStatusRefusal(error.refusal)) return { key: `requirementStatus.refusal.${error.refusal}` };

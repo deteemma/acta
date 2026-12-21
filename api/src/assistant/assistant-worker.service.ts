@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplica
 import {
   type AssistantCancellationReason,
   type AssistantFailureReason,
+  type AssistantSettings,
   applicableTimeoutMinutes,
   exceedsDataLimit,
   freeSlots,
@@ -36,6 +37,8 @@ import {
   releaseHermesWork,
 } from './hermes-client.service.js';
 import { OrientationWorker } from './orientation-worker.service.js';
+import type { PendingTurn } from './questioning-queue.service.js';
+import { QuestioningWorker } from './questioning-worker.service.js';
 
 /**
  * Intervalle entre deux passages : bien en deçà de l'heure au-delà de laquelle
@@ -46,6 +49,9 @@ const TICK_MS = 10_000;
 
 /** Lecture des données avec les droits de l'auteur (AS17). */
 export type AssistantReader = Pick<AssistantContextService, 'read'>;
+
+/** Tours des séances de questionnement, servis dans la même file que les demandes (AO40). */
+export type QuestioningTurns = Pick<QuestioningWorker, 'inProgress' | 'failAbandoned' | 'pending' | 'start'>;
 
 /** Adresse et modèle effectifs de l'assistant, lus à chaque passage (RI5). */
 export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConnection' | 'assistantModel'>;
@@ -78,6 +84,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     @Inject(HermesClient) private readonly hermes: HermesPort,
     private readonly availability: AssistantAvailability,
     @Inject(OrientationWorker) private readonly orientation: Pick<OrientationWorker, 'inProgress' | 'tick'>,
+    @Inject(QuestioningWorker) private readonly questioning: QuestioningTurns,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -96,6 +103,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     try {
       const current = (await this.address.assistantConnection())?.url ?? null;
       await this.followRunning(now, current);
+      await this.questioning.failAbandoned();
       // Sans adresse effective, les demandes restent En attente.
       if (!current) return;
       await this.startPending(now, current);
@@ -147,61 +155,91 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
-  /** Demandes En attente, premier arrivé, premier servi, dans la limite du parallélisme (AS4), avis d'orientation en cours compris (AO9). */
+  /**
+   * Demandes et tours de séance En attente, premier arrivé, premier servi (AS4,
+   * AO40), dans la limite du parallélisme, avis d'orientation en cours compris
+   * (AO9). Hermes ou Ollama injoignable : ce qui en dépend attend, le reste passe.
+   */
   private async startPending(now: () => Date, url: string): Promise<void> {
-    const { settings, pending } = await this.queue.nextPending((s, running) => freeSlots(s.concurrency, running + this.orientation.inProgress));
-    if (pending.length === 0) return;
-    const model = await this.address.assistantModel();
+    let free = 0;
+    const { settings, pending } = await this.queue.nextPending((s, running) => {
+      free = freeSlots(s.concurrency, running + this.orientation.inProgress + this.questioning.inProgress);
+      return free;
+    });
+    if (free === 0) return;
+    const waiting: ({ createdAt: Date } & ({ request: PendingRequest } | { turn: PendingTurn }))[] = [
+      ...pending.map((request) => ({ createdAt: request.createdAt, request })),
+      ...(await this.questioning.pending(free)).map((turn) => ({ createdAt: turn.createdAt, turn })),
+    ];
+    waiting.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-    for (const request of pending) {
-      if (!isOfferedAssistantUsage(request.usage)) {
-        // Impossible par construction : l'API ne crée que des demandes d'un usage proposé.
-        this.logger.error(`demande ${request.id} : usage ${request.usage} non pris en charge`);
-        continue;
-      }
-      // Droits revérifiés, puis lecture avec l'identité de l'auteur (AS8, AS17).
-      const readAt = now();
-      const prepared = await this.prepareRunContent(request, request.usage, settings.maxDataTokens);
-      if (prepared.kind === 'cancelled') {
-        await this.cancel(url, request.id, null, prepared.reason);
-        continue;
-      }
-      if (prepared.kind === 'failed') {
-        await this.queue.fail(request.id, prepared.reason);
-        await releaseHermesWork(this.hermes, url, request.id, null);
-        continue;
-      }
-      const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, model, ...prepared.content });
-      let runId: string;
-      try {
-        runId = await this.hermes.startRun(url, body, request.id);
-      } catch (error) {
-        if (error instanceof HermesRefusedError) {
-          // Hermes refuse l'envoi : Échouée, la file continue (décision du 27.11.2026).
-          this.logger.warn(`assistant : envoi refusé, ${error.message}`);
-          this.availability.markReachable();
-          await this.queue.fail(request.id, 'noAnswer');
-          await releaseHermesWork(this.hermes, url, request.id, null);
-          continue;
-        }
-        if (!(error instanceof HermesUnreachableError)) throw error;
-        // Hermes injoignable avant l'envoi : la demande reste En attente (AS38).
-        this.logger.warn(`assistant injoignable : ${error.message}`);
-        this.availability.markUnreachable();
-        return;
-      }
-      this.availability.markReachable();
-      const started = await this.queue.markRunning(request.id, {
-        readAt,
-        // Empreintes de ce qui a été transmis, pour le signal de changement (AS19) ; aucune pour la question libre (AS11).
-        readElements: prepared.elements,
-        timeoutMinutes: applicableTimeoutMinutes(request.mode, settings),
-        hermesRunId: runId,
-        hermesUrl: url,
-      });
-      // Annulée par l'auteur pendant l'envoi : le travail parti s'arrête (AS6).
-      if (!started) await releaseHermesWork(this.hermes, url, request.id, runId);
+    const unreachable = { hermes: false, ollama: false };
+    for (const next of waiting) {
+      if (free === 0) return;
+      const service = 'turn' in next ? 'ollama' : 'hermes';
+      if (unreachable[service]) continue;
+      const outcome = 'turn' in next ? await this.questioning.start(next.turn, settings, now) : await this.startRequest(next.request, settings, now, url);
+      if (outcome === 'started') free -= 1;
+      if (outcome === 'unreachable') unreachable[service] = true;
     }
+  }
+
+  /** Envoie une demande à Hermes ; `ended` : terminée sans occuper de place, `unreachable` : elle reste En attente (AS38). */
+  private async startRequest(
+    request: PendingRequest,
+    settings: AssistantSettings,
+    now: () => Date,
+    url: string,
+  ): Promise<'started' | 'ended' | 'unreachable'> {
+    if (!isOfferedAssistantUsage(request.usage)) {
+      // Impossible par construction : l'API ne crée que des demandes d'un usage proposé.
+      this.logger.error(`demande ${request.id} : usage ${request.usage} non pris en charge`);
+      return 'ended';
+    }
+    const model = await this.address.assistantModel();
+    // Droits revérifiés, puis lecture avec l'identité de l'auteur (AS8, AS17).
+    const readAt = now();
+    const prepared = await this.prepareRunContent(request, request.usage, settings.maxDataTokens);
+    if (prepared.kind === 'cancelled') {
+      await this.cancel(url, request.id, null, prepared.reason);
+      return 'ended';
+    }
+    if (prepared.kind === 'failed') {
+      await this.queue.fail(request.id, prepared.reason);
+      await releaseHermesWork(this.hermes, url, request.id, null);
+      return 'ended';
+    }
+    const body = hermesRunRequest({ requestId: request.id, locale: request.locale, mode: request.mode, model, ...prepared.content });
+    let runId: string;
+    try {
+      runId = await this.hermes.startRun(url, body, request.id);
+    } catch (error) {
+      if (error instanceof HermesRefusedError) {
+        // Hermes refuse l'envoi : Échouée, la file continue (décision du 27.11.2026).
+        this.logger.warn(`assistant : envoi refusé, ${error.message}`);
+        this.availability.markReachable();
+        await this.queue.fail(request.id, 'noAnswer');
+        await releaseHermesWork(this.hermes, url, request.id, null);
+        return 'ended';
+      }
+      if (!(error instanceof HermesUnreachableError)) throw error;
+      this.logger.warn(`assistant injoignable : ${error.message}`);
+      this.availability.markUnreachable();
+      return 'unreachable';
+    }
+    this.availability.markReachable();
+    const started = await this.queue.markRunning(request.id, {
+      readAt,
+      // Empreintes de ce qui a été transmis, pour le signal de changement (AS19) ; aucune pour la question libre (AS11).
+      readElements: prepared.elements,
+      timeoutMinutes: applicableTimeoutMinutes(request.mode, settings),
+      hermesRunId: runId,
+      hermesUrl: url,
+    });
+    if (started) return 'started';
+    // Annulée par l'auteur pendant l'envoi : le travail parti s'arrête (AS6).
+    await releaseHermesWork(this.hermes, url, request.id, runId);
+    return 'ended';
   }
 
   /**

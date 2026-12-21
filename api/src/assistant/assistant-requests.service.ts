@@ -15,7 +15,7 @@ import {
   hasChangeSignal,
   showsAssistantUnavailable,
   type AssistantRequestDto,
-  type AssistantRequestStatus,
+
   type AssistantSettings,
   type AssistantUsage,
   type CreateAssistantRequest,
@@ -32,6 +32,8 @@ import {
   hasUnreadStatus,
   UNREAD_STATUSES,
   type UnreadAdviceListDto,
+  type UnreadTurnDto,
+  isThemeNumber,
 } from '@app/shared';
 import { type Selectable, sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
@@ -214,7 +216,9 @@ export class AssistantRequestsService {
    * global (AS23) : la RLS ne montre que ses demandes sur une initiative dont il
    * est encore membre, si bien qu'une initiative quittée ne compte pas.
    */
-  unread(userId: string): Promise<UnreadAdviceListDto> {
+  async unread(userId: string): Promise<UnreadAdviceListDto> {
+    // Sans adresse d'Ollama, rien n'évoque les séances (AO4).
+    const withTurns = await this.installation.hasOrientation();
     return this.database.asUser(userId, async (tx) => {
       const rows = await tx
         .selectFrom('assistant_request as r')
@@ -268,6 +272,7 @@ export class AssistantRequestsService {
               ]
             : [],
         ),
+        turns: withTurns ? await unreadTurns(tx, userId) : [],
         hasUnfinished: unfinished.length > 0,
       };
     });
@@ -337,6 +342,34 @@ export class AssistantRequestsService {
   }
 }
 
+/** Tours de séance prêts ou échoués, pas encore ouverts (AO40) : les siens seulement, sur les initiatives dont il est encore membre (RLS). */
+async function unreadTurns(tx: Tx, userId: string): Promise<UnreadTurnDto[]> {
+  const rows = await tx
+    .selectFrom('questioning_turn as t')
+    .innerJoin('questioning_session as s', 's.id', 't.session_id')
+    .innerJoin('initiative as i', 'i.id', 't.initiative_id')
+    .select(['t.id', 't.initiative_id', 'i.code', 'i.name', 's.theme', 't.status', 't.failure_reason', 't.created_at'])
+    .where('t.author_id', '=', userId)
+    .where('t.status', 'in', [...UNREAD_STATUSES])
+    .where('t.opened_at', 'is', null)
+    .orderBy('t.created_at', 'desc')
+    .execute();
+  return rows.flatMap((row) =>
+    hasUnreadStatus(row.status) && isThemeNumber(row.theme)
+      ? [
+          {
+            id: row.id,
+            initiative: { id: row.initiative_id, code: row.code, name: row.name },
+            theme: row.theme,
+            status: row.status,
+            failureReason: row.failure_reason,
+            createdAt: row.created_at.toISOString(),
+          },
+        ]
+      : [],
+  );
+}
+
 /** Ce qui décide du rangement d'une demande (placedOn, AS22, AS42). */
 const placement = (row: { usage: AssistantUsage; placed_on_page: boolean }) => ({ usage: row.usage, placedOnPage: row.placed_on_page });
 
@@ -380,14 +413,14 @@ async function areGherkinRequirements(tx: Tx, initiativeId: string, requirementI
   );
 }
 
-/** Une seule demande non terminée par personne, toutes initiatives confondues (AS3). */
-async function refuseIfUnfinished(tx: Tx): Promise<void> {
+/** Une seule demande non terminée par personne, toutes initiatives confondues (AS3), tour de séance compris (AO40). */
+export async function refuseIfUnfinished(tx: Tx): Promise<void> {
   const refusal = await unfinishedRefusal(tx);
   if (refusal) throw refusal;
 }
 
-async function unfinishedRefusal(tx: Tx): Promise<ConflictException | null> {
-  const { rows } = await sql<{ usage: AssistantUsage; status: AssistantRequestStatus }>`
+export async function unfinishedRefusal(tx: Tx): Promise<ConflictException | null> {
+  const { rows } = await sql<Pick<UnfinishedRequestBody, 'usage' | 'status'>>`
     SELECT usage, status FROM my_unfinished_assistant_request()`.execute(tx);
   const unfinished = rows[0];
   if (!unfinished) return null;

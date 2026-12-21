@@ -8,6 +8,7 @@ import {
   type BabokElementDto,
   can,
   gherkinDraftLanguage,
+  type InitiativeAction,
   type InitiativeRole,
   isActionUsage,
   isClosedTicketStatus,
@@ -386,7 +387,7 @@ export class AssistantContextService {
       // Référentiel BABOK, selon l'usage (AS14).
       babok: include.babok
         ? {
-            tasks: babok.tasks.map((task) => ({ label: element(babok.tasks, task.id)!, covered: coveredTasks.has(task.id) })),
+            tasks: babok.tasks.map((task) => ({ id: task.id, label: element(babok.tasks, task.id)!, covered: coveredTasks.has(task.id) })),
             agileHorizons: initiative.agile_extension_enabled
               ? babok.agile.horizons.map((h) => element(babok.agile.horizons, h.id)!)
               : null,
@@ -596,14 +597,14 @@ async function readChosenPages(
 
 /**
  * Droits de l'auteur, lus sous sa propre identité : membre de l'initiative avec
- * la permission askAssistant (archivée comprise), compte actif (AS8, AS40).
+ * la permission `action`, compte actif (AS8, AS40 ; AO43 pour une séance).
  */
-export async function authorAccess(tx: Tx, initiativeId: string): Promise<AuthorAccess> {
+export async function authorAccess(tx: Tx, initiativeId: string, action: InitiativeAction = 'askAssistant'): Promise<AuthorAccess> {
   const { rows } = await sql<{ role: InitiativeRole | null; archived: boolean; active: boolean }>`
     SELECT current_initiative_role(${initiativeId}::uuid) AS role,
            initiative_is_archived(${initiativeId}::uuid) AS archived,
            current_user_is_active() AS active`.execute(tx);
   const row = rows[0];
   if (!row?.active) return 'accountDeactivated';
-  return can(row.role, 'askAssistant', { archived: row.archived }) ? 'ok' : 'accessLost';
+  return can(row.role, action, { archived: row.archived }) ? 'ok' : 'accessLost';
 }

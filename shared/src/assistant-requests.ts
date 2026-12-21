@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AssistantChange } from './assistant-changes.js';
 import { type Locale, LOCALES, translate } from './i18n.js';
 import type { Screen } from './screens.js';
+import type { ThemeNumber } from './themes.js';
 
 /** Les sept usages du premier lot (AS10), codes de la spécification. */
 export const ASSISTANT_USAGES = [
@@ -17,6 +18,9 @@ export const ASSISTANT_USAGES = [
   'free_question',
 ] as const;
 export type AssistantUsage = (typeof ASSISTANT_USAGES)[number];
+
+/** Un tour de séance de questionnement, là où il compte comme une demande en attente (AO40) ; pas un usage à lancer. */
+export const QUESTIONING_SESSION_USAGE = 'questioning_session';
 
 /** Usages sans élément choisi, posés depuis l'initiative : leurs demandes s'y rangent (AS10, AS22). */
 export const USAGES_WITHOUT_ELEMENT = ['next_steps', 'status_review', 'free_question'] as const satisfies readonly AssistantUsage[];
@@ -369,9 +373,26 @@ export interface UnreadAdviceDto {
   elementExists: boolean;
 }
 
-/** Réponse du compteur global : les avis non lus, et si l'auteur attend encore un avis (relecture plus fréquente). */
+/** Tour de séance de questionnement non lu de l'auteur (AO40), compté avec ses avis non lus. */
+export interface UnreadTurnDto {
+  id: string;
+  initiative: { id: string; code: string; name: string };
+  /** Thème de la séance. */
+  theme: ThemeNumber;
+  status: UnreadStatus;
+  failureReason: AssistantFailureReason | null;
+  createdAt: string;
+}
+
+/** Ce que réunit le menu du compteur : un avis non lu, ou un tour de séance non lu (AO40). */
+export type UnreadItem = UnreadAdviceDto | UnreadTurnDto;
+export const isUnreadTurn = (item: UnreadItem): item is UnreadTurnDto => 'theme' in item;
+
+/** Réponse du compteur global : les avis et tours non lus, et si l'auteur en attend encore un (relecture plus fréquente). */
 export interface UnreadAdviceListDto {
   unread: UnreadAdviceDto[];
+  /** À part des avis : un client plus ancien les ignore sans se tromper. */
+  turns: UnreadTurnDto[];
   hasUnfinished: boolean;
 }
 
@@ -380,11 +401,11 @@ export interface UnreadAdviceListDto {
  * par initiative, du plus récent au plus ancien ; l'initiative de l'avis le plus
  * récent en tête.
  */
-export function unreadByInitiative(
-  list: readonly UnreadAdviceDto[],
-): { initiative: UnreadAdviceDto['initiative']; requests: UnreadAdviceDto[] }[] {
+export function unreadByInitiative<T extends UnreadItem>(
+  list: readonly T[],
+): { initiative: UnreadItem['initiative']; requests: T[] }[] {
   const newestFirst = [...list].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
-  const groups = new Map<string, { initiative: UnreadAdviceDto['initiative']; requests: UnreadAdviceDto[] }>();
+  const groups = new Map<string, { initiative: UnreadItem['initiative']; requests: T[] }>();
   for (const request of newestFirst) {
     const group = groups.get(request.initiative.id) ?? { initiative: request.initiative, requests: [] };
     group.requests.push(request);
@@ -396,10 +417,12 @@ export function unreadByInitiative(
 /**
  * Où s'ouvre un avis non lu choisi dans le menu (ticket 08) : là où la demande se
  * range, l'onglet « Assistant » de l'élément d'origine (le premier choisi), sinon
- * le fil de l'initiative ; le fil aussi quand l'élément n'existe plus.
+ * le fil de l'initiative ; le fil aussi quand l'élément n'existe plus. Un tour de
+ * séance ouvre le panneau, sur l'écran de son thème (AO40).
  */
-export function unreadDestination(request: UnreadAdviceDto): Screen {
+export function unreadDestination(request: UnreadItem): Screen {
   const initiativeId = request.initiative.id;
+  if (isUnreadTurn(request)) return { kind: 'theme', initiativeId, theme: request.theme, session: true };
   const first = request.elementIds[0];
   if (first && request.elementExists) {
     switch (placedOn(request)) {
@@ -474,7 +497,8 @@ export const isValidAssistantRequest = (input: CreateAssistantRequestInput): boo
 /** Corps du refus `unfinished` : la demande non terminée, pour la nommer. */
 export interface UnfinishedRequestBody {
   refusal: 'unfinished';
-  usage: AssistantUsage;
+  /** Usage de la demande qui bloque, ou une séance de questionnement dont un tour attend (AO40). */
+  usage: AssistantUsage | typeof QUESTIONING_SESSION_USAGE;
   status: AssistantRequestStatus;
 }
 

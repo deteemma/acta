@@ -40,6 +40,7 @@ import {
   unreadByInitiative,
   unreadCountText,
   unreadDestination,
+  type UnreadTurnDto,
 } from './assistant-requests.js';
 
 test('annulation par l’auteur tant que la demande n’est pas terminée (AS6)', () => {
@@ -476,6 +477,20 @@ test('un avis non lu s’ouvre là où la demande se range : l’onglet « Assis
   });
   // Élément supprimé depuis : la demande ne se voit plus que dans le fil.
   assert.deepEqual(unreadDestination(unread('r', 'a', at, 'review_page', false)), { kind: 'assistantThread', initiativeId: 'a' });
+});
+
+test('un tour prêt compte parmi les avis non lus et ouvre le panneau de sa séance (AO40)', () => {
+  const turn: UnreadTurnDto = {
+    id: 't1',
+    initiative: { id: 'a', code: 'A', name: 'A' },
+    theme: 3,
+    status: 'answered',
+    failureReason: null,
+    createdAt: '2026-11-29T10:00:00.000Z',
+  };
+  assert.deepEqual(unreadDestination(turn), { kind: 'theme', initiativeId: 'a', theme: 3, session: true });
+  const [group] = unreadByInitiative([turn, unread('a1', 'a', '2026-11-30T10:00:00.000Z')]);
+  assert.deepEqual(group!.requests.map((r) => r.id), ['a1', 't1']);
 });
 
 test('compteur des avis non lus : « Aucun avis non lu », « 1 avis non lu », « 3 avis non lus » (ticket 08)', () => {

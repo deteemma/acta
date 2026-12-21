@@ -30,6 +30,7 @@ export * from './offline-copy.js';
 export * from './offline-session.js';
 export * from './orientation-advice.js';
 export * from './pending-sends.js';
+export * from './questioning-session.js';
 export * from './sync-indicator.js';
 export * from './page-images.js';
 export * from './references.js';

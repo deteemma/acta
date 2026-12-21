@@ -10,6 +10,8 @@ import {
   journeyHome,
   screenInitiativeId,
   screenNodeKey,
+  isUnreadTurn,
+  unreadDestination,
 } from '@app/shared';
 import type { User } from 'oidc-client-ts';
 import { BookOpen, ListChecks, LogOut, MessagesSquare, PanelLeft, Plus, Route, Search, Settings2 } from 'lucide-react';
@@ -234,7 +236,7 @@ function Shell({ user }: { user: User }) {
   const dataVersion = [actionsVersion, stakeholdersVersion, needsVersion, requirementsVersion, pagesVersion, initiativeVersion].join('-');
   const { data, pending: dataPending, error: dataError } = useInitiativeData(shownId, dataVersion);
   const selectedKey = screenInitiative && screenInitiative === shownId ? screenNodeKey(screen) : null;
-  const shownUnread = (unreadAdvice ?? []).filter((r) => r.initiative.id === shownId).length;
+  const shownUnread = (unreadAdvice ?? []).filter((r) => r.initiative.id === shownId);
 
   useTitleFocus(screen);
 
@@ -437,10 +439,13 @@ function Shell({ user }: { user: User }) {
               {/* Avis non lus de l'initiative affichée (AS23). */}
               {shownId && (
                 <InitiativeUnreadAdvice
-                  count={shownUnread}
+                  count={shownUnread.length}
                   onOpen={() => {
                     setTreeOpen(false);
-                    void goTo({ kind: 'assistantThread', initiativeId: shownId });
+                    // Le fil ne réunit que les demandes : un tour de séance seul ouvre son panneau (AO40).
+                    const [first] = shownUnread;
+                    const onlyTurns = first && shownUnread.every(isUnreadTurn);
+                    void goTo(onlyTurns ? unreadDestination(first) : { kind: 'assistantThread', initiativeId: shownId });
                   }}
                 />
               )}
@@ -499,7 +504,7 @@ function Shell({ user }: { user: User }) {
                   >
                     <MessagesSquare />
                     {t('assistant.thread')}
-                    <UnreadCount count={shownUnread} />
+                    <UnreadCount count={shownUnread.filter((r) => !isUnreadTurn(r)).length} />
                   </HelpTipButton>
                 )}
                 <HelpTipButton

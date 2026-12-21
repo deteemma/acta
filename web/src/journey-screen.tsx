@@ -41,6 +41,7 @@ import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
 import { DesignatedThemeReminder, useOrientationAdvice } from './orientation-advice';
 import { canEditPages } from './page-screen';
+import { canBeQuestioned, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
 import { canEditRequirements } from './requirement-screen';
 import { useOpenNode } from './references';
 import { StatusLabel } from './requirement-statuses';
@@ -126,12 +127,15 @@ export function ThemeCounts({ content }: { content: ThemeContent }) {
 export function ThemeScreen({
   data,
   place,
+  session,
   babok,
   collapsed,
   onCollapsedChange,
 }: {
   data: InitiativeData;
   place: ThemePlace;
+  /** Panneau de la séance de questionnement ouvert par-dessus (AO35). */
+  session: boolean;
   babok: BabokDto | null;
   /** « Ce qui est attendu de vous » replié : réglage de la personne, pour tous les thèmes (TH20). */
   collapsed: boolean;
@@ -150,6 +154,7 @@ export function ThemeScreen({
   const { open } = useDialogs();
   const suggested = useSuggestedTemplates(initiative, place);
   const { advice } = useOrientationAdvice(initiative);
+  const questioning = useQuestioningSession(initiativeId);
   return (
     <ScreenLayout
       // « {initiative} › Parcours » : la fiche de l'initiative, puis le Parcours, onglet « Thèmes » (TH19).
@@ -160,6 +165,7 @@ export function ThemeScreen({
       // « Hors des thèmes » n'a pas de surtitre (TH25).
       kind={outside ? undefined : t('theme.kicker', { n: place })}
       title={themeName(locale, place)}
+      actions={!outside && canBeQuestioned(initiative) && <QuestioningButton key={place} initiative={initiative} theme={place} state={questioning} />}
     >
       {advice?.theme === place && <DesignatedThemeReminder advice={advice} />}
       <details
@@ -216,6 +222,7 @@ export function ThemeScreen({
         );
       })}
       {!outside && <ThemeNeighbors theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
+      {session && !outside && <QuestioningPanel initiative={initiative} theme={place} state={questioning} />}
     </ScreenLayout>
   );
 }

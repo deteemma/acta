@@ -1,0 +1,236 @@
+// Tours d'une séance de questionnement (AO36 à AO40, AO51) avec un Ollama simulé et
+// une file en mémoire, qui suit les mêmes règles que la base : un passage de statut
+// ne vaut que pour un tour encore non terminé.
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+import { ASSISTANT_SETTINGS_DEFAULTS, type AssistantRequestStatus, type Locale, type ThemeNumber } from '@app/shared';
+import type { AuthorAccess } from './assistant-context.service.js';
+import { type ChatRequest, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
+import type { PendingTurn, QuestioningQueue, TurnStart } from './questioning-queue.service.js';
+import type { QuestioningRead } from './questioning-reading.service.js';
+import { type QuestioningReader, QuestioningWorker } from './questioning-worker.service.js';
+
+interface StoredTurn extends PendingTurn {
+  status: AssistantRequestStatus;
+  reason?: string;
+  start?: TurnStart;
+  questions?: string[];
+}
+
+class MemoryQueue implements QuestioningQueue {
+  readonly turns: StoredTurn[] = [];
+  access: AuthorAccess = 'ok';
+
+  add(id: string, change: Partial<PendingTurn> = {}): void {
+    this.turns.push({
+      id,
+      initiativeId: 'A',
+      authorId: 'alice',
+      theme: 3,
+      locale: 'fr',
+      history: [],
+      createdAt: at('10:00'),
+      status: 'pending',
+      ...change,
+    });
+  }
+  async pending(limit: number) {
+    return this.turns.filter((t) => t.status === 'pending').slice(0, limit);
+  }
+  private move(id: string, from: AssistantRequestStatus[], change: Partial<StoredTurn>): boolean {
+    const turn = this.turns.find((t) => t.id === id)!;
+    if (!from.includes(turn.status)) return false;
+    Object.assign(turn, change);
+    return true;
+  }
+  async markRunning(id: string, start: TurnStart) {
+    return this.move(id, ['pending'], { status: 'running', start });
+  }
+  async answer(id: string, questions: string[]) {
+    return this.move(id, ['running'], { status: 'answered', questions });
+  }
+  async fail(id: string, reason: string) {
+    return this.move(id, ['pending', 'running'], { status: 'failed', reason });
+  }
+  async cancel(id: string, reason: string) {
+    return this.move(id, ['pending', 'running'], { status: 'cancelled', reason });
+  }
+  async failAbandoned(followed: readonly string[]) {
+    for (const turn of this.turns) if (turn.status === 'running' && !followed.includes(turn.id)) await this.fail(turn.id, 'unavailable');
+  }
+  async authorAccess() {
+    return this.access;
+  }
+  get states() {
+    return this.turns.map((t) => `${t.id} : ${t.status}${t.reason ? ` (${t.reason})` : ''}`);
+  }
+}
+
+class FakeReader implements QuestioningReader {
+  result: QuestioningRead = { outcome: 'read', text: 'Données du thème' };
+  readonly reads: { authorId: string; initiativeId: string; theme: ThemeNumber; locale: Locale }[] = [];
+  async read(authorId: string, initiativeId: string, theme: ThemeNumber, locale: Locale) {
+    this.reads.push({ authorId, initiativeId, theme, locale });
+    return this.result;
+  }
+}
+
+/** Ollama simulé : chaque appel attend que le test y réponde, ou que son délai passe. */
+class FakeOllama implements OllamaPort {
+  reachable = true;
+  refuses = false;
+  readonly calls: { request: ChatRequest; answer: (text: string) => void; cut: () => void }[] = [];
+  async contextLength() {
+    if (!this.reachable) throw new OllamaUnreachableError('injoignable');
+    if (this.refuses) throw new OllamaRefusedError('/api/show : 404');
+    return 131_072;
+  }
+  chat(_url: string, request: ChatRequest) {
+    return new Promise<string>((resolve, reject) => {
+      const cut = () => reject(new OllamaUnreachableError('coupé'));
+      request.signal.addEventListener('abort', cut);
+      this.calls.push({ request, answer: resolve, cut });
+    });
+  }
+}
+
+const at = (time: string) => new Date(`2026-12-21T${time}:00`);
+const SETTINGS = { ...ASSISTANT_SETTINGS_DEFAULTS };
+const ANSWER = '{"questions": ["Qui décide ?", "Quel délai ?"]}';
+
+let queue: MemoryQueue;
+let reader: FakeReader;
+let ollama: FakeOllama;
+let worker: QuestioningWorker;
+const newWorker = (ollamaUrl: string | null = 'http://ollama:11434') =>
+  new QuestioningWorker({ ollamaUrl }, { assistantModel: async () => 'batiai/gemma4-26b:iq4' }, queue, reader, ollama);
+
+/** Lance le premier tour en file, comme le fait le traitement de fond quand une place est libre. */
+const start = async (settings = SETTINGS) => worker.start((await worker.pending(1))[0]!, settings, () => at('10:00'));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const answer = async (text = ANSWER) => {
+  ollama.calls.at(-1)!.answer(text);
+  await settle();
+};
+
+beforeEach(() => {
+  queue = new MemoryQueue();
+  reader = new FakeReader();
+  ollama = new FakeOllama();
+  worker = newWorker();
+});
+
+describe('un tour (AO36 à AO39, AO51)', () => {
+  test('les questions sont gardées, avec la version du guide', async () => {
+    queue.add('t1');
+    assert.equal(await start(), 'started');
+    assert.deepEqual(queue.states, ['t1 : running']);
+    assert.equal(worker.inProgress, 1);
+
+    await answer();
+    assert.deepEqual(queue.states, ['t1 : answered']);
+    assert.deepEqual(queue.turns[0]!.questions, ['Qui décide ?', 'Quel délai ?']);
+    assert.match(queue.turns[0]!.start!.guideVersion, /^\d+\.\d+$/);
+    assert.equal(worker.inProgress, 0);
+  });
+
+  test('données relues avec les droits de l’auteur, puis le guide du thème, l’historique et sa langue', async () => {
+    queue.add('t2', { locale: 'en', history: [{ questions: ['Qui décide ?'], answers: ['La direction'] }] });
+    await start();
+    assert.deepEqual(reader.reads, [{ authorId: 'alice', initiativeId: 'A', theme: 3, locale: 'en' }]);
+    const { model, contextLength, messages } = ollama.calls[0]!.request;
+    assert.equal(model, 'batiai/gemma4-26b:iq4');
+    assert.equal(contextLength, 131_072);
+    assert.match(messages[0]!.content, /Thème 3 — Recueillir/);
+    assert.doesNotMatch(messages[0]!.content, /Choisir la solution/);
+    assert.match(messages[1]!.content, /Données du thème/);
+    assert.match(messages.at(-1)!.content, /La direction/);
+    assert.match(messages.at(-1)!.content, /anglais/);
+  });
+
+  test('sans adresse d’Ollama, aucun tour n’est pris (AO4)', async () => {
+    worker = newWorker(null);
+    queue.add('t1');
+    assert.deepEqual(await worker.pending(1), []);
+  });
+});
+
+describe('droits revérifiés (AO43)', () => {
+  test('perdus avant le traitement : tour annulé, rien n’est envoyé', async () => {
+    reader.result = { outcome: 'accessLost' };
+    queue.add('t1');
+    assert.equal(await start(), 'ended');
+    assert.deepEqual(queue.states, ['t1 : cancelled (accessLost)']);
+    assert.equal(ollama.calls.length, 0);
+  });
+
+  test('perdus pendant la réponse : les questions ne sont pas gardées', async () => {
+    queue.add('t1');
+    await start();
+    queue.access = 'accountDeactivated';
+    await answer();
+    assert.deepEqual(queue.states, ['t1 : cancelled (accountDeactivated)']);
+  });
+});
+
+describe('échecs (AO5, AO6)', () => {
+  test('réponse inexploitable, ou modèle refusé : l’assistant n’a pas pu répondre', async () => {
+    queue.add('t1');
+    await start();
+    await answer('Bonjour');
+    ollama.refuses = true;
+    queue.add('t2');
+    assert.equal(await start(), 'ended');
+    assert.deepEqual(queue.states, ['t1 : failed (noAnswer)', 't2 : failed (noAnswer)']);
+  });
+
+  test('données au-delà du plafond : trop volumineuses, rien n’est envoyé', async () => {
+    reader.result = { outcome: 'read', text: 'x'.repeat(200_000) };
+    queue.add('t1');
+    assert.equal(await start(), 'ended');
+    assert.deepEqual(queue.states, ['t1 : failed (dataTooLarge)']);
+    assert.equal(ollama.calls.length, 0);
+  });
+
+  test('coupure pendant la réponse : assistant indisponible', async () => {
+    queue.add('t1');
+    await start();
+    ollama.calls[0]!.cut();
+    await settle();
+    assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
+  });
+
+  test('délai maximal d’une réponse rapide : délai dépassé', async () => {
+    queue.add('t1');
+    await start({ ...SETTINGS, quickTimeoutMinutes: 1 / 60_000 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.deepEqual(queue.states, ['t1 : failed (timeout)']);
+  });
+
+  test('Ollama injoignable avant l’envoi : le tour attend dans la file', async () => {
+    ollama.reachable = false;
+    queue.add('t1');
+    assert.equal(await start(), 'unreachable');
+    assert.deepEqual(queue.states, ['t1 : pending']);
+  });
+
+  test('ACTA redémarre pendant un tour : assistant indisponible', async () => {
+    queue.add('t1');
+    await start();
+    await worker.failAbandoned();
+    assert.deepEqual(queue.states, ['t1 : running']);
+
+    worker = newWorker();
+    await worker.failAbandoned();
+    assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
+  });
+
+  test('annulé pendant la réponse : les questions sont ignorées', async () => {
+    queue.add('t1');
+    await start();
+    await queue.cancel('t1', 'byAuthor');
+    await answer();
+    assert.deepEqual(queue.states, ['t1 : cancelled (byAuthor)']);
+  });
+});

@@ -47,7 +47,9 @@ import {
   threadRequests,
   type UnfinishedRequestBody,
   isUnread,
-  type UnreadAdviceDto,
+  isUnreadTurn,
+  themeName,
+  type UnreadItem,
   type UnreadAdviceListDto,
   unreadByInitiative,
   unreadCountText,
@@ -55,7 +57,7 @@ import {
   USAGES_WITHOUT_ELEMENT,
 } from '@app/shared';
 import { AlertTriangle, ChevronDown, ChevronRight, Info, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from './api';
 import { isAssistantInstalled } from './auth';
 import {
@@ -76,14 +78,19 @@ import { useTicketTypes } from './ticket-types';
 import { useUnsavedForm } from './unsaved-changes';
 
 /** Intervalle de relecture tant qu'une demande n'est pas terminée. */
-const POLL_MS = 10_000;
+export const POLL_MS = 10_000;
 
 /** Relecture du compteur global quand aucune demande n'attend son avis. */
 const UNREAD_REFRESH_MS = 60_000;
 
-/** Prévient les écrans qu'une demande vient d'être posée, effacée ou ouverte. */
+/** Prévient les écrans qu'une demande vient d'être posée, effacée ou ouverte ; ou un tour de séance. */
 const requested = new EventTarget();
 const notifyRequested = () => requested.dispatchEvent(new Event('requested'));
+export { notifyRequested as notifyAssistantWork };
+export function onAssistantWork(listener: () => void): () => void {
+  requested.addEventListener('requested', listener);
+  return () => requested.removeEventListener('requested', listener);
+}
 
 /**
  * Avis choisi dans le menu du compteur (ticket 08) : sa carte s'ouvre dès
@@ -150,7 +157,7 @@ function useRequestOpening<T extends HTMLElement>(request: AssistantRequestDto, 
  * demande posée, effacée ou ouverte, souvent tant qu'une demande attend son avis,
  * chaque minute sinon. Null sans assistant installé (AS25) ou tant qu'ils ne sont pas connus.
  */
-export function useUnreadAdvice(): UnreadAdviceDto[] | null {
+export function useUnreadAdvice(): UnreadItem[] | null {
   const installed = isAssistantInstalled();
   const [loaded, setLoaded] = useState<UnreadAdviceListDto | null>(null);
   // Sans réponse, le compteur garde ce qu'il montrait.
@@ -170,7 +177,8 @@ export function useUnreadAdvice(): UnreadAdviceDto[] | null {
     return () => clearInterval(timer);
   }, [installed, waiting, load]);
 
-  return installed ? (loaded?.unread ?? null) : null;
+  // Avis et tours de séance prêts (AO40), dans un même compteur.
+  return useMemo(() => (installed && loaded ? [...loaded.unread, ...loaded.turns] : null), [installed, loaded]);
 }
 
 /** « Avis non lu », sur la carte de la demande (ticket 08). */
@@ -184,7 +192,7 @@ function UnreadBadge() {
  * alertes (AS23 ; ticket 08, complément du 27.11.2026) : il ouvre un menu sans
  * quitter l'écran ; Échap ou un clic à côté le referme. Absent sans assistant installé (AS25).
  */
-export function UnreadAdviceButton({ unread }: { unread: UnreadAdviceDto[] | null }) {
+export function UnreadAdviceButton({ unread }: { unread: UnreadItem[] | null }) {
   const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -232,17 +240,17 @@ export function UnreadAdviceButton({ unread }: { unread: UnreadAdviceDto[] | nul
  * plus récent au plus ancien ; un clic change d'initiative si besoin et ouvre la
  * demande là où elle se range (ticket 08, complément du 27.11.2026).
  */
-function UnreadAdviceMenu({ id, unread, onClose }: { id: string; unread: UnreadAdviceDto[]; onClose: () => void }) {
+function UnreadAdviceMenu({ id, unread, onClose }: { id: string; unread: UnreadItem[]; onClose: () => void }) {
   const { t, locale } = useI18n();
   const { goTo } = useScreens();
   const title = unreadCountText(locale, unread.length);
-  const openAdvice = (request: UnreadAdviceDto) => {
+  const openAdvice = (request: UnreadItem) => {
     onClose();
     // Une fois l'écran quitté seulement : refuser de quitter une saisie non
     // enregistrée n'ouvre rien. Une carte déjà affichée s'ouvre aussitôt, une
     // carte à venir dès qu'elle s'affiche.
     void goTo(unreadDestination(request)).then((left) => {
-      if (left) focusRequest(request.id);
+      if (left && !isUnreadTurn(request)) focusRequest(request.id);
     });
   };
   return (
@@ -260,8 +268,16 @@ function UnreadAdviceMenu({ id, unread, onClose }: { id: string; unread: UnreadA
                   <span className="assistant-dot" aria-hidden="true" />
                   <span>
                     <strong>
-                      {t(`assistant.usage.${request.usage}`)}
-                      {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
+                      {isUnreadTurn(request) ? (
+                        <>
+                          {t('questioning.title')} · {themeName(locale, request.theme)}
+                        </>
+                      ) : (
+                        <>
+                          {t(`assistant.usage.${request.usage}`)}
+                          {request.elementReferences.length > 0 && <> · {enumeration(locale, request.elementReferences)}</>}
+                        </>
+                      )}
                     </strong>
                     <small className="muted">
                       {request.status === 'failed' && request.failureReason
@@ -975,7 +991,7 @@ function dataTooLargeKey(usage: AssistantUsage | null, initiativeSent: boolean, 
 }
 
 /** Refus de l'envoi ; « demande non terminée » nomme la demande qui attend (AS3, ticket 08). */
-function refusalError(
+export function refusalError(
   error: unknown,
   t: (key: MessageKey, params?: Record<string, string | number>) => string,
   /** Message du plafond propre à la demande (dataTooLargeKey). */

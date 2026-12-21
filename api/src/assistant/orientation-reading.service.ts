@@ -7,13 +7,13 @@ import {
   type ProposalReading,
   type ReadElement,
   readElements,
-  themeContents,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { BabokService } from '../babok/babok.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
 import { AssistantContextService } from './assistant-context.service.js';
+import { readThemes } from './theme-reading.js';
 
 /** Ce que l'avis d'orientation lit d'une initiative. */
 export interface OrientationReading {
@@ -112,24 +112,4 @@ async function ownerLocale(tx: Tx, initiativeId: string): Promise<Locale> {
     .limit(1)
     .executeTakeFirst();
   return owner?.locale ?? 'fr';
-}
-
-/** Éléments de l'initiative rangés dans les huit thèmes (TH1, TH11), et ceux qu'une proposition peut citer. */
-async function readThemes(tx: Tx, initiativeId: string) {
-  const stakeholders = await tx.selectFrom('stakeholder').select(['id', 'name']).where('initiative_id', '=', initiativeId).execute();
-  const needs = await tx.selectFrom('need').select(['id', 'reference']).where('initiative_id', '=', initiativeId).execute();
-  const requirements = await tx.selectFrom('requirement').select(['id', 'reference']).where('initiative_id', '=', initiativeId).execute();
-  const scenarios = await tx.selectFrom('gherkin_scenario').select('id').where('initiative_id', '=', initiativeId).execute();
-  const tickets = await tx.selectFrom('ticket').select(['id', 'type', 'task_id']).where('initiative_id', '=', initiativeId).execute();
-  const pages = await tx.selectFrom('page').select(['id', 'task_id', 'template_id']).where('initiative_id', '=', initiativeId).execute();
-  const contents = themeContents({
-    stakeholders,
-    needs,
-    requirements,
-    scenarios,
-    tickets,
-    actions: tickets.flatMap((t) => (t.type === 'action' && t.task_id ? [{ id: t.id, taskId: t.task_id }] : [])),
-    pages: pages.map((p) => ({ id: p.id, taskId: p.task_id, templateId: p.template_id })),
-  });
-  return { contents, stakeholders, needs, requirements };
 }

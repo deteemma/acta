@@ -104,6 +104,15 @@ test('avis d’orientation : tout membre le lit, lecteur compris, initiative arc
   assert.equal(can(null, 'viewOrientationAdvice'), false);
 });
 
+test('séance de questionnement : propriétaire et contributeur la conduisent, initiative non archivée ; son auteur la lit tant qu’il est membre (AO34, AO57)', () => {
+  assert.equal(can('owner', 'conductQuestioningSession'), true);
+  assert.equal(can('contributor', 'conductQuestioningSession'), true);
+  assert.equal(can('reader', 'conductQuestioningSession'), false);
+  assert.equal(can('owner', 'conductQuestioningSession', { archived: true }), false);
+  assert.equal(can('reader', 'viewQuestioningSession', { archived: true }), true);
+  assert.equal(can(null, 'viewQuestioningSession'), false);
+});
+
 test('liens : propriétaire et contributeur les créent et les retirent ; lecteur et initiative archivée : lecture seule', () => {
   assert.equal(can('owner', 'editLinks'), true);
   assert.equal(can('contributor', 'editLinks'), true);

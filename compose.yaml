@@ -46,7 +46,7 @@ services:
       # Modèle de l'assistant : valeur du fichier d'un Réglage d'installation
       # (ADR-0029), indiquée à Hermes à chaque demande. Même défaut que le service assistant.
       OLLAMA_MODEL: ${OLLAMA_MODEL:-batiai/gemma4-26b:iq4}
-      # Avis d'orientation : appels directs d'Ollama (ADR-0035) ; vide = aucun avis (AO4).
+      # Avis d'orientation et séances de questionnement : appels directs d'Ollama (ADR-0035) ; vide = aucun des deux (AO4).
       OLLAMA_URL: ${OLLAMA_URL:-}
       # Heure du passage de nuit, HH:MM, dans le fuseau ci-dessous (AO53).
       ORIENTATION_NIGHTLY_TIME: ${ORIENTATION_NIGHTLY_TIME:-}

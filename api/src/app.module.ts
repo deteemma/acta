@@ -44,6 +44,11 @@ import { OrientationAdviceService } from './assistant/orientation-advice.service
 import { DatabaseOrientationQueue } from './assistant/orientation-queue.service.js';
 import { OrientationReadingService } from './assistant/orientation-reading.service.js';
 import { OrientationWorker } from './assistant/orientation-worker.service.js';
+import { DatabaseQuestioningQueue } from './assistant/questioning-queue.service.js';
+import { QuestioningReadingService } from './assistant/questioning-reading.service.js';
+import { QuestioningSessionController } from './assistant/questioning-session.controller.js';
+import { QuestioningSessionService } from './assistant/questioning-session.service.js';
+import { QuestioningWorker } from './assistant/questioning-worker.service.js';
 import { AppConfig } from './config/app-config.js';
 import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -80,6 +85,7 @@ import { UsersService } from './users/users.service.js';
     AssistantRequestsController,
     UnreadAdviceController,
     OrientationAdviceController,
+    QuestioningSessionController,
     LinksController,
     CommentsController,
     AttachmentsController,
@@ -150,6 +156,10 @@ import { UsersService } from './users/users.service.js';
     OrientationAdviceService,
     DatabaseOrientationQueue,
     OrientationWorker,
+    QuestioningReadingService,
+    QuestioningSessionService,
+    DatabaseQuestioningQueue,
+    QuestioningWorker,
     AssistantWorker,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
