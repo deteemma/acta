@@ -503,7 +503,11 @@ ul.dense-list > li {
   color: var(--muted);
   text-decoration: underline;
 }
+/* Surtitre seul sur sa ligne ; dessous, titre et étiquettes à gauche, boutons à droite. */
 .data-head {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 0;
   margin: var(--space-2) 0 var(--space-4);
 }
 .page .data-head h1 {
@@ -513,7 +517,11 @@ ul.dense-list > li {
   outline: none;
 }
 .data-kind {
+  flex-basis: 100%;
   color: var(--muted);
+}
+.data-head .data-actions {
+  margin: 0 0 0 auto;
 }
 .data-badges {
   display: flex;
