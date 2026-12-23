@@ -4,7 +4,7 @@
 
 **Blocked by:** aucun
 
-**Status:** ready-for-human (réalisé le 23.12.2026, reste la première connexion de la responsable avec `admin` dans les deux applications)
+**Status:** done (validé par la responsable fonctionnelle le 23.12.2026 : première connexion avec `admin` faite sur les deux applications)
 
 ## Décisions de la responsable (23.12.2026)
 
@@ -43,5 +43,5 @@ Premier lancement arrêté dès la connexion à Keycloak, avant toute modificati
 
 ## Reste à faire
 
-- [ ] Première connexion avec `admin` / `admin` sur acta : changement du mot de passe, saisie de l'adresse e-mail, du prénom et du nom.
-- [ ] Même chose sur mesuraTemporis.
+- [x] Première connexion avec `admin` / `admin` sur acta : changement du mot de passe, saisie de l'adresse e-mail, du prénom et du nom.
+- [x] Même chose sur mesuraTemporis.
