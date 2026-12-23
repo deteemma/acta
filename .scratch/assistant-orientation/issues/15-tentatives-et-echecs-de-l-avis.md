@@ -17,9 +17,9 @@ Règles : [spécification](../spec.md) AO5, AO6, AO10, AO19 (mention « nuit pro
 - [x] Tests de `shared/` sur le calcul des relances et des bornes.
 - [ ] Validation à la main : Ollama arrêté pendant un passage, 2 tentatives, 0 tentative.
 
-## Points d'interprétation à confirmer (23.12.2026)
+## Décisions de la responsable fonctionnelle (23.12.2026)
 
-Choix faits par analogie, sans règle écrite ; à confirmer par la responsable fonctionnelle :
+Choix faits par analogie, sans règle écrite, **confirmés tous les cinq** par la responsable fonctionnelle le 23.12.2026 et reportés dans la spécification (AO10) :
 
 1. **« Données trop volumineuses »** compte comme une tentative échouée et part en relance s'il en reste ; la relance relit l'initiative, l'échec se répète si rien n'a changé.
 2. **ACTA arrêté pendant un avis** : tentative échouée « assistant indisponible », relance s'il en reste (le ticket 14 faisait échouer l'avis tout de suite).
