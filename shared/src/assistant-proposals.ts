@@ -4,6 +4,7 @@
 // d'une séance.
 import { NEED_NATURES, type NeedNature } from './needs.js';
 import { REQUIREMENT_TYPES, type RequirementType } from './requirements.js';
+import { can, type InitiativeAction, type InitiativeRole } from './roles.js';
 import { STAKEHOLDER_LEVELS, STAKEHOLDER_ROLES, type StakeholderLevel, type StakeholderRole } from './stakeholders.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { RISK_LEVELS, type RiskLevel } from './tickets.js';
@@ -11,6 +12,30 @@ import { RISK_LEVELS, type RiskLevel } from './tickets.js';
 /** Les six sortes (AO21). */
 export const PROPOSAL_KINDS = ['stakeholder', 'need', 'requirement', 'question', 'risk', 'action'] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+
+/** Droit de créer l'élément à la main, celui de la route de création (AO29) : Question et Risque sont des tickets. */
+export const PROPOSAL_CREATE_PERMISSION = {
+  stakeholder: 'editStakeholders',
+  need: 'editNeeds',
+  requirement: 'editRequirements',
+  question: 'editActions',
+  risk: 'editActions',
+  action: 'editActions',
+} as const satisfies Record<ProposalKind, InitiativeAction>;
+
+/**
+ * Sorte de proposition que crée la route générique des tickets pour ce type : la
+ * Question et le Risque ; l'Action garde sa route (AO21). Null pour tout autre type.
+ */
+export const ticketProposalKind = (type: string): Extract<ProposalKind, 'question' | 'risk'> | null =>
+  type === 'question' || type === 'risk' ? type : null;
+
+/**
+ * Retenir une proposition d'un avis : le droit de créer l'élément à la main, sur
+ * une initiative non archivée ; jamais un lecteur (AO29, AO57).
+ */
+export const canRetainProposal = (role: InitiativeRole | null | undefined, kind: ProposalKind, initiative: { archived: boolean }): boolean =>
+  can(role, PROPOSAL_CREATE_PERMISSION[kind], initiative);
 
 interface ProposalBase {
   title: string;
@@ -20,13 +45,27 @@ interface ProposalBase {
   justification: string;
 }
 
-/** Une valeur inexploitable a laissé son champ vide (AO24) ; les éléments cités sont des identifiants. */
+/**
+ * Une valeur inexploitable a laissé son champ vide (AO24) ; les éléments cités sont
+ * des identifiants. Une proposition du même avis citée l'est par sa position dans
+ * la liste (`…Proposals`, `parentProposal`, AO25) : champ absent si elle n'en cite
+ * aucune, comme dans les avis produits avant le ticket 16.
+ */
 export type AssistantProposal = ProposalBase &
   (
     | { kind: 'stakeholder'; roles: StakeholderRole[]; influence: StakeholderLevel | null; interest: StakeholderLevel | null }
-    | { kind: 'need'; nature: NeedNature | null; stakeholderIds: string[] }
-    | { kind: 'requirement'; type: RequirementType | null; needIds: string[]; parentId: string | null; stakeholderIds: string[] }
-    | { kind: 'question'; stakeholderIds: string[] }
+    | { kind: 'need'; nature: NeedNature | null; stakeholderIds: string[]; stakeholderProposals?: number[] }
+    | {
+        kind: 'requirement';
+        type: RequirementType | null;
+        needIds: string[];
+        needProposals?: number[];
+        parentId: string | null;
+        parentProposal?: number;
+        stakeholderIds: string[];
+        stakeholderProposals?: number[];
+      }
+    | { kind: 'question'; stakeholderIds: string[]; stakeholderProposals?: number[] }
     | { kind: 'risk'; probability: RiskLevel | null; impact: RiskLevel | null }
     | { kind: 'action'; taskId: string | null; techniqueId: string | null }
   );
@@ -92,46 +131,90 @@ export const textOf = (value: unknown): string => (typeof value === 'string' ? v
 const textsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
 /** La valeur si elle est dans la liste d'ACTA, sinon null (AO24). */
 export const oneOf = <T extends string>(values: readonly T[], value: unknown): T | null => values.find((v) => v === value) ?? null;
-/** Identifiants des éléments cités qui existent, sans doublon (AO24). */
-const cited = <E extends { id: string }>(elements: readonly E[], labelOf: (element: E) => string, value: unknown): string[] => {
-  const ids = textsOf(value).map((label) => elements.find((e) => labelOf(e).toLowerCase() === label.toLowerCase())?.id);
-  return [...new Set(ids.filter((id) => id !== undefined))];
+const sameLabel = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Éléments cités : les identifiants de ceux qui existent, sans doublon (AO24), et
+ * les libellés restés sans élément, qui citent peut-être une autre proposition (AO25).
+ */
+interface Citation {
+  ids: string[];
+  unmatched: string[];
+}
+const cited = <E extends { id: string }>(elements: readonly E[], labelOf: (element: E) => string, value: unknown): Citation => {
+  const ids: string[] = [];
+  const unmatched: string[] = [];
+  for (const label of textsOf(value)) {
+    const id = elements.find((e) => sameLabel(labelOf(e), label))?.id;
+    if (id === undefined) unmatched.push(label);
+    else if (!ids.includes(id)) ids.push(id);
+  }
+  return { ids, unmatched };
 };
 
-function parseProposal(raw: unknown, reading: ProposalReading): AssistantProposal | null {
+/** Proposition lue, avec les libellés de ses citations restés sans élément existant, par sorte citée. */
+interface ParsedProposal {
+  proposal: AssistantProposal;
+  unmatched: Partial<Record<'stakeholders' | 'needs' | 'parent', string[]>>;
+}
+
+function parseProposal(raw: unknown, reading: ProposalReading): ParsedProposal | null {
   if (!isRecord(raw)) return null;
   const kind = oneOf(PROPOSAL_KINDS, raw.kind);
   // Une partie prenante a un nom, celui que porte son formulaire, plutôt qu'un titre.
   const title = (kind === 'stakeholder' && textOf(raw.name)) || textOf(raw.title);
   if (!kind || !title) return null;
   const base = { title, text: textOf(raw.text), justification: textOf(raw.justification) };
-  const stakeholderIds = (value: unknown) => cited(reading.stakeholders, (s) => s.name, value);
+  const stakeholders = (value: unknown) => cited(reading.stakeholders, (s) => s.name, value);
   switch (kind) {
     case 'stakeholder':
       return {
-        kind,
-        ...base,
-        roles: STAKEHOLDER_ROLES.filter((role) => textsOf(raw.roles).includes(role)),
-        influence: oneOf(STAKEHOLDER_LEVELS, raw.influence),
-        interest: oneOf(STAKEHOLDER_LEVELS, raw.interest),
+        proposal: {
+          kind,
+          ...base,
+          roles: STAKEHOLDER_ROLES.filter((role) => textsOf(raw.roles).includes(role)),
+          influence: oneOf(STAKEHOLDER_LEVELS, raw.influence),
+          interest: oneOf(STAKEHOLDER_LEVELS, raw.interest),
+        },
+        unmatched: {},
       };
-    case 'need':
-      return { kind, ...base, nature: oneOf(NEED_NATURES, raw.nature), stakeholderIds: stakeholderIds(raw.origin_stakeholders) };
-    case 'requirement':
+    case 'need': {
+      const origin = stakeholders(raw.origin_stakeholders);
       return {
-        kind,
-        ...base,
-        type: oneOf(REQUIREMENT_TYPES, raw.requirement_type),
-        needIds: cited(reading.needs, (n) => n.reference, raw.needs),
-        parentId: cited(reading.requirements, (r) => r.reference, [raw.parent_requirement])[0] ?? null,
-        stakeholderIds: stakeholderIds(raw.sources),
+        proposal: { kind, ...base, nature: oneOf(NEED_NATURES, raw.nature), stakeholderIds: origin.ids },
+        unmatched: { stakeholders: origin.unmatched },
       };
-    case 'question':
-      return { kind, ...base, stakeholderIds: stakeholderIds(raw.questioned_stakeholders) };
+    }
+    case 'requirement': {
+      const needs = cited(reading.needs, (n) => n.reference, raw.needs);
+      const parent = cited(reading.requirements, (r) => r.reference, [raw.parent_requirement]);
+      const sources = stakeholders(raw.sources);
+      return {
+        proposal: {
+          kind,
+          ...base,
+          type: oneOf(REQUIREMENT_TYPES, raw.requirement_type),
+          needIds: needs.ids,
+          parentId: parent.ids[0] ?? null,
+          stakeholderIds: sources.ids,
+        },
+        unmatched: { needs: needs.unmatched, parent: parent.ids.length > 0 ? [] : parent.unmatched, stakeholders: sources.unmatched },
+      };
+    }
+    case 'question': {
+      const questioned = stakeholders(raw.questioned_stakeholders);
+      return { proposal: { kind, ...base, stakeholderIds: questioned.ids }, unmatched: { stakeholders: questioned.unmatched } };
+    }
     case 'risk':
-      return { kind, ...base, probability: oneOf(RISK_LEVELS, raw.probability), impact: oneOf(RISK_LEVELS, raw.impact) };
+      return {
+        proposal: { kind, ...base, probability: oneOf(RISK_LEVELS, raw.probability), impact: oneOf(RISK_LEVELS, raw.impact) },
+        unmatched: {},
+      };
     case 'action':
-      return { kind, ...base, taskId: oneOf(reading.taskIds, raw.babok_task), techniqueId: oneOf(reading.techniqueIds, raw.technique) };
+      return {
+        proposal: { kind, ...base, taskId: oneOf(reading.taskIds, raw.babok_task), techniqueId: oneOf(reading.techniqueIds, raw.technique) },
+        unmatched: {},
+      };
   }
 }
 
@@ -140,10 +223,121 @@ const repeatsSuggestedAction = (proposal: AssistantProposal, { suggestedActions 
   proposal.kind === 'action' &&
   suggestedActions.some((s) => s.taskId === proposal.taskId && s.techniqueId === proposal.techniqueId);
 
-/** Les propositions à montrer, dans l'ordre de l'assistant (AO23, AO24). */
+/**
+ * Positions des autres propositions montrées, de la sorte `kind`, dont le titre
+ * est un des libellés, sans doublon (AO25) ; jamais la proposition elle-même.
+ */
+function citedProposals(shown: readonly AssistantProposal[], self: number, kind: ProposalKind, labels: readonly string[] = []): number[] {
+  const indexes = labels.map((label) => shown.findIndex((p, i) => i !== self && p.kind === kind && sameLabel(p.title, label)));
+  return [...new Set(indexes.filter((i) => i >= 0))];
+}
+
+/** Ajoute à une proposition les propositions du même avis qu'elle cite, s'il y en a (AO25). */
+function linkProposals({ proposal, unmatched }: ParsedProposal, self: number, shown: readonly AssistantProposal[]): AssistantProposal {
+  const stakeholderProposals = citedProposals(shown, self, 'stakeholder', unmatched.stakeholders);
+  const withStakeholders = stakeholderProposals.length > 0 ? { stakeholderProposals } : {};
+  switch (proposal.kind) {
+    case 'need':
+    case 'question':
+      return { ...proposal, ...withStakeholders };
+    case 'requirement': {
+      const needProposals = citedProposals(shown, self, 'need', unmatched.needs);
+      const [parentProposal] = citedProposals(shown, self, 'requirement', unmatched.parent);
+      return {
+        ...proposal,
+        ...(needProposals.length > 0 && { needProposals }),
+        ...(parentProposal !== undefined && { parentProposal }),
+        ...withStakeholders,
+      };
+    }
+    default:
+      return proposal;
+  }
+}
+
+/**
+ * Proposition retenue (AO26) : l'élément créé, son identifiant et ce qui le
+ * désigne (référence, ou nom d'une partie prenante) ; null s'il a été supprimé
+ * depuis (« élément supprimé »).
+ */
+export interface RetainedProposalDto {
+  /** Position de la proposition dans la liste de l'avis. */
+  index: number;
+  element: { id: string; label: string } | null;
+}
+
+/** Éléments de l'initiative que le formulaire peut proposer, au moment de l'ouvrir. */
+export interface ExistingElements {
+  stakeholderIds: readonly string[];
+  needIds: readonly string[];
+  requirementIds: readonly string[];
+}
+
+/** Élément créé par une proposition retenue, s'il existe encore. */
+const retainedElement = (retained: readonly RetainedProposalDto[], index: number): string | undefined =>
+  retained.find((r) => r.index === index)?.element?.id;
+
+/** Éléments cités, puis ceux créés en retenant les propositions citées, encore présents dans l'initiative (AO24, AO25). */
+const prefilledIds = (ids: readonly string[], proposals: readonly number[] = [], retained: readonly RetainedProposalDto[], existing: readonly string[]) =>
+  [...new Set([...ids, ...proposals.flatMap((i) => retainedElement(retained, i) ?? [])])].filter((id) => existing.includes(id));
+
+/**
+ * Ce que « Retenir » met dans le formulaire de création (AO25, AO26) : une
+ * proposition citée et déjà retenue y apparaît par l'élément créé ; un élément
+ * qui n'est plus dans l'initiative laisse le champ vide.
+ */
+export function proposalPrefill(
+  proposal: AssistantProposal,
+  retained: readonly RetainedProposalDto[],
+  existing: ExistingElements,
+): AssistantProposal {
+  const stakeholders = (p: { stakeholderIds: string[]; stakeholderProposals?: number[] }) =>
+    prefilledIds(p.stakeholderIds, p.stakeholderProposals, retained, existing.stakeholderIds);
+  switch (proposal.kind) {
+    case 'need':
+    case 'question':
+      return { ...proposal, stakeholderIds: stakeholders(proposal) };
+    case 'requirement': {
+      const parent = proposal.parentId ?? (proposal.parentProposal === undefined ? undefined : retainedElement(retained, proposal.parentProposal));
+      return {
+        ...proposal,
+        needIds: prefilledIds(proposal.needIds, proposal.needProposals, retained, existing.needIds),
+        parentId: parent && existing.requirementIds.includes(parent) ? parent : null,
+        stakeholderIds: stakeholders(proposal),
+      };
+    }
+    default:
+      return proposal;
+  }
+}
+
+/** Propositions du même avis que cite celle-ci (AO25). */
+function citedIndexes(proposal: AssistantProposal): number[] {
+  switch (proposal.kind) {
+    case 'need':
+    case 'question':
+      return proposal.stakeholderProposals ?? [];
+    case 'requirement':
+      return [
+        ...(proposal.stakeholderProposals ?? []),
+        ...(proposal.needProposals ?? []),
+        ...(proposal.parentProposal === undefined ? [] : [proposal.parentProposal]),
+      ];
+    default:
+      return [];
+  }
+}
+
+/** Elle cite une proposition pas encore retenue : « retenez-la d'abord pour que le lien soit prérempli » (AO25). */
+export const pendingCitation = (proposal: AssistantProposal, retained: readonly RetainedProposalDto[]): boolean =>
+  citedIndexes(proposal).some((index) => !retained.some((r) => r.index === index));
+
+/** Les propositions à montrer, dans l'ordre de l'assistant (AO23, AO24), liées entre elles (AO25). */
 export function parseProposals(raw: readonly unknown[], reading: ProposalReading): AssistantProposal[] {
-  return raw
+  const parsed = raw
     .map((item) => parseProposal(item, reading))
-    .filter((proposal) => proposal !== null)
-    .filter((proposal) => !repeatsSuggestedAction(proposal, reading));
+    .filter((item) => item !== null)
+    .filter((item) => !repeatsSuggestedAction(item.proposal, reading));
+  const shown = parsed.map((item) => item.proposal);
+  return parsed.map((item, index) => linkProposals(item, index, shown));
 }

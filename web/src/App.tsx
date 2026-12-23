@@ -636,10 +636,13 @@ function Shell({ user }: { user: User }) {
                       initiative={initiative}
                       epicId={content.epicId}
                       type={content.type}
+                      proposal={content.proposal}
                       myId={me?.id ?? null}
                       onCreated={(ticketId) => {
                         actionsChanged();
-                        showTicket(initiative.id, ticketId);
+                        // Proposition retenue : on reste sur l'avis, la carte passe à « Retenue » (AO26).
+                        if (content.proposal) content.proposal.onRetained();
+                        else showTicket(initiative.id, ticketId);
                       }}
                       onClose={close}
                     />
@@ -653,9 +656,11 @@ function Shell({ user }: { user: User }) {
                       initiativeId={content.initiativeId}
                       members={data.members}
                       stakeholders={data.stakeholders}
+                      proposal={content.proposal}
                       onCreated={(created) => {
                         stakeholdersChanged();
-                        void goTo({ kind: 'stakeholder', initiativeId: created.initiativeId, stakeholderId: created.id, tab: 'sheet' });
+                        if (content.proposal) content.proposal.onRetained();
+                        else void goTo({ kind: 'stakeholder', initiativeId: created.initiativeId, stakeholderId: created.id, tab: 'sheet' });
                       }}
                       onClose={close}
                     />
@@ -667,9 +672,11 @@ function Shell({ user }: { user: User }) {
                     <CreateNeedDialog
                       initiativeId={content.initiativeId}
                       stakeholders={data.stakeholders}
+                      proposal={content.proposal}
                       onCreated={(created) => {
                         needsChanged();
-                        void goTo({ kind: 'need', initiativeId: created.initiativeId, needId: created.id, tab: 'sheet' });
+                        if (content.proposal) content.proposal.onRetained();
+                        else void goTo({ kind: 'need', initiativeId: created.initiativeId, needId: created.id, tab: 'sheet' });
                       }}
                       onClose={close}
                     />
@@ -683,9 +690,11 @@ function Shell({ user }: { user: User }) {
                       stakeholders={data.stakeholders}
                       needs={data.needs}
                       requirements={data.requirements}
+                      proposal={content.proposal}
                       onCreated={(created) => {
                         requirementsChanged();
-                        void goTo({ kind: 'requirement', initiativeId: created.initiativeId, requirementId: created.id, tab: 'sheet' });
+                        if (content.proposal) content.proposal.onRetained();
+                        else void goTo({ kind: 'requirement', initiativeId: created.initiativeId, requirementId: created.id, tab: 'sheet' });
                       }}
                       onClose={close}
                     />

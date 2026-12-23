@@ -1,6 +1,7 @@
 // Types Kysely des tables (voir api/migrations). À tenir à jour avec les migrations.
 import type { ColumnType, Generated } from 'kysely';
 import type {
+  ProposalKind,
   AccessRequestStatus,
   AnalysisApproach,
   AssistantCancellationReason,
@@ -39,6 +40,11 @@ import type {
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 /** Colonne facultative : absente à l'insertion. */
 type Optional<T> = ColumnType<T | null, T | null | undefined, T | null>;
+/**
+ * Version du guide de l'assistant d'un élément créé en retenant une proposition
+ * (migration 0060, AO27) : posée à la création seulement, null pour un élément créé à la main.
+ */
+type AssistantGuideVersion = ColumnType<string | null, string | null | undefined, never>;
 
 /**
  * Demande d'accès d'une personne arrivée par Google ou Microsoft (migrations 0050
@@ -174,6 +180,7 @@ export interface TicketTable {
   impact: Optional<RiskLevel>;
   /** Suggestion d'où l'action est créée (migration 0015) ; fixée à la création. */
   suggestion_key: Optional<string>;
+  assistant_guide_version: AssistantGuideVersion;
   created_by: ColumnType<string, never, never>;
   created_at: ColumnType<Date, never, never>;
   updated_by: ColumnType<string, never, never>;
@@ -359,6 +366,8 @@ export interface AssistantRequestTable {
 /** Dernier avis d'orientation réussi d'une initiative (migration 0058, AO16) : écrit par le traitement de fond seul. */
 export interface OrientationAdviceTable {
   initiative_id: ColumnType<string, string, never>;
+  /** Renouvelé quand un nouvel avis remplace le précédent (migration 0060, AO26). */
+  id: Generated<string>;
   read_at: ColumnType<Date, Date, Date>;
   locale: Locale;
   guide_version: string;
@@ -370,6 +379,18 @@ export interface OrientationAdviceTable {
   proposals: ColumnType<AssistantProposal[], string, string>;
   /** Empreintes des éléments lus (AO8, AO19). */
   read_elements: ColumnType<ReadElement[], string, string>;
+}
+
+/** Proposition retenue d'un avis d'orientation (migration 0060, AO26) : créée, jamais modifiée ni effacée. */
+export interface OrientationRetainedProposalTable {
+  advice_id: string;
+  proposal_index: number;
+  initiative_id: string;
+  kind: ProposalKind;
+  guide_version: string;
+  element_id: string;
+  retained_by: Generated<string>;
+  retained_at: Generated<Date>;
 }
 
 /** Passage de nuit commencé (migration 0058, AO7) ; `night` au format AAAA-MM-JJ. */
@@ -465,6 +486,7 @@ export interface StakeholderTable {
   contact: Optional<string>;
   notes: Optional<string>;
   user_id: Optional<string>;
+  assistant_guide_version: AssistantGuideVersion;
   created_by: ColumnType<string, never, never>;
   created_at: ColumnType<Date, never, never>;
   updated_by: ColumnType<string, never, never>;
@@ -538,6 +560,7 @@ export interface NeedTable {
   title: string;
   nature: NeedNature;
   description: Optional<string>;
+  assistant_guide_version: AssistantGuideVersion;
   created_by: ColumnType<string, never, never>;
   created_at: ColumnType<Date, never, never>;
   updated_by: ColumnType<string, never, never>;
@@ -596,6 +619,7 @@ export interface RequirementTable {
   subtype: Optional<RequirementSubtype>;
   status: Generated<RequirementStatus>;
   parent_id: Optional<string>;
+  assistant_guide_version: AssistantGuideVersion;
   created_by: ColumnType<string, never, never>;
   created_at: ColumnType<Date, never, never>;
   updated_by: ColumnType<string, never, never>;
@@ -704,6 +728,7 @@ export interface Database {
   orientation_advice: OrientationAdviceTable;
   orientation_job: OrientationJobTable;
   orientation_night: OrientationNightTable;
+  orientation_retained_proposal: OrientationRetainedProposalTable;
   owner_designation: OwnerDesignationTable;
   questioning_session: QuestioningSessionTable;
   questioning_turn: QuestioningTurnTable;

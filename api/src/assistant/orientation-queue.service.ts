@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   applicableTimeoutMinutes,
@@ -143,10 +144,12 @@ export class DatabaseOrientationQueue implements OrientationQueue {
         proposals: JSON.stringify(content.proposals),
         read_elements: JSON.stringify(elements),
       };
+      // Nouvel identifiant à chaque avis : les propositions retenues du précédent
+      // ne marquent pas celles du nouveau (AO26, AO30).
       await tx
         .insertInto('orientation_advice')
         .values({ initiative_id: job.initiativeId, ...advice })
-        .onConflict((oc) => oc.column('initiative_id').doUpdateSet(advice))
+        .onConflict((oc) => oc.column('initiative_id').doUpdateSet({ ...advice, id: randomUUID() }))
         .execute();
     });
   }

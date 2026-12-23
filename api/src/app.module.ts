@@ -41,6 +41,7 @@ import { HermesClient } from './assistant/hermes-client.service.js';
 import { OllamaClient } from './assistant/ollama-client.service.js';
 import { OrientationAdviceController } from './assistant/orientation-advice.controller.js';
 import { OrientationAdviceService } from './assistant/orientation-advice.service.js';
+import { RetainedProposalsService } from './assistant/retained-proposals.service.js';
 import { DatabaseOrientationQueue } from './assistant/orientation-queue.service.js';
 import { OrientationReadingService } from './assistant/orientation-reading.service.js';
 import { OrientationWorker } from './assistant/orientation-worker.service.js';
@@ -154,6 +155,7 @@ import { UsersService } from './users/users.service.js';
     OllamaClient,
     OrientationReadingService,
     OrientationAdviceService,
+    RetainedProposalsService,
     DatabaseOrientationQueue,
     OrientationWorker,
     QuestioningReadingService,

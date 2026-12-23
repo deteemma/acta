@@ -50,6 +50,7 @@ import { NeedLink } from './need-screen';
 import { Dialog, useCloseSilently } from './dialogs';
 import { useOpenNode } from './references';
 import { setRequirementStatuses, StatusLabel, useRequirementStatuses } from './requirement-statuses';
+import { ProposalCancel, ProposalFormIntro, ProposedByAssistant, type RetainingProposal } from './retain-proposal';
 import { RichText, RichTextEditor } from './rich-text';
 import { NO_FEATURE, ScenariosSection } from './scenario-section';
 import { StakeholderLink } from './stakeholder-screen';
@@ -225,6 +226,7 @@ export function RequirementTabContent({
       <ErrorMessage error={error} />
       {tab === 'sheet' && (
         <>
+          {requirement.proposedByAssistant && <ProposedByAssistant />}
           {editable ? (
             <RequirementForm
               initiativeId={initiativeId}
@@ -280,6 +282,7 @@ export function CreateRequirementDialog({
   stakeholders,
   needs,
   requirements,
+  proposal,
   onCreated,
   onClose,
 }: {
@@ -287,6 +290,8 @@ export function CreateRequirementDialog({
   stakeholders: StakeholderDto[];
   needs: NeedDto[];
   requirements: RequirementDto[];
+  /** « Retenir » une proposition de l'assistant : le formulaire est prérempli (AO26). */
+  proposal?: RetainingProposal<'requirement'>;
   /** Créée : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (requirement: RequirementDto) => void;
   onClose: () => void;
@@ -297,6 +302,8 @@ export function CreateRequirementDialog({
     <Dialog title={t('requirements.new')} onClose={onClose}>
       <RequirementForm
         initiativeId={initiativeId}
+        proposal={proposal}
+        onCancel={onClose}
         stakeholders={stakeholders}
         needs={needs}
         requirements={requirements}
@@ -387,6 +394,8 @@ function RequirementDetails({ requirement }: { requirement: RequirementDto }) {
 function RequirementForm({
   initiativeId,
   requirement,
+  proposal,
+  onCancel,
   stakeholders,
   needs,
   requirements,
@@ -396,6 +405,10 @@ function RequirementForm({
   initiativeId: string;
   /** Absent à la création. */
   requirement?: RequirementDto;
+  /** Création depuis une proposition de l'assistant (AO26). */
+  proposal?: RetainingProposal<'requirement'>;
+  /** « Annuler » du formulaire prérempli. */
+  onCancel?: () => void;
   /** L'exigence a des scénarios : type et sous-type ne changent pas (phase 3, D2). */
   typeLocked: boolean;
   /** Parties prenantes de l'initiative, que l'on peut désigner comme sources. */
@@ -408,16 +421,17 @@ function RequirementForm({
 }) {
   const { t, locale } = useI18n();
   const statuses = useRequirementStatuses({ fresh: true });
-  const [title, setTitle] = useState(requirement?.title ?? '');
-  const [type, setType] = useState<RequirementType>(requirement?.type ?? 'business');
+  const proposed = proposal?.proposal;
+  const [title, setTitle] = useState(requirement?.title ?? proposed?.title ?? '');
+  const [type, setType] = useState<RequirementType>(requirement?.type ?? proposed?.type ?? 'business');
   const [subtype, setSubtype] = useState<RequirementSubtype>(requirement?.subtype ?? 'functional');
   const [status, setStatus] = useState<RequirementStatus>(requirement?.status ?? INITIAL_REQUIREMENT_STATUS);
-  const [statement, setStatement] = useState(requirement?.statement ?? '');
+  const [statement, setStatement] = useState(requirement?.statement ?? proposed?.text ?? '');
   const [stakeholderIds, setStakeholderIds] = useState<readonly string[]>(
-    requirement?.stakeholders.map((s) => s.id) ?? [],
+    requirement?.stakeholders.map((s) => s.id) ?? proposed?.stakeholderIds ?? [],
   );
-  const [needIds, setNeedIds] = useState<readonly string[]>(requirement?.needs.map((n) => n.id) ?? []);
-  const [parentId, setParentId] = useState(requirement?.parent?.id ?? '');
+  const [needIds, setNeedIds] = useState<readonly string[]>(requirement?.needs.map((n) => n.id) ?? proposed?.needIds ?? []);
+  const [parentId, setParentId] = useState(requirement?.parent?.id ?? proposed?.parentId ?? '');
   const [error, setError] = useState<UiError | null>(null);
   const [saved, setSaved] = useState(false);
   const submit = useUnsavedForm(
@@ -452,6 +466,7 @@ function RequirementForm({
       stakeholderIds,
       needIds,
       parentId: parentId || null,
+      ...(proposal && { proposal: proposal.origin }),
     });
     if (!parsed.success) {
       setError({ key: 'requirement.invalid' });
@@ -474,6 +489,7 @@ function RequirementForm({
 
   return (
     <form className="stacked" onSubmit={submit} onChange={() => setSaved(false)}>
+      {proposal && <ProposalFormIntro />}
       {/* Référence et titre, puis type, sous-type et statut, sur une ligne (ticket 04, lot 1). */}
       <div className="field-row reference-title">
         {requirement && (
@@ -576,7 +592,9 @@ function RequirementForm({
           setSaved(false);
         }}
       />
+      {proposal && <ProposedByAssistant />}
       <button type="submit">{requirement ? t('requirement.save') : t('requirement.create')}</button>
+      {proposal && onCancel && <ProposalCancel onCancel={onCancel} />}
       <ErrorMessage error={error} />
       <p role="status">{saved && t('requirement.saved')}</p>
     </form>

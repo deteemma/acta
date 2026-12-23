@@ -17,6 +17,7 @@ import {
   type UpdateRequirementInput,
 } from '@app/shared';
 import { sql } from 'kysely';
+import { RetainedProposalsService } from '../assistant/retained-proposals.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isForeignKeyViolation } from '../db/pg-errors.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
@@ -30,6 +31,7 @@ export class RequirementsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly suggestedActions: SuggestedActionsService,
+    private readonly proposals: RetainedProposalsService,
   ) {}
 
   listForInitiative(userId: string, initiativeId: string): Promise<RequirementDto[]> {
@@ -72,6 +74,7 @@ export class RequirementsService {
       await this.checkStakeholders(tx, initiativeId, stakeholderIds);
       await this.checkNeeds(tx, initiativeId, needIds);
       if (parentId) await this.checkParent(tx, initiativeId, id, parentId);
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, 'requirement');
       await write(() =>
         tx
           .insertInto('requirement')
@@ -83,9 +86,11 @@ export class RequirementsService {
             type: input.type,
             subtype: input.subtype ?? null,
             parent_id: parentId,
+            assistant_guide_version: proposal?.guideVersion ?? null,
           })
           .execute(),
       );
+      await proposal?.record(id);
       await this.linkStakeholders(tx, initiativeId, id, stakeholderIds);
       await this.linkNeeds(tx, initiativeId, id, needIds);
       await finalize(tx);
@@ -309,6 +314,7 @@ export class RequirementsService {
         'r.subtype',
         'r.status',
         'r.parent_id',
+        'r.assistant_guide_version',
         'p.reference as parent_reference',
         'p.title as parent_title',
         'r.created_at',
@@ -347,6 +353,7 @@ function toDto(r: RequirementRow, stakeholders: StakeholderRefDto[], needs: Need
         ? { id: r.parent_id, reference: r.parent_reference, title: r.parent_title }
         : null,
     featureLanguage: r.feature_language,
+    proposedByAssistant: r.assistant_guide_version !== null,
     createdAt: r.created_at.toISOString(),
     createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
     updatedAt: r.updated_at.toISOString(),

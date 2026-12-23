@@ -6,6 +6,7 @@ import {
   checkTicketFields,
   type CreateTicketInput,
   sortByName,
+  ticketProposalKind,
   type StakeholderRefDto,
   type TicketDto,
   type TicketRow,
@@ -15,6 +16,7 @@ import {
   type UpdateTicketInput,
 } from '@app/shared';
 import { sql } from 'kysely';
+import { RetainedProposalsService } from '../assistant/retained-proposals.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isForeignKeyViolation } from '../db/pg-errors.js';
 import { stakeholderRefusal } from '../stakeholders/stakeholders.service.js';
@@ -27,7 +29,10 @@ import { actionRefusal, checkAssignee, checkEpic, isEpicViolation, loadTicketVer
  */
 @Injectable()
 export class TicketsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly proposals: RetainedProposalsService,
+  ) {}
 
   list(userId: string, initiativeId: string): Promise<TicketRow[]> {
     return this.database.asUser(userId, async (tx) => {
@@ -101,6 +106,7 @@ export class TicketsService {
       if (input.assigneeId) await checkAssignee(tx, initiativeId, input.assigneeId);
       if (input.epicId) await checkEpic(tx, initiativeId, input.epicId);
       if (input.questionedStakeholderIds) await this.checkStakeholders(tx, initiativeId, input.questionedStakeholderIds);
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, ticketProposalKind(input.type));
       await write(() =>
         tx
           .insertInto('ticket')
@@ -115,9 +121,11 @@ export class TicketsService {
             epic_id: input.epicId ?? null,
             probability: input.probability ?? null,
             impact: input.impact ?? null,
+            assistant_guide_version: proposal?.guideVersion ?? null,
           })
           .execute(),
       );
+      await proposal?.record(id);
       if (input.questionedStakeholderIds) await this.linkStakeholders(tx, initiativeId, id, input.questionedStakeholderIds);
       return this.loadTicket(tx, userId, initiativeId, id);
     });
@@ -253,6 +261,7 @@ export class TicketsService {
         'e.title as epic_title',
         't.probability',
         't.impact',
+        't.assistant_guide_version',
         't.created_at',
         't.created_by',
         'cu.email as created_by_email',
@@ -300,6 +309,7 @@ export class TicketsService {
       questionedStakeholders: sortByName(stakeholders),
       probability: r.probability,
       impact: r.impact,
+      proposedByAssistant: r.assistant_guide_version !== null,
       createdAt: r.created_at.toISOString(),
       createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
       updatedAt: r.updated_at.toISOString(),

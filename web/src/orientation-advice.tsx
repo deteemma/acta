@@ -1,22 +1,29 @@
 // Avis d'orientation de l'assistant, dans l'onglet « Actions suggérées » du
 // Parcours (spécification « L'assistant qui oriente le BA », AO17 à AO20 ;
-// variante C de la maquette). Le même pour tous les membres ; le texte garde sa
-// langue de rédaction, les libellés suivent celle du lecteur (AO14).
+// variante C de la maquette) ; ses propositions se retiennent (AO25, AO26). Le
+// même pour tous les membres ; le texte garde sa langue de rédaction, les
+// libellés suivent celle du lecteur (AO14).
 import {
   type AssistantProposal,
   type BabokDto,
+  canRetainProposal,
   findBabokElement,
   type InitiativeDto,
   type OrientationAdviceDto,
   orientationReadLabel,
+  pendingCitation,
+  type ProposalKind,
+  proposalPrefill,
+  type Screen,
   suggestedActionText,
   themeName,
 } from '@app/shared';
 import { RefreshCw, Sparkles } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { BabokPreview } from './actions';
 import { api } from './api';
 import { isOrientationOffered } from './auth';
+import { useDialogs } from './dialogs';
 import { toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import type { InitiativeData } from './initiative-tree';
@@ -24,11 +31,18 @@ import { QuestioningButton, useQuestioningSession } from './questioning-session'
 import { useScreens } from './screens';
 
 /**
- * Dernier avis d'orientation de l'initiative, relu quand elle change (AO19) :
- * undefined tant qu'il se charge, null sans avis ou sans cette fonction (AO4, AO20).
+ * Dernier avis d'orientation de l'initiative, relu quand elle change (AO19) ou
+ * par `reload` (proposition retenue, AO26) : undefined tant qu'il se charge, null
+ * sans avis ou sans cette fonction (AO4, AO20).
  */
-export function useOrientationAdvice(initiative: InitiativeDto): { advice: OrientationAdviceDto | null | undefined; error: UiError | null } {
+export function useOrientationAdvice(initiative: InitiativeDto): {
+  advice: OrientationAdviceDto | null | undefined;
+  error: UiError | null;
+  reload: () => void;
+} {
   const [loaded, setLoaded] = useState<{ initiativeId: string; advice: OrientationAdviceDto | null; error: UiError | null } | null>(null);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
   const offered = isOrientationOffered();
   useEffect(() => {
     if (!offered) return;
@@ -41,10 +55,11 @@ export function useOrientationAdvice(initiative: InitiativeDto): { advice: Orien
     return () => {
       current = false;
     };
-  }, [initiative, offered]);
-  if (!offered) return { advice: null, error: null };
-  if (loaded?.initiativeId !== initiative.id) return { advice: undefined, error: null };
-  return loaded;
+  }, [initiative, offered, version]);
+  if (!offered) return { advice: null, error: null, reload };
+  // Relu après une proposition retenue : l'avis affiché reste en place pendant la lecture.
+  if (loaded?.initiativeId !== initiative.id) return { advice: undefined, error: null, reload };
+  return { ...loaded, reload };
 }
 
 /** L'avis complet ; `children` : les actions suggérées des règles fixes, sous « Ce qui est à faire » (AO18). */
@@ -52,11 +67,14 @@ export function OrientationAdvice({
   advice,
   data,
   babok,
+  onRetained,
   children,
 }: {
   advice: OrientationAdviceDto;
   data: InitiativeData;
   babok: BabokDto;
+  /** Une proposition vient d'être retenue : l'avis se relit (AO26). */
+  onRetained: () => void;
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -129,7 +147,14 @@ export function OrientationAdvice({
             <ul className="orientation-proposals">
               {advice.proposals.map((proposal, index) => (
                 <li key={index}>
-                  <ProposalCard proposal={proposal} data={data} babok={babok} />
+                  <ProposalCard
+                    proposal={proposal}
+                    index={index}
+                    advice={advice}
+                    data={data}
+                    babok={babok}
+                    onRetained={onRetained}
+                  />
                 </li>
               ))}
             </ul>
@@ -154,10 +179,53 @@ export function DesignatedThemeReminder({ advice }: { advice: OrientationAdviceD
   );
 }
 
-/** Proposition en carte (AO21) : sorte, titre, texte, champs remplis et justification ; un champ vide ne s'affiche pas (AO24). */
-function ProposalCard({ proposal, data, babok }: { proposal: AssistantProposal; data: InitiativeData; babok: BabokDto }) {
+/**
+ * Proposition en carte (AO21) : sorte, titre, texte, champs remplis et
+ * justification, un champ vide ne s'affiche pas (AO24) ; puis « Retenir », ou
+ * « Retenue » et l'élément créé (AO26).
+ */
+function ProposalCard({
+  proposal,
+  index,
+  advice,
+  data,
+  babok,
+  onRetained,
+}: {
+  proposal: AssistantProposal;
+  index: number;
+  advice: OrientationAdviceDto;
+  data: InitiativeData;
+  babok: BabokDto;
+  onRetained: () => void;
+}) {
   const { t } = useI18n();
-  const fields = useProposalFields(proposal, data, babok).filter((field) => field.value);
+  const { open } = useDialogs();
+  const fields = useProposalFields(proposal, advice, data, babok).filter((field) => field.value);
+  const retained = advice.retained.find((r) => r.index === index);
+  const { initiative } = data;
+  const retainable = !retained && canRetainProposal(initiative.myRole, proposal.kind, { archived: initiative.archivedAt != null });
+
+  function retain() {
+    const prefilled = proposalPrefill(proposal, advice.retained, {
+      stakeholderIds: data.stakeholders.map((s) => s.id),
+      needIds: data.needs.map((n) => n.id),
+      requirementIds: data.requirements.map((r) => r.id),
+    });
+    const origin = { adviceId: advice.id, index };
+    const initiativeId = initiative.id;
+    switch (prefilled.kind) {
+      case 'stakeholder':
+        return open({ kind: 'createStakeholder', initiativeId, proposal: { origin, proposal: prefilled, onRetained } });
+      case 'need':
+        return open({ kind: 'createNeed', initiativeId, proposal: { origin, proposal: prefilled, onRetained } });
+      case 'requirement':
+        return open({ kind: 'createRequirement', initiativeId, proposal: { origin, proposal: prefilled, onRetained } });
+      default:
+        return open({ kind: 'createTicket', initiativeId, proposal: { origin, proposal: prefilled, onRetained } });
+    }
+  }
+
   return (
     <article className="orientation-proposal">
       <header>
@@ -179,20 +247,83 @@ function ProposalCard({ proposal, data, babok }: { proposal: AssistantProposal; 
           <em>{t('proposal.why')}</em> {proposal.justification}
         </p>
       )}
+      {!retained && pendingCitation(proposal, advice.retained) && <p className="orientation-why">{t('proposal.citesPending')}</p>}
+      {retained ? (
+        <p className="orientation-retained">
+          <span className="badge">{t('proposal.retained')}</span>{' '}
+          {retained.element ? (
+            <RetainedElementLink kind={proposal.kind} initiativeId={initiative.id} element={retained.element} />
+          ) : (
+            <small className="muted">{t('proposal.elementDeleted')}</small>
+          )}
+        </p>
+      ) : (
+        retainable && (
+          <div className="questioning-actions">
+            <button type="button" onClick={retain}>
+              {t('proposal.retain')}
+            </button>
+          </div>
+        )
+      )}
     </article>
   );
 }
 
-/** Champs propres à la sorte ; un élément cité supprimé depuis n'y est plus. */
-function useProposalFields(proposal: AssistantProposal, data: InitiativeData, babok: BabokDto): { label: string; value: ReactNode }[] {
+/** L'élément créé en retenant la proposition, par sa référence ou son nom (AO26). */
+function RetainedElementLink({
+  kind,
+  initiativeId,
+  element,
+}: {
+  kind: ProposalKind;
+  initiativeId: string;
+  element: { id: string; label: string };
+}) {
+  const { goTo } = useScreens();
+  const screen = (): Screen => {
+    switch (kind) {
+      case 'stakeholder':
+        return { kind: 'stakeholder', initiativeId, stakeholderId: element.id, tab: 'sheet' };
+      case 'need':
+        return { kind: 'need', initiativeId, needId: element.id, tab: 'sheet' };
+      case 'requirement':
+        return { kind: 'requirement', initiativeId, requirementId: element.id, tab: 'sheet' };
+      default:
+        return { kind: 'ticket', initiativeId, ticketId: element.id, tab: 'sheet' };
+    }
+  };
+  return (
+    <button type="button" className="link" onClick={() => void goTo(screen())}>
+      {element.label}
+    </button>
+  );
+}
+
+/**
+ * Champs propres à la sorte ; un élément cité supprimé depuis n'y est plus. Une
+ * proposition du même avis citée y figure par son titre (AO25).
+ */
+function useProposalFields(
+  proposal: AssistantProposal,
+  advice: OrientationAdviceDto,
+  data: InitiativeData,
+  babok: BabokDto,
+): { label: string; value: ReactNode }[] {
   const { t } = useI18n();
-  const stakeholders = (ids: readonly string[]) =>
-    ids.flatMap((id) => data.stakeholders.find((s) => s.id === id)?.name ?? []).join(', ');
+  const titles = (indexes: readonly number[] = []) => indexes.flatMap((i) => advice.proposals[i]?.title ?? []);
+  const list = (labels: readonly string[], cited?: readonly number[]) => [...labels, ...titles(cited)].join(', ');
+  const stakeholders = (ids: readonly string[], cited?: readonly number[]) =>
+    list(
+      ids.flatMap((id) => data.stakeholders.find((s) => s.id === id)?.name ?? []),
+      cited,
+    );
   const element = (id: string | null) => {
     const found = id ? findBabokElement(babok, id) : undefined;
     return found && <BabokPreview element={found} />;
   };
-  const requirement = (id: string | null) => data.requirements.find((r) => r.id === id)?.reference;
+  const requirement = (id: string | null, cited: number | undefined) =>
+    data.requirements.find((r) => r.id === id)?.reference ?? titles(cited === undefined ? [] : [cited])[0];
   switch (proposal.kind) {
     case 'stakeholder':
       return [
@@ -203,20 +334,25 @@ function useProposalFields(proposal: AssistantProposal, data: InitiativeData, ba
     case 'need':
       return [
         { label: t('need.nature'), value: proposal.nature && t(`needNature.${proposal.nature}`) },
-        { label: t('proposal.origin'), value: stakeholders(proposal.stakeholderIds) },
+        { label: t('proposal.origin'), value: stakeholders(proposal.stakeholderIds, proposal.stakeholderProposals) },
       ];
     case 'requirement':
       return [
         { label: t('requirement.type'), value: proposal.type && t(`requirementType.${proposal.type}`) },
         {
           label: t('requirement.needs'),
-          value: proposal.needIds.flatMap((id) => data.needs.find((n) => n.id === id)?.reference ?? []).join(', '),
+          value: list(
+            proposal.needIds.flatMap((id) => data.needs.find((n) => n.id === id)?.reference ?? []),
+            proposal.needProposals,
+          ),
         },
-        { label: t('requirement.parent'), value: requirement(proposal.parentId) },
-        { label: t('assistantContext.sources'), value: stakeholders(proposal.stakeholderIds) },
+        { label: t('requirement.parent'), value: requirement(proposal.parentId, proposal.parentProposal) },
+        { label: t('assistantContext.sources'), value: stakeholders(proposal.stakeholderIds, proposal.stakeholderProposals) },
       ];
     case 'question':
-      return [{ label: t('ticket.questionedStakeholders'), value: stakeholders(proposal.stakeholderIds) }];
+      return [
+        { label: t('ticket.questionedStakeholders'), value: stakeholders(proposal.stakeholderIds, proposal.stakeholderProposals) },
+      ];
     case 'risk':
       return [
         { label: t('ticket.probability'), value: proposal.probability && t(`riskLevel.${proposal.probability}`) },

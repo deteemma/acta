@@ -30,6 +30,7 @@ import {
   type UnsavedChoice,
 } from '@app/shared';
 import { useI18n } from './i18n';
+import type { RetainingProposal } from './retain-proposal';
 import { FormRegistryContext, UnsavedChangesAlert } from './unsaved-changes';
 
 /** Page d'où part une demande à l'assistant, et les pages de l'initiative pour la seconde (AS10, AS22). */
@@ -76,11 +77,21 @@ export type DialogContent =
    * « Nouveau ticket » ; avec `epicId`, ouvert depuis le « + Ticket » de cet Epic ;
    * avec `type`, ouvert depuis un thème, ce type déjà choisi (TH23, TH25).
    */
-  | { kind: 'createTicket'; initiativeId: string; epicId?: string; type?: TicketType }
-  /** L'élément créé s'ouvre ensuite dans l'écran de données. */
-  | { kind: 'createStakeholder'; initiativeId: string }
-  | { kind: 'createNeed'; initiativeId: string }
-  | { kind: 'createRequirement'; initiativeId: string }
+  | {
+      kind: 'createTicket';
+      initiativeId: string;
+      epicId?: string;
+      type?: TicketType;
+      /** « Retenir » une Question, un Risque ou une Action proposés par l'assistant (AO26). */
+      proposal?: RetainingProposal<'question' | 'risk' | 'action'>;
+    }
+  /**
+   * L'élément créé s'ouvre ensuite dans l'écran de données ; avec `proposal`,
+   * « Retenir » une proposition de l'assistant : on reste sur l'avis (AO26).
+   */
+  | { kind: 'createStakeholder'; initiativeId: string; proposal?: RetainingProposal<'stakeholder'> }
+  | { kind: 'createNeed'; initiativeId: string; proposal?: RetainingProposal<'need'> }
+  | { kind: 'createRequirement'; initiativeId: string; proposal?: RetainingProposal<'requirement'> }
   /**
    * « Nouvelle page » ; avec `parentId`, « Sous-page » de cette page. Avec
    * `template`, ouverte depuis un thème : ce modèle (TH23), ou null pour une page

@@ -54,6 +54,7 @@ import { useTicketLabels, useTicketTypes } from './ticket-types';
 import { formatDate } from './initiative-sheet';
 import { Dialog, useCloseSilently } from './dialogs';
 import { useOpenNode } from './references';
+import { ProposalCancel, ProposalFormIntro, ProposedByAssistant, type RetainingProposal } from './retain-proposal';
 import { RichText, RichTextEditor } from './rich-text';
 import { StakeholderLink } from './stakeholder-screen';
 import { TicketAttachments } from './attachments';
@@ -242,6 +243,7 @@ function TicketSheet({
 }) {
   return (
     <>
+      {ticket.proposedByAssistant && <ProposedByAssistant />}
       {canEditTicket(ticket) ? (
         <TicketForm ticket={ticket} members={members} stakeholders={stakeholders} rows={rows} onSaved={onSaved} />
       ) : (
@@ -614,6 +616,7 @@ export function CreateTicketDialog({
   initiative,
   epicId: proposedEpicId,
   type: proposedType,
+  proposal,
   myId,
   onCreated,
   onClose,
@@ -624,6 +627,8 @@ export function CreateTicketDialog({
   epicId?: string;
   /** Ouvert depuis un thème : ce type déjà choisi, s'il est proposé (TH23, TH25). */
   type?: TicketType;
+  /** « Retenir » une proposition de l'assistant : son type, qui ne change pas, et le formulaire prérempli (AO26). */
+  proposal?: RetainingProposal<'question' | 'risk' | 'action'>;
   myId: string | null;
   /** Créé : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (ticketId: string) => void;
@@ -633,20 +638,23 @@ export function CreateTicketDialog({
   const ticketTypes = useTicketTypes({ fresh: true });
   const { typeLabel } = useTicketLabels();
   const closeSilently = useCloseSilently();
+  const proposed = proposal?.proposal;
   // Types actifs seulement : un type désactivé n'est plus proposé à la création.
   const types = newTicketTypes(ticketTypes, !!proposedEpicId).map((option) => option.code);
-  const [type, setType] = useState<TicketType>(initialTicketType(types, proposedType)!);
-  const [title, setTitle] = useState('');
+  const [type, setType] = useState<TicketType>(proposed?.kind ?? initialTicketType(types, proposedType)!);
+  const [title, setTitle] = useState(proposed?.title ?? '');
   const [chosenAssignee, setChosenAssignee] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [epicId, setEpicId] = useState(proposedEpicId ?? '');
-  const [taskId, setTaskId] = useState('');
-  const [techniqueId, setTechniqueId] = useState('');
+  const [taskId, setTaskId] = useState((proposed?.kind === 'action' && proposed.taskId) || '');
+  const [techniqueId, setTechniqueId] = useState((proposed?.kind === 'action' && proposed.techniqueId) || '');
   const [agileTechniqueId, setAgileTechniqueId] = useState('');
-  const [questionedIds, setQuestionedIds] = useState<readonly string[]>([]);
-  const [probability, setProbability] = useState('');
-  const [impact, setImpact] = useState('');
-  const [description, setDescription] = useState('');
+  const [questionedIds, setQuestionedIds] = useState<readonly string[]>(proposed?.kind === 'question' ? proposed.stakeholderIds : []);
+  const [probability, setProbability] = useState<string>((proposed?.kind === 'risk' && proposed.probability) || '');
+  const [impact, setImpact] = useState<string>((proposed?.kind === 'risk' && proposed.impact) || '');
+  // Le texte de la proposition, sans sa justification (AO21).
+  const [description, setDescription] = useState(proposed?.text ?? '');
+  const fromProposal = proposal ? { proposal: proposal.origin } : {};
   const [members, setMembers] = useState<InitiativeMemberDto[]>([]);
   const [stakeholders, setStakeholders] = useState<StakeholderDto[]>([]);
   const [rows, setRows] = useState<TicketRow[]>([]);
@@ -691,6 +699,7 @@ export function CreateTicketDialog({
           // Initiative sans Extension Agile : le champ n'est ni affiché ni envoyé (D14).
           ...agileTechniqueInput(initiative, agileTechniqueId),
           assigneeId: assigneeId || undefined,
+          ...fromProposal,
         });
         if (!parsed.success) {
           setError({ key: 'action.invalid' });
@@ -709,6 +718,7 @@ export function CreateTicketDialog({
         assigneeId: assigneeId || null,
         ...(ticketHasField(type, 'questionedStakeholders') ? { questionedStakeholderIds: questionedIds } : {}),
         ...(ticketHasField(type, 'riskLevels') ? { probability: probability || null, impact: impact || null } : {}),
+        ...fromProposal,
       });
       if (!parsed.success) {
         setError({ key: 'ticket.invalid' });
@@ -739,9 +749,15 @@ export function CreateTicketDialog({
       onClose={onClose}
     >
       <form className="stacked" onSubmit={submit}>
+        {proposal && <ProposalFormIntro />}
         <label>
           {t('ticket.type')}
-          <select data-autofocus value={type} onChange={(e) => setType(e.target.value as TicketType)}>
+          <select
+            data-autofocus={proposal ? undefined : true}
+            value={type}
+            disabled={!!proposal}
+            onChange={(e) => setType(e.target.value as TicketType)}
+          >
             {types.map((option) => (
               <option key={option} value={option}>
                 {typeLabel(option)}
@@ -803,7 +819,9 @@ export function CreateTicketDialog({
           maxLength={ACTION_DESCRIPTION_MAX_LENGTH}
           onChange={setDescription}
         />
+        {proposal && <ProposedByAssistant />}
         <button type="submit">{t('ticket.create')}</button>
+        {proposal && <ProposalCancel onCancel={onClose} />}
         <ErrorMessage error={error} />
       </form>
     </Dialog>

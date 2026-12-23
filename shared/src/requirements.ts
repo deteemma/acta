@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { Locale } from './i18n.js';
 import { needIdsSchema, type NeedRefDto } from './needs.js';
+import { proposalOriginSchema } from './proposal-origin.js';
 import type { RequirementStatus } from './requirement-statuses.js';
 import type { MemberNameDto } from './schemas.js';
 import { stakeholderIdsSchema, type StakeholderRefDto } from './stakeholders.js';
@@ -114,6 +115,8 @@ export const createRequirementSchema = z
     stakeholderIds: requirementFields.stakeholderIds.optional(),
     needIds: requirementFields.needIds.optional(),
     parentId: requirementFields.parentId.optional(),
+    /** Proposition de l'assistant retenue (AO26) ; jamais en modification. */
+    proposal: proposalOriginSchema.optional(),
   })
   .superRefine((input, ctx) => {
     const refusal = checkRequirementShape({
@@ -156,6 +159,8 @@ export interface RequirementDto {
    * sert au choix des exigences d'un brouillon Gherkin (AS29b).
    */
   featureLanguage: Locale | null;
+  /** Mention fixe « proposé par l'assistant » (AO27). */
+  proposedByAssistant: boolean;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

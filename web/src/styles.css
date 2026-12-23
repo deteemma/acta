@@ -3355,6 +3355,25 @@ details.ticket-type h5 {
   max-width: 75ch;
   margin: 0 0 var(--space-3);
 }
+.orientation-retained {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+/* Mention fixe « proposé par l'assistant » (AO26, AO27). */
+.proposed-by-assistant {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+.proposed-by-assistant svg {
+  width: 1rem;
+  height: 1rem;
+}
 
 /* Séance de questionnement (AO35 ; maquette, variante B) : panneau latéral par-dessus l'écran du thème. */
 .questioning-panel {

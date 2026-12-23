@@ -12,6 +12,7 @@ import {
   isNeedRefusal,
   isPageRefusal,
   isPageRevisionRefusal,
+  isProposalRefusal,
   isReferenceRefusal,
   isRequirementRefusal,
   isRequirementStatusRefusal,
@@ -38,6 +39,7 @@ export function toUiError(error: unknown): UiError {
       return { key: 'initiative.refusal.agileTechniquesInUse', params: { count } };
     }
     if (isAdminRefusal(error.refusal)) return adminRefusalError(error.refusal);
+    if (isProposalRefusal(error.refusal)) return { key: `proposal.refusal.${error.refusal}` };
     if (isActionRefusal(error.refusal)) return { key: `action.refusal.${error.refusal}` };
     if (isCommentRefusal(error.refusal)) return { key: `comment.refusal.${error.refusal}` };
     if (isAttachmentRefusal(error.refusal)) return { key: `attachment.refusal.${error.refusal}` };    if (isLinkRefusal(error.refusal)) return { key: `link.refusal.${error.refusal}` };

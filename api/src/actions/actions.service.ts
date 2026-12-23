@@ -25,6 +25,7 @@ import { needRefusal } from '../needs/needs.service.js';
 import { requirementRefusal } from '../requirements/requirements.service.js';
 import { stakeholderRefusal } from '../stakeholders/stakeholders.service.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
+import { RetainedProposalsService } from '../assistant/retained-proposals.service.js';
 import { loadTicketTypes } from '../ticket-types/ticket-types.service.js';
 import { actionRefusal, checkAssignee, checkEpic, isEpicViolation, loadTicketVersions, ticketRefusal, ticketStatusViolation } from '../tickets/ticket-rules.js';
 
@@ -33,6 +34,7 @@ export class ActionsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly suggestedActions: SuggestedActionsService,
+    private readonly proposals: RetainedProposalsService,
   ) {}
 
   /** « Mes actions » : celles dont je suis responsable, dans les initiatives dont je suis membre (RLS). */
@@ -97,6 +99,7 @@ export class ActionsService {
       if (input.stakeholderIds) await this.checkStakeholders(tx, initiativeId, input.stakeholderIds);
       if (input.needIds) await this.checkNeeds(tx, initiativeId, input.needIds);
       if (input.requirementIds) await this.checkRequirements(tx, initiativeId, input.requirementIds);
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, 'action');
       await write(() =>
         tx
           .insertInto('ticket')
@@ -113,9 +116,11 @@ export class ActionsService {
             due_date: input.dueDate ?? null,
             epic_id: input.epicId ?? null,
             suggestion_key: input.suggestionKey ?? null,
+            assistant_guide_version: proposal?.guideVersion ?? null,
           })
           .execute(),
       );
+      await proposal?.record(id);
       // La base crée tout ticket dans son statut initial (« À faire ») ; le
       // statut de départ est donné aussitôt après, dans la même transaction
       // (décision du 06.12.2026). L'historique, écrit en fin de transaction, ne
@@ -426,6 +431,7 @@ export class ActionsService {
         'e.id as epic_id',
         'e.reference as epic_reference',
         'e.title as epic_title',
+        'a.assistant_guide_version',
         'a.created_at',
         'a.created_by',
         'cu.email as created_by_email',
@@ -481,6 +487,7 @@ function toDto(
     stakeholders,
     needs,
     requirements,
+    proposedByAssistant: r.assistant_guide_version !== null,
     createdAt: r.created_at.toISOString(),
     createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
     updatedAt: r.updated_at.toISOString(),

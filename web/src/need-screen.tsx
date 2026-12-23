@@ -24,6 +24,7 @@ import { useI18n } from './i18n';
 import { Dialog, useCloseSilently } from './dialogs';
 import { useOpenNode } from './references';
 import { RequirementList } from './requirement-screen';
+import { ProposalCancel, ProposalFormIntro, ProposedByAssistant, type RetainingProposal } from './retain-proposal';
 import { RichText, RichTextEditor } from './rich-text';
 import { StakeholderLink } from './stakeholder-screen';
 import { formatDateTime } from './team-section';
@@ -78,6 +79,7 @@ export function NeedSheet({
   const editable = canEditNeeds(initiative);
   return (
     <>
+      {need.proposedByAssistant && <ProposedByAssistant />}
       {editable ? (
         <NeedForm initiativeId={initiative.id} need={need} stakeholders={stakeholders} onSaved={onChanged} />
       ) : (
@@ -137,11 +139,14 @@ export function NeedLinks({
 export function CreateNeedDialog({
   initiativeId,
   stakeholders,
+  proposal,
   onCreated,
   onClose,
 }: {
   initiativeId: string;
   stakeholders: StakeholderDto[];
+  /** « Retenir » une proposition de l'assistant : le formulaire est prérempli (AO26). */
+  proposal?: RetainingProposal<'need'>;
   /** Créé : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (need: NeedDto) => void;
   onClose: () => void;
@@ -152,6 +157,8 @@ export function CreateNeedDialog({
     <Dialog title={t('needs.new')} onClose={onClose}>
       <NeedForm
         initiativeId={initiativeId}
+        proposal={proposal}
+        onCancel={onClose}
         stakeholders={stakeholders}
         onSaved={(created) => {
           // Saisie enregistrée : pas d'alerte.
@@ -196,21 +203,30 @@ function NeedDetails({ need }: { need: NeedDto }) {
 function NeedForm({
   initiativeId,
   need,
+  proposal,
+  onCancel,
   stakeholders,
   onSaved,
 }: {
   initiativeId: string;
   /** Absent à la création. */
   need?: NeedDto;
+  /** Création depuis une proposition de l'assistant (AO26). */
+  proposal?: RetainingProposal<'need'>;
+  /** « Annuler » du formulaire prérempli. */
+  onCancel?: () => void;
   /** Parties prenantes de l'initiative, que l'on peut mettre à l'origine du besoin. */
   stakeholders: StakeholderDto[];
   onSaved: (need: NeedDto) => void;
 }) {
   const { t } = useI18n();
-  const [title, setTitle] = useState(need?.title ?? '');
-  const [nature, setNature] = useState<NeedNature>(need?.nature ?? 'problem');
-  const [description, setDescription] = useState(need?.description ?? '');
-  const [stakeholderIds, setStakeholderIds] = useState<readonly string[]>(need?.stakeholders.map((s) => s.id) ?? []);
+  const proposed = proposal?.proposal;
+  const [title, setTitle] = useState(need?.title ?? proposed?.title ?? '');
+  const [nature, setNature] = useState<NeedNature>(need?.nature ?? proposed?.nature ?? 'problem');
+  const [description, setDescription] = useState(need?.description ?? proposed?.text ?? '');
+  const [stakeholderIds, setStakeholderIds] = useState<readonly string[]>(
+    need?.stakeholders.map((s) => s.id) ?? proposed?.stakeholderIds ?? [],
+  );
   const [error, setError] = useState<UiError | null>(null);
   const [saved, setSaved] = useState(false);
   const submit = useUnsavedForm({ title, nature, description, stakeholderIds }, save);
@@ -222,7 +238,13 @@ function NeedForm({
     setSaved(false);
     // Même schéma de validation que l'API (@app/shared) ; le formulaire envoie
     // tous les champs, la fiche complète vaut aussi pour une modification.
-    const parsed = createNeedSchema.safeParse({ title, nature, description, stakeholderIds });
+    const parsed = createNeedSchema.safeParse({
+      title,
+      nature,
+      description,
+      stakeholderIds,
+      ...(proposal && { proposal: proposal.origin }),
+    });
     if (!parsed.success) {
       setError({ key: 'need.invalid' });
       return false;
@@ -244,6 +266,7 @@ function NeedForm({
 
   return (
     <form className="stacked" onSubmit={submit} onChange={() => setSaved(false)}>
+      {proposal && <ProposalFormIntro />}
       {/* Référence et titre sur une ligne (ticket 04, lot 1). */}
       <div className="field-row reference-title">
         {need && (
@@ -291,7 +314,9 @@ function NeedForm({
           setSaved(false);
         }}
       />
+      {proposal && <ProposedByAssistant />}
       <button type="submit">{need ? t('need.save') : t('need.create')}</button>
+      {proposal && onCancel && <ProposalCancel onCancel={onCancel} />}
       <ErrorMessage error={error} />
       <p role="status">{saved && t('need.saved')}</p>
     </form>
