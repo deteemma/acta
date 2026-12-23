@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { isThemeNumber, type OrientationAdviceDto, type RetainedProposalDto } from '@app/shared';
+import { isThemeNumber, type OrientationAdviceDto, orientationAdviceRenewable, type RetainedProposalDto } from '@app/shared';
 import { sql } from 'kysely';
+import { AppConfig } from '../config/app-config.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { OrientationReadingService } from './orientation-reading.service.js';
 
@@ -10,6 +11,7 @@ export class OrientationAdviceService {
   constructor(
     private readonly database: DatabaseService,
     private readonly reading: OrientationReadingService,
+    private readonly config: AppConfig,
   ) {}
 
   /** Null tant qu'aucun avis n'a réussi (AO20). */
@@ -29,7 +31,8 @@ export class OrientationAdviceService {
         retained: await retainedProposals(tx, row.id),
         readAt: row.read_at.toISOString(),
         changed: await this.reading.changedIn(tx, initiativeId, row),
-        renewable: row.archived_at === null,
+        // Tentatives du fichier aujourd'hui ; réglables par l'administrateur au ticket 21 (AO53).
+        renewable: orientationAdviceRenewable({ archived: row.archived_at !== null, attempts: this.config.attemptPolicy.attempts }),
         situation: row.situation,
         theme: row.theme,
         themeReason: row.theme_reason,

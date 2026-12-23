@@ -1,5 +1,14 @@
 // Le module ne connaît le socle que par ses variables d'environnement (ADR-0007).
-import { assistantApiKey, fileSettingValue, INSTALLATION_SETTINGS, type InstallationSetting, nightlyTime } from '@app/shared';
+import {
+  assistantApiKey,
+  fileSettingValue,
+  INSTALLATION_SETTINGS,
+  type InstallationSetting,
+  nightlyTime,
+  type OrientationAttemptPolicy,
+  orientationAttempts,
+  orientationRetryDelayMinutes,
+} from '@app/shared';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -33,6 +42,9 @@ const envSchema = z.object({
   OLLAMA_URL: z.union([z.literal(''), z.url()]).optional(),
   // Heure du passage de nuit, HH:MM ; toute autre valeur vaut 02:00 (AO53).
   ORIENTATION_NIGHTLY_TIME: z.string().optional(),
+  // Tentatives d'un avis (0 à 3) et délai entre deux (5 à 180 min) ; toute autre valeur : 1 et 30 (AO53).
+  ORIENTATION_ATTEMPTS: z.string().optional(),
+  ORIENTATION_RETRY_DELAY_MINUTES: z.string().optional(),
 });
 
 /** Accès à l'API d'administration de Keycloak par le compte technique « api-admin ». */
@@ -65,6 +77,8 @@ export class AppConfig {
   readonly ollamaUrl: string | null;
   /** Heure du passage de nuit, HH:MM, à l'heure du serveur (AO7, AO53). */
   readonly nightlyTime: string;
+  /** Tentatives d'un avis d'orientation et délai entre deux (AO10, AO53). */
+  readonly attemptPolicy: OrientationAttemptPolicy;
   /** Valeurs des Réglages d'installation données par .env (RI4) ; vide si absente. */
   readonly fileSettings: Readonly<Record<InstallationSetting, string>>;
 
@@ -85,6 +99,10 @@ export class AppConfig {
     this.assistantApiKey = assistantApiKey(parsed.HERMES_API_KEY);
     this.ollamaUrl = parsed.OLLAMA_URL || null;
     this.nightlyTime = nightlyTime(parsed.ORIENTATION_NIGHTLY_TIME);
+    this.attemptPolicy = {
+      attempts: orientationAttempts(parsed.ORIENTATION_ATTEMPTS),
+      retryDelayMinutes: orientationRetryDelayMinutes(parsed.ORIENTATION_RETRY_DELAY_MINUTES),
+    };
     const raw = {
       assistantUrl: parsed.HERMES_URL,
       assistantModel: parsed.OLLAMA_MODEL,

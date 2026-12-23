@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
-import { type OrientationFailureReason, type ProposalReading, type ReadElement } from '@app/shared';
+import { type OrientationAttemptPolicy, type OrientationFailureReason, type ProposalReading, type ReadElement } from '@app/shared';
 import { type ChatRequest, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
 import type { NewOrientationAdvice, OrientationJob, OrientationQueue } from './orientation-queue.service.js';
 import type { OrientationReading } from './orientation-reading.service.js';
@@ -21,30 +21,37 @@ const ANSWER = JSON.stringify({
 interface StoredJob extends OrientationJob {
   status: 'pending' | 'running' | 'succeeded' | 'failed';
   reason?: OrientationFailureReason;
+  /** Mise en file, ou relance prévue (AO10) : ordre de la file. */
+  due: Date;
 }
 
 class MemoryQueue implements OrientationQueue {
   night: string | null = null;
+  readonly nights: string[] = [];
   readonly jobs: StoredJob[] = [];
   readonly advice = new Map<string, NewOrientationAdvice>();
   concurrency = 1;
   requests = { pending: 0, running: 0 };
   timeoutMinutes = 20;
+  maxDataTokens = 16_000;
 
   async lastNight() {
     return this.night;
   }
-  async startNight(night: string, initiativeIds: readonly string[]) {
+  async startNight(night: string, initiativeIds: readonly string[], policy: OrientationAttemptPolicy) {
     this.night = night;
-    for (const initiativeId of initiativeIds) {
+    this.nights.push(night);
+    for (const [index, initiativeId] of initiativeIds.entries()) {
       const waiting = this.jobs.some((j) => j.initiativeId === initiativeId && (j.status === 'pending' || j.status === 'running'));
-      if (!waiting) this.jobs.push({ id: `${night}:${initiativeId}`, initiativeId, status: 'pending' });
+      const due = new Date(new Date(`${night}T00:00:00`).getTime() + index);
+      if (!waiting) this.jobs.push({ id: `${night}:${initiativeId}`, initiativeId, status: 'pending', failedAttempts: 0, policy, due });
     }
   }
-  async next(adviceInProgress: number) {
-    const job = this.jobs.find((j) => j.status === 'pending');
+  async next(adviceInProgress: number, now: Date) {
+    const [job] = this.jobs.filter((j) => j.status === 'pending' && j.due <= now).sort((a, b) => a.due.getTime() - b.due.getTime());
     if (!job || this.requests.pending > 0 || this.requests.running + adviceInProgress >= this.concurrency) return null;
-    return { job: { id: job.id, initiativeId: job.initiativeId }, timeoutMinutes: this.timeoutMinutes };
+    const { id, initiativeId, failedAttempts, policy } = job;
+    return { job: { id, initiativeId, failedAttempts, policy }, limits: { timeoutMinutes: this.timeoutMinutes, maxDataTokens: this.maxDataTokens } };
   }
   async markRunning(jobId: string) {
     this.job(jobId).status = 'running';
@@ -53,21 +60,29 @@ class MemoryQueue implements OrientationQueue {
     this.job(job.id).status = 'succeeded';
     this.advice.set(job.initiativeId, advice);
   }
-  async fail(jobId: string, reason: OrientationFailureReason) {
-    Object.assign(this.job(jobId), { status: 'failed', reason });
+  async fail(jobId: string, reason: OrientationFailureReason, retryAt: Date | null) {
+    const job = this.job(jobId);
+    job.failedAttempts += 1;
+    if (retryAt) Object.assign(job, { status: 'pending', due: retryAt, reason: undefined });
+    else Object.assign(job, { status: 'failed', reason });
   }
   async drop(jobId: string) {
     this.jobs.splice(this.jobs.indexOf(this.job(jobId)), 1);
   }
-  async failAbandoned(followed: readonly string[]) {
-    for (const job of this.jobs) if (job.status === 'running' && !followed.includes(job.id)) await this.fail(job.id, 'unavailable');
+  async abandoned(followed: readonly string[]) {
+    return this.jobs
+      .filter((j) => j.status === 'running' && !followed.includes(j.id))
+      .map(({ id, initiativeId, failedAttempts, policy }) => ({ id, initiativeId, failedAttempts, policy }));
   }
   private job(id: string): StoredJob {
     return this.jobs.find((j) => j.id === id)!;
   }
-  /** « initiative : statut (raison) », dans l'ordre de la file. */
+  /** « initiative : statut (raison) », dans l'ordre de la file ; « , relance à HH:MM » si une relance est prévue. */
   get states() {
-    return this.jobs.map((j) => `${j.initiativeId} : ${j.status}${j.reason ? ` (${j.reason})` : ''}`);
+    return this.jobs.map((j) => {
+      const retry = j.status === 'pending' && j.failedAttempts > 0 ? `, relance à ${j.due.toTimeString().slice(0, 5)}` : '';
+      return `${j.initiativeId} : ${j.status}${j.reason ? ` (${j.reason})` : ''}${retry}`;
+    });
   }
 }
 
@@ -115,8 +130,8 @@ let reader: FakeReader;
 let ollama: FakeOllama;
 let model: string;
 let worker: OrientationWorker;
-const newWorker = (ollamaUrl: string | null = 'http://ollama:11434') =>
-  new OrientationWorker({ ollamaUrl, nightlyTime: '02:00' }, { assistantModel: async () => model }, queue, reader, ollama);
+const newWorker = (ollamaUrl: string | null = 'http://ollama:11434', attemptPolicy = { attempts: 1, retryDelayMinutes: 30 }) =>
+  new OrientationWorker({ ollamaUrl, nightlyTime: '02:00', attemptPolicy }, { assistantModel: async () => model }, queue, reader, ollama);
 const tick = (time: string, day?: number) => worker.tick(() => at(time, day));
 /** Laisse l'avis en cours recevoir sa réponse et s'enregistrer. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -299,5 +314,91 @@ describe('échecs, l’avis précédent gardé (AO5, AO6, AO15, AO16)', () => {
     worker = newWorker();
     await tick('02:05', 21);
     assert.deepEqual(queue.states, ['A : failed (unavailable)', 'B : running']);
+  });
+
+  test('données au-delà du plafond : données trop volumineuses, rien n’est envoyé (AO6)', async () => {
+    queue.maxDataTokens = 3;
+    await tick('02:00', 21);
+    assert.deepEqual(queue.states, ['A : failed (dataTooLarge)']);
+    assert.equal(ollama.calls.length, 1);
+    keepsPrevious();
+  });
+});
+
+describe('tentatives (AO10, AO53)', () => {
+  const twoAttempts = { attempts: 2, retryDelayMinutes: 30 };
+
+  test('2 tentatives : relance après le délai, puis échec définitif ; reprise la nuit suivante', async () => {
+    worker = newWorker(undefined, twoAttempts);
+    await tick('02:00');
+    await answer('vide');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:30']);
+
+    await tick('02:29');
+    assert.equal(ollama.calls.length, 1);
+    await tick('02:30');
+    assert.deepEqual(queue.states, ['A : running']);
+    assert.deepEqual(reader.reads, ['A', 'A'], 'les données sont relues à chaque tentative');
+
+    ollama.calls.at(-1)!.cut();
+    await settle();
+    await tick('03:30');
+    assert.deepEqual(queue.states, ['A : failed (unavailable)']);
+    assert.equal(queue.advice.size, 0);
+
+    await tick('02:00', 21);
+    assert.deepEqual(queue.states, ['A : failed (unavailable)', 'A : running']);
+  });
+
+  test('la relance attend son tour : derrière les demandes des BA et les avis en file avant elle', async () => {
+    worker = newWorker(undefined, twoAttempts);
+    reader.changed = ['A', 'B'];
+    await tick('02:00');
+    await answer('vide');
+    queue.requests = { pending: 1, running: 0 };
+    await tick('02:45');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:30', 'B : pending']);
+
+    queue.requests = { pending: 0, running: 0 };
+    await tick('02:46');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:30', 'B : running']);
+  });
+
+  test('Ollama injoignable avant l’envoi : aucune tentative consommée (AO5)', async () => {
+    worker = newWorker(undefined, twoAttempts);
+    ollama.reachable = false;
+    await tick('02:00');
+    await tick('02:10');
+    ollama.reachable = true;
+    await tick('02:20');
+    await answer('vide');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:50']);
+  });
+
+  test('ACTA redémarre pendant un avis : tentative échouée, relance prévue', async () => {
+    worker = newWorker(undefined, twoAttempts);
+    await tick('02:00');
+    worker = newWorker(undefined, twoAttempts);
+    await tick('02:05');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:35']);
+  });
+
+  test('les valeurs du début du passage valent pour ses relances, même changées entre-temps', async () => {
+    worker = newWorker(undefined, twoAttempts);
+    await tick('02:00');
+    await answer('vide');
+    worker = newWorker(undefined, { attempts: 1, retryDelayMinutes: 5 });
+    await tick('02:10');
+    assert.deepEqual(queue.states, ['A : pending, relance à 02:30']);
+    await tick('02:30');
+    assert.deepEqual(queue.states, ['A : running']);
+  });
+
+  test('0 tentative : le passage a lieu sans aucun avis', async () => {
+    worker = newWorker(undefined, { attempts: 0, retryDelayMinutes: 30 });
+    await tick('02:00');
+    assert.deepEqual(queue.nights, ['2026-12-20']);
+    assert.deepEqual(queue.states, []);
+    assert.equal(ollama.calls.length, 0);
   });
 });

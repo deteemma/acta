@@ -1,27 +1,29 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  exceedsDataLimit,
   nightToRun,
   type OrientationAdviceContent,
   type OrientationFailureReason,
   orientationRequest,
+  orientationRetryAt,
   parseOrientationAnswer,
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
 import { directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { ORIENTATION_GUIDE } from './orientation-guide.js';
-import { DatabaseOrientationQueue, type OrientationJob, type OrientationQueue } from './orientation-queue.service.js';
+import { DatabaseOrientationQueue, type OrientationJob, type OrientationLimits, type OrientationQueue } from './orientation-queue.service.js';
 import { type OrientationReading, OrientationReadingService } from './orientation-reading.service.js';
 
 /** Lecture des initiatives, comme un lecteur (AO11). */
 export type OrientationReader = Pick<OrientationReadingService, 'changedInitiatives' | 'read'>;
 
 /**
- * Avis d'orientation (AO7 à AO17, ADR-0034, ADR-0035) : commence le passage de
+ * Avis d'orientation (AO5 à AO17, ADR-0034, ADR-0035) : commence le passage de
  * nuit à son heure, puis produit les avis en file, chacun par un appel direct à
- * Ollama. Appelé par AssistantWorker après les demandes des BA, qui passent
- * toujours avant (AO9). L'appel dure plusieurs minutes : le passage du traitement
- * de fond ne l'attend pas.
+ * Ollama, avec ses relances (AO10). Appelé par AssistantWorker après les demandes
+ * des BA, qui passent toujours avant (AO9). L'appel dure plusieurs minutes : le
+ * passage du traitement de fond ne l'attend pas.
  */
 @Injectable()
 export class OrientationWorker {
@@ -30,7 +32,7 @@ export class OrientationWorker {
   private readonly running = new Set<string>();
 
   constructor(
-    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'ollamaUrl' | 'nightlyTime'>,
+    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'ollamaUrl' | 'nightlyTime' | 'attemptPolicy'>,
     @Inject(InstallationSettingsService) private readonly address: Pick<InstallationSettingsService, 'assistantModel'>,
     @Inject(DatabaseOrientationQueue) private readonly queue: OrientationQueue,
     @Inject(OrientationReadingService) private readonly data: OrientationReader,
@@ -46,16 +48,21 @@ export class OrientationWorker {
   async tick(now: () => Date = () => new Date()): Promise<void> {
     const url = this.config.ollamaUrl;
     if (!url) return;
-    await this.queue.failAbandoned([...this.running]);
+    // ACTA arrêté pendant un avis : tentative échouée, « assistant indisponible » (AO5).
+    for (const job of await this.queue.abandoned([...this.running])) await this.fail(job, 'unavailable', 'ACTA arrêté pendant l’avis', now);
     const night = nightToRun(now(), this.config.nightlyTime, await this.queue.lastNight());
-    if (night) await this.queue.startNight(night, await this.data.changedInitiatives());
-    for (let next = await this.queue.next(this.inProgress); next; next = await this.queue.next(this.inProgress)) {
-      if (!(await this.start(url, next.job, next.timeoutMinutes, now))) return;
+    if (night) {
+      // Les tentatives du début du passage valent pour ses relances (AO53) ; à 0, aucun avis (AO10).
+      const policy = this.config.attemptPolicy;
+      await this.queue.startNight(night, policy.attempts > 0 ? await this.data.changedInitiatives() : [], policy);
+    }
+    for (let next = await this.queue.next(this.inProgress, now()); next; next = await this.queue.next(this.inProgress, now())) {
+      if (!(await this.start(url, next.job, next.limits, now))) return;
     }
   }
 
-  /** Lit l'initiative et envoie l'appel ; faux si Ollama est injoignable : l'avis reste en file (AO5). */
-  private async start(url: string, job: OrientationJob, timeoutMinutes: number, now: () => Date): Promise<boolean> {
+  /** Lit l'initiative et envoie l'appel ; faux si Ollama est injoignable : l'avis reste en file, sans consommer de tentative (AO5). */
+  private async start(url: string, job: OrientationJob, limits: OrientationLimits, now: () => Date): Promise<boolean> {
     try {
       const model = await this.address.assistantModel();
       const contextLength = await this.ollama.contextLength(url, model);
@@ -65,9 +72,14 @@ export class OrientationWorker {
         await this.queue.drop(job.id);
         return true;
       }
-      await this.queue.markRunning(job.id, { readAt, timeoutMinutes });
+      // Plafond pris au début du traitement (AO6).
+      if (exceedsDataLimit(read.text, limits.maxDataTokens)) {
+        await this.fail(job, 'dataTooLarge', 'données au-delà du plafond', now);
+        return true;
+      }
+      await this.queue.markRunning(job.id, { readAt, timeoutMinutes: limits.timeoutMinutes });
       this.running.add(job.id);
-      void this.produce(url, job, { model, contextLength, readAt, read, timeoutMinutes });
+      void this.produce(url, job, { model, contextLength, readAt, read, timeoutMinutes: limits.timeoutMinutes }, now);
       return true;
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
@@ -75,7 +87,7 @@ export class OrientationWorker {
         return false;
       }
       // Une initiative en défaut n'arrête pas les suivantes.
-      await this.fail(job, directCallFailure(error), error);
+      await this.fail(job, directCallFailure(error), error, now);
       return true;
     }
   }
@@ -85,6 +97,7 @@ export class OrientationWorker {
     url: string,
     job: OrientationJob,
     call: { model: string; contextLength: number | null; readAt: Date; read: OrientationReading; timeoutMinutes: number },
+    now: () => Date,
   ): Promise<void> {
     const { model, contextLength, readAt, read } = call;
     const signal = AbortSignal.timeout(call.timeoutMinutes * 60_000);
@@ -97,19 +110,24 @@ export class OrientationWorker {
       });
       const answer = await this.ollama.chat(url, { model, messages, format, contextLength, signal });
       const content: OrientationAdviceContent | null = parseOrientationAnswer(answer, read.reading);
-      if (!content) await this.fail(job, 'noAnswer', 'réponse inexploitable');
+      if (!content) await this.fail(job, 'noAnswer', 'réponse vide ou inexploitable', now);
       else await this.queue.succeed(job, { readAt, locale: read.locale, guideVersion: ORIENTATION_GUIDE.version, content, elements: read.elements });
     } catch (error) {
-      await this.fail(job, directCallFailure(error, signal), error).catch((e: unknown) => this.logger.error(`avis d'orientation ${job.id} : ${describe(e)}`));
+      await this.fail(job, directCallFailure(error, signal), error, now).catch((e: unknown) =>
+        this.logger.error(`avis d'orientation ${job.id} : ${describe(e)}`),
+      );
     } finally {
       this.running.delete(job.id);
     }
   }
 
-  /** Échec, journalisé sans rien de l'initiative ni de la réponse. */
-  private async fail(job: OrientationJob, reason: OrientationFailureReason, cause: unknown): Promise<void> {
-    this.logger.warn(`avis d'orientation ${job.id} échoué (${reason}) : ${describe(cause)}`);
-    await this.queue.fail(job.id, reason);
+  /** Tentative échouée, journalisée sans rien de l'initiative ni de la réponse ; relance s'il en reste (AO10). */
+  private async fail(job: OrientationJob, reason: OrientationFailureReason, cause: unknown, now: () => Date): Promise<void> {
+    const failedAttempts = job.failedAttempts + 1;
+    const retryAt = orientationRetryAt(job.policy, failedAttempts, now());
+    const outcome = retryAt ? `relance à ${retryAt.toISOString()}` : 'dernière tentative';
+    this.logger.warn(`avis d'orientation ${job.id}, tentative ${failedAttempts}/${job.policy.attempts} échouée (${reason}, ${outcome}) : ${describe(cause)}`);
+    await this.queue.fail(job.id, reason, retryAt);
   }
 }
 

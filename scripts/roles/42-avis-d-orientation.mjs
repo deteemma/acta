@@ -126,7 +126,7 @@ await check('seul le traitement de fond écrit un avis ; personne ne l’efface,
 await check('file et passages de nuit : pour le traitement de fond seul (AO7)', () =>
   inTransaction(async (as) => {
     const night = `INSERT INTO orientation_night (night) VALUES ('2000-01-01')`;
-    const job = `INSERT INTO orientation_job (initiative_id, night) VALUES ($1, '2000-01-01')`;
+    const job = `INSERT INTO orientation_job (initiative_id, night, attempts, retry_delay_minutes) VALUES ($1, '2000-01-01', 1, 30)`;
     await assert.rejects(as({ user: alice }, night), /row-level security/);
     await as({ worker: true }, night);
     await assert.rejects(as({ user: alice }, job, [aoInitiativeId]), /row-level security/);

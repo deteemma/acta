@@ -404,12 +404,18 @@ export interface OrientationJobTable {
   id: ColumnType<string, never, never>;
   initiative_id: ColumnType<string, string, never>;
   night: ColumnType<Date, string, never>;
-  status: ColumnType<'pending' | 'running' | 'succeeded' | 'failed', never, 'running' | 'succeeded' | 'failed'>;
+  status: ColumnType<'pending' | 'running' | 'succeeded' | 'failed', never, 'pending' | 'running' | 'succeeded' | 'failed'>;
   created_at: ColumnType<Date, Date, never>;
-  read_at: ColumnType<Date | null, never, Date>;
+  read_at: ColumnType<Date | null, never, Date | null>;
   finished_at: ColumnType<Date | null, never, Date>;
-  timeout_minutes: ColumnType<number | null, never, number>;
-  failure_reason: ColumnType<string | null, never, 'timeout' | 'unavailable' | 'noAnswer'>;
+  timeout_minutes: ColumnType<number | null, never, number | null>;
+  failure_reason: ColumnType<string | null, never, 'timeout' | 'unavailable' | 'noAnswer' | 'dataTooLarge'>;
+  /** Tentatives et délai fixés au début du passage (migration 0062, AO53). */
+  attempts: ColumnType<number, number, never>;
+  retry_delay_minutes: ColumnType<number, number, never>;
+  failed_attempts: ColumnType<number, never, number>;
+  /** Heure de la relance prévue (AO10) ; null avant tout échec. */
+  retry_at: ColumnType<Date | null, never, Date>;
 }
 
 /** Séance de questionnement (migration 0059, AO33), privée à son auteur. */
