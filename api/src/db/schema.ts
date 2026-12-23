@@ -17,6 +17,7 @@ import type {
   Locale,
   NeedNature,
   OrientationAdviceContent,
+  OrientationFailureReason,
   PageDoc,
   PageTemplateOrigin,
   QuestioningFailureReason,
@@ -409,7 +410,7 @@ export interface OrientationJobTable {
   read_at: ColumnType<Date | null, never, Date | null>;
   finished_at: ColumnType<Date | null, never, Date>;
   timeout_minutes: ColumnType<number | null, never, number | null>;
-  failure_reason: ColumnType<string | null, never, 'timeout' | 'unavailable' | 'noAnswer' | 'dataTooLarge'>;
+  failure_reason: ColumnType<string | null, never, OrientationFailureReason>;
   /** Tentatives et délai fixés au début du passage (migration 0062, AO53). */
   attempts: ColumnType<number, number, never>;
   retry_delay_minutes: ColumnType<number, number, never>;

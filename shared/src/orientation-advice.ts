@@ -59,9 +59,12 @@ export function orientationRetryAt(policy: OrientationAttemptPolicy, failedAttem
   return failedAttempts < policy.attempts ? new Date(failedAt.getTime() + policy.retryDelayMinutes * 60_000) : null;
 }
 
+/** Des avis sont produits : à 0 tentative, aucun n'est lancé (AO10). */
+export const orientationAdviceEnabled = (attempts: number): boolean => attempts > 0;
+
 /** Un changement donnera un nouvel avis la nuit prochaine : jamais à 0 tentative ni pour une initiative archivée (AO7, AO19). */
 export const orientationAdviceRenewable = ({ archived, attempts }: { archived: boolean; attempts: number }): boolean =>
-  !archived && attempts > 0;
+  !archived && orientationAdviceEnabled(attempts);
 
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 /** Jour local, AAAA-MM-JJ. */

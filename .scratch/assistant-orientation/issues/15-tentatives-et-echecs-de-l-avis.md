@@ -16,3 +16,13 @@ Règles : [spécification](../spec.md) AO5, AO6, AO10, AO19 (mention « nuit pro
 - [x] Un passage commencé, un avis en cours et ses relances déjà prévues gardent les valeurs du début (AO53).
 - [x] Tests de `shared/` sur le calcul des relances et des bornes.
 - [ ] Validation à la main : Ollama arrêté pendant un passage, 2 tentatives, 0 tentative.
+
+## Points d'interprétation à confirmer (23.12.2026)
+
+Choix faits par analogie, sans règle écrite ; à confirmer par la responsable fonctionnelle :
+
+1. **« Données trop volumineuses »** compte comme une tentative échouée et part en relance s'il en reste ; la relance relit l'initiative, l'échec se répète si rien n'a changé.
+2. **ACTA arrêté pendant un avis** : tentative échouée « assistant indisponible », relance s'il en reste (le ticket 14 faisait échouer l'avis tout de suite).
+3. **Une relance relit l'initiative** : l'avis réussi porte la date de lecture de la relance, pas celle du début du passage.
+4. **Délai et plafond** : pris au début de chaque tentative (AO6), alors que le nombre de tentatives et le délai entre deux sont ceux du début du passage (AO53).
+5. **Relance encore prévue à la nuit suivante** : aucun second avis n'est mis en file ; la relance garde les valeurs de son passage, même si les tentatives sont passées à 0 entre-temps.

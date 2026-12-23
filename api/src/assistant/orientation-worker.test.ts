@@ -25,6 +25,9 @@ interface StoredJob extends OrientationJob {
   due: Date;
 }
 
+/** Le travail tel que la file le rend, sans son état. */
+const toJob = ({ id, initiativeId, failedAttempts, policy }: StoredJob): OrientationJob => ({ id, initiativeId, failedAttempts, policy });
+
 class MemoryQueue implements OrientationQueue {
   night: string | null = null;
   readonly nights: string[] = [];
@@ -50,8 +53,7 @@ class MemoryQueue implements OrientationQueue {
   async next(adviceInProgress: number, now: Date) {
     const [job] = this.jobs.filter((j) => j.status === 'pending' && j.due <= now).sort((a, b) => a.due.getTime() - b.due.getTime());
     if (!job || this.requests.pending > 0 || this.requests.running + adviceInProgress >= this.concurrency) return null;
-    const { id, initiativeId, failedAttempts, policy } = job;
-    return { job: { id, initiativeId, failedAttempts, policy }, limits: { timeoutMinutes: this.timeoutMinutes, maxDataTokens: this.maxDataTokens } };
+    return { job: toJob(job), limits: { timeoutMinutes: this.timeoutMinutes, maxDataTokens: this.maxDataTokens } };
   }
   async markRunning(jobId: string) {
     this.job(jobId).status = 'running';
@@ -70,9 +72,7 @@ class MemoryQueue implements OrientationQueue {
     this.jobs.splice(this.jobs.indexOf(this.job(jobId)), 1);
   }
   async abandoned(followed: readonly string[]) {
-    return this.jobs
-      .filter((j) => j.status === 'running' && !followed.includes(j.id))
-      .map(({ id, initiativeId, failedAttempts, policy }) => ({ id, initiativeId, failedAttempts, policy }));
+    return this.jobs.filter((j) => j.status === 'running' && !followed.includes(j.id)).map(toJob);
   }
   private job(id: string): StoredJob {
     return this.jobs.find((j) => j.id === id)!;

@@ -3,6 +3,7 @@ import {
   exceedsDataLimit,
   nightToRun,
   type OrientationAdviceContent,
+  orientationAdviceEnabled,
   type OrientationFailureReason,
   orientationRequest,
   orientationRetryAt,
@@ -54,7 +55,7 @@ export class OrientationWorker {
     if (night) {
       // Les tentatives du début du passage valent pour ses relances (AO53) ; à 0, aucun avis (AO10).
       const policy = this.config.attemptPolicy;
-      await this.queue.startNight(night, policy.attempts > 0 ? await this.data.changedInitiatives() : [], policy);
+      await this.queue.startNight(night, orientationAdviceEnabled(policy.attempts) ? await this.data.changedInitiatives() : [], policy);
     }
     for (let next = await this.queue.next(this.inProgress, now()); next; next = await this.queue.next(this.inProgress, now())) {
       if (!(await this.start(url, next.job, next.limits, now))) return;
@@ -79,7 +80,7 @@ export class OrientationWorker {
       }
       await this.queue.markRunning(job.id, { readAt, timeoutMinutes: limits.timeoutMinutes });
       this.running.add(job.id);
-      void this.produce(url, job, { model, contextLength, readAt, read, timeoutMinutes: limits.timeoutMinutes }, now);
+      void this.produce(url, job, { model, contextLength, readAt, read, limits }, now);
       return true;
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
@@ -96,11 +97,11 @@ export class OrientationWorker {
   private async produce(
     url: string,
     job: OrientationJob,
-    call: { model: string; contextLength: number | null; readAt: Date; read: OrientationReading; timeoutMinutes: number },
+    call: { model: string; contextLength: number | null; readAt: Date; read: OrientationReading; limits: OrientationLimits },
     now: () => Date,
   ): Promise<void> {
     const { model, contextLength, readAt, read } = call;
-    const signal = AbortSignal.timeout(call.timeoutMinutes * 60_000);
+    const signal = AbortSignal.timeout(call.limits.timeoutMinutes * 60_000);
     try {
       const { messages, format } = orientationRequest({
         locale: read.locale,
