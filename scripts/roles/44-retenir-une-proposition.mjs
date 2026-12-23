@@ -160,6 +160,9 @@ await check('retenir : propriétaire ou contributeur, pour l’avis en vigueur d
     await assert.rejects(as(chloe, retain, [adviceId, 4, rpInitiativeId]), /row-level security/);
     await assert.rejects(as(admin, retain, [adviceId, 4, rpInitiativeId]), /row-level security/);
     await assert.rejects(as(bruno, retain, ['00000000-0000-4000-8000-000000000000', 4, rpInitiativeId]), /row-level security/);
+    // Autre sorte que la proposition à cet index, ou index hors de l'avis (migration 0061).
+    await assert.rejects(as(bruno, retain, [adviceId, 3, rpInitiativeId]), /row-level security/);
+    await assert.rejects(as(bruno, retain, [adviceId, 40, rpInitiativeId]), /row-level security/);
     await as(bruno, retain, [adviceId, 4, rpInitiativeId]);
     await assert.rejects(as(alice, retain, [adviceId, 4, rpInitiativeId]), /duplicate key/);
     for (const user of [alice, bruno]) {

@@ -23,14 +23,15 @@ const proposalRefusal = (refusal: ProposalRefusal) =>
  */
 @Injectable()
 export class RetainedProposalsService {
-  /** Null sans proposition : création à la main. */
+  /** Null sans proposition : création à la main. Une sorte nulle (type sans proposition) refuse toute proposition. */
   async prepare(
     tx: Tx,
     initiativeId: string,
     origin: ProposalOrigin | undefined,
-    kind: ProposalKind,
+    kind: ProposalKind | null,
   ): Promise<RetainingProposal | null> {
     if (!origin) return null;
+    if (!kind) throw proposalRefusal('proposalNotOffered');
     const advice = await tx
       .selectFrom('orientation_advice')
       .select(['guide_version', 'proposals'])

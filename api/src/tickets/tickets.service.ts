@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   canBeAssignee,
   checkTicketCreation,
   checkTicketFields,
   type CreateTicketInput,
   sortByName,
+  ticketProposalKind,
   type StakeholderRefDto,
   type TicketDto,
   type TicketRow,
@@ -105,10 +106,7 @@ export class TicketsService {
       if (input.assigneeId) await checkAssignee(tx, initiativeId, input.assigneeId);
       if (input.epicId) await checkEpic(tx, initiativeId, input.epicId);
       if (input.questionedStakeholderIds) await this.checkStakeholders(tx, initiativeId, input.questionedStakeholderIds);
-      // Seules la Question et le Risque sont des propositions parmi les tickets de cette route (AO21).
-      const proposalKind = input.type === 'question' || input.type === 'risk' ? input.type : null;
-      if (input.proposal && !proposalKind) throw new BadRequestException({ statusCode: 400, refusal: 'proposalNotOffered' });
-      const proposal = proposalKind && (await this.proposals.prepare(tx, initiativeId, input.proposal, proposalKind));
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, ticketProposalKind(input.type));
       await write(() =>
         tx
           .insertInto('ticket')

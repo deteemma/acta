@@ -24,6 +24,13 @@ export const PROPOSAL_CREATE_PERMISSION = {
 } as const satisfies Record<ProposalKind, InitiativeAction>;
 
 /**
+ * Sorte de proposition que crée la route générique des tickets pour ce type : la
+ * Question et le Risque ; l'Action garde sa route (AO21). Null pour tout autre type.
+ */
+export const ticketProposalKind = (type: string): Extract<ProposalKind, 'question' | 'risk'> | null =>
+  type === 'question' || type === 'risk' ? type : null;
+
+/**
  * Retenir une proposition d'un avis : le droit de créer l'élément à la main, sur
  * une initiative non archivée ; jamais un lecteur (AO29, AO57).
  */
