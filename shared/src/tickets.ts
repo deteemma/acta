@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { actionDescriptionSchema, actionTitleSchema } from './actions.js';
 import type { Locale } from './i18n.js';
+import { proposalOriginSchema } from './proposal-origin.js';
 import { sortByReference } from './references.js';
 import type { InitiativeRole } from './roles.js';
 import { sameIdSet } from './requirements.js';
@@ -106,6 +107,8 @@ export const createTicketSchema = z.object({
   questionedStakeholderIds: commonTicketFields.questionedStakeholderIds.optional(),
   probability: commonTicketFields.probability.optional(),
   impact: commonTicketFields.impact.optional(),
+  /** Proposition de l'assistant retenue, Question ou Risque (AO26) ; jamais en modification. */
+  proposal: proposalOriginSchema.optional(),
 });
 export type CreateTicketInput = z.infer<typeof createTicketSchema>;
 
@@ -196,6 +199,8 @@ export interface TicketDto {
   /** Risque. */
   probability: RiskLevel | null;
   impact: RiskLevel | null;
+  /** Mention fixe « proposé par l'assistant » (AO27). */
+  proposedByAssistant: boolean;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

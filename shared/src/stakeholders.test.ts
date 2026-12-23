@@ -25,6 +25,7 @@ function stakeholder(fields: Partial<StakeholderDto> & { name: string }): Stakeh
     contact: null,
     notes: null,
     user: null,
+    proposedByAssistant: false,
     createdAt: '2026-10-01T08:00:00.000Z',
     createdBy: person('alice'),
     updatedAt: '2026-10-01T08:00:00.000Z',

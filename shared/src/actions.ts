@@ -3,6 +3,7 @@
 // par la base (migration 0010).
 import { z } from 'zod';
 import type { BabokDto, TechniqueDto } from './babok.js';
+import { proposalOriginSchema } from './proposal-origin.js';
 import { can, hasAtLeast, type InitiativeRole } from './roles.js';
 import { needIdsSchema, type NeedRefDto } from './needs.js';
 import { requirementIdsSchema, type RequirementRefDto } from './requirements.js';
@@ -82,6 +83,8 @@ export const createActionSchema = z
     requirementIds: requirementIdsSchema.optional(),
     /** Suggestion de l'encart d'où l'action est créée (ticket 14) ; ne change plus. */
     suggestionKey: suggestionKeySchema.optional(),
+    /** Proposition de l'assistant retenue (AO26) ; jamais en modification. */
+    proposal: proposalOriginSchema.optional(),
   })
   // Créée depuis une action suggérée : pas de technique agile ; elle peut en
   // recevoir une ensuite, en modification (Extension Agile, D16).
@@ -161,6 +164,11 @@ export interface ActionDto {
   needs: NeedRefDto[];
   /** Exigences liées, par référence. */
   requirements: RequirementRefDto[];
+  /**
+   * Mention fixe « proposé par l'assistant » (AO27). Absente d'un serveur plus
+   * ancien : le téléphone ne la lit pas (spécification, « Versions client et serveur »).
+   */
+  proposedByAssistant?: boolean;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

@@ -2,6 +2,7 @@
 // sur la matrice influence × intérêt. Règles écrites une seule fois ici,
 // appliquées par l'API et reproduites par la base (migration 0011).
 import { z } from 'zod';
+import { proposalOriginSchema } from './proposal-origin.js';
 import type { MemberNameDto } from './schemas.js';
 
 /** Nature d'une partie prenante. */
@@ -71,6 +72,8 @@ export const createStakeholderSchema = z.object({
   contact: stakeholderFields.contact.optional(),
   notes: stakeholderFields.notes.optional(),
   userId: stakeholderFields.userId.optional(),
+  /** Proposition de l'assistant retenue (AO26) ; jamais en modification. */
+  proposal: proposalOriginSchema.optional(),
 });
 export type CreateStakeholderInput = z.infer<typeof createStakeholderSchema>;
 
@@ -92,6 +95,8 @@ export interface StakeholderDto {
   notes: string | null;
   /** Compte relié ; `member` : encore membre de l'initiative (le lien reste sinon, signalé). */
   user: (MemberNameDto & { member: boolean }) | null;
+  /** Mention fixe « proposé par l'assistant » (AO27). */
+  proposedByAssistant: boolean;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

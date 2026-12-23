@@ -9,6 +9,7 @@ import {
   type UpdateStakeholderInput,
 } from '@app/shared';
 import { sql } from 'kysely';
+import { RetainedProposalsService } from '../assistant/retained-proposals.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isForeignKeyViolation } from '../db/pg-errors.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
@@ -18,6 +19,7 @@ export class StakeholdersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly suggestedActions: SuggestedActionsService,
+    private readonly proposals: RetainedProposalsService,
   ) {}
 
   listForInitiative(userId: string, initiativeId: string): Promise<StakeholderDto[]> {
@@ -35,6 +37,7 @@ export class StakeholdersService {
     const id = randomUUID();
     return this.database.asUser(userId, async (tx) => {
       if (input.userId) await this.checkLinkableUser(tx, initiativeId, input.userId, null);
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, 'stakeholder');
       await write(() =>
         tx
           .insertInto('stakeholder')
@@ -49,9 +52,11 @@ export class StakeholdersService {
             contact: input.contact ?? null,
             notes: input.notes ?? null,
             user_id: input.userId ?? null,
+            assistant_guide_version: proposal?.guideVersion ?? null,
           })
           .execute(),
       );
+      await proposal?.record(id);
       await this.suggestedActions.forgetVanishedDismissals(tx, initiativeId);
       return this.loadStakeholder(tx, initiativeId, id);
     });
@@ -163,6 +168,7 @@ export class StakeholdersService {
         's.contact',
         's.notes',
         's.user_id',
+        's.assistant_guide_version',
         'u.email as user_email',
         'u.display_name as user_display_name',
         'um.user_id as user_member_id',
@@ -201,6 +207,7 @@ function toDto(r: StakeholderRow): StakeholderDto {
           member: r.user_member_id != null,
         }
       : null,
+    proposedByAssistant: r.assistant_guide_version !== null,
     createdAt: r.created_at.toISOString(),
     createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
     updatedAt: r.updated_at.toISOString(),

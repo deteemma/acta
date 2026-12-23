@@ -26,14 +26,14 @@ import { useOpenNode } from './references';
  */
 export function SuggestedTab({ data, babok, onActionCreated }: { data: InitiativeData; babok: BabokDto; onActionCreated: () => void }) {
   const { t } = useI18n();
-  const { advice, error } = useOrientationAdvice(data.initiative);
+  const { advice, error, reload } = useOrientationAdvice(data.initiative);
   if (advice === undefined) return <p>{t('common.loading')}</p>;
   const suggestedActions = (title: string) => (
     <SuggestedActions title={title} initiative={data.initiative} babok={babok} onActionCreated={onActionCreated} />
   );
   if (advice) {
     return (
-      <OrientationAdvice advice={advice} data={data} babok={babok}>
+      <OrientationAdvice advice={advice} data={data} babok={babok} onRetained={reload}>
         {suggestedActions(t('orientation.fixedRules'))}
       </OrientationAdvice>
     );

@@ -2,6 +2,7 @@
 // une référence (references.ts). Règles écrites une seule fois ici, appliquées
 // par l'API et reproduites par la base (migration 0012).
 import { z } from 'zod';
+import { proposalOriginSchema } from './proposal-origin.js';
 import type { MemberNameDto } from './schemas.js';
 import { stakeholderIdsSchema, type StakeholderRefDto } from './stakeholders.js';
 
@@ -33,6 +34,8 @@ export const createNeedSchema = z.object({
   nature: needFields.nature,
   description: needFields.description.optional(),
   stakeholderIds: needFields.stakeholderIds.optional(),
+  /** Proposition de l'assistant retenue (AO26) ; jamais en modification. */
+  proposal: proposalOriginSchema.optional(),
 });
 export type CreateNeedInput = z.infer<typeof createNeedSchema>;
 
@@ -55,6 +58,8 @@ export interface NeedDto {
   description: string | null;
   /** Parties prenantes à l'origine, par ordre alphabétique. */
   stakeholders: StakeholderRefDto[];
+  /** Mention fixe « proposé par l'assistant » (AO27). */
+  proposedByAssistant: boolean;
   createdAt: string;
   createdBy: MemberNameDto;
   updatedAt: string;

@@ -21,6 +21,7 @@ function requirement(fields: Partial<RequirementDto> & { reference: string }): R
     needs: [],
     parent: null,
     featureLanguage: null,
+    proposedByAssistant: false,
     createdAt: '2026-10-20T12:00:00.000Z',
     createdBy: alice,
     updatedAt: '2026-10-20T12:00:00.000Z',

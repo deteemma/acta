@@ -10,6 +10,7 @@ import {
   type StakeholderRefDto,
   type UpdateNeedInput,
 } from '@app/shared';
+import { RetainedProposalsService } from '../assistant/retained-proposals.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isForeignKeyViolation } from '../db/pg-errors.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
@@ -20,6 +21,7 @@ export class NeedsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly suggestedActions: SuggestedActionsService,
+    private readonly proposals: RetainedProposalsService,
   ) {}
 
   listForInitiative(userId: string, initiativeId: string): Promise<NeedDto[]> {
@@ -124,6 +126,7 @@ export class NeedsService {
     const id = randomUUID();
     return this.database.asUser(userId, async (tx) => {
       if (input.stakeholderIds) await this.checkStakeholders(tx, initiativeId, input.stakeholderIds);
+      const proposal = await this.proposals.prepare(tx, initiativeId, input.proposal, 'need');
       await tx
         .insertInto('need')
         .values({
@@ -132,8 +135,10 @@ export class NeedsService {
           title: input.title,
           nature: input.nature,
           description: input.description ?? null,
+          assistant_guide_version: proposal?.guideVersion ?? null,
         })
         .execute();
+      await proposal?.record(id);
       if (input.stakeholderIds) await this.linkStakeholders(tx, initiativeId, id, input.stakeholderIds);
       await this.suggestedActions.forgetVanishedDismissals(tx, initiativeId);
       return this.loadNeed(tx, initiativeId, id);
@@ -256,6 +261,7 @@ export class NeedsService {
         'n.title',
         'n.nature',
         'n.description',
+        'n.assistant_guide_version',
         'n.created_at',
         'n.created_by',
         'cu.email as created_by_email',
@@ -282,6 +288,7 @@ function toDto(r: NeedRow, stakeholders: StakeholderRefDto[]): NeedDto {
     nature: r.nature,
     description: r.description,
     stakeholders,
+    proposedByAssistant: r.assistant_guide_version !== null,
     createdAt: r.created_at.toISOString(),
     createdBy: { userId: r.created_by, email: r.created_by_email, displayName: r.created_by_display_name },
     updatedAt: r.updated_at.toISOString(),

@@ -38,6 +38,7 @@ import { NeedList } from './need-screen';
 import { RequirementList } from './requirement-screen';
 import { Dialog, useCloseSilently } from './dialogs';
 import { useOpenNode } from './references';
+import { ProposalCancel, ProposalFormIntro, ProposedByAssistant, type RetainingProposal } from './retain-proposal';
 import { RichText, RichTextEditor } from './rich-text';
 import { formatDateTime } from './team-section';
 import { useUnsavedForm } from './unsaved-changes';
@@ -193,6 +194,7 @@ export function StakeholderSheet({
   return (
     <>
       <ErrorMessage error={error} />
+      {stakeholder.proposedByAssistant && <ProposedByAssistant />}
       {editable ? (
         <StakeholderForm
           initiativeId={initiative.id}
@@ -241,12 +243,15 @@ export function CreateStakeholderDialog({
   initiativeId,
   members,
   stakeholders,
+  proposal,
   onCreated,
   onClose,
 }: {
   initiativeId: string;
   members: InitiativeMemberDto[];
   stakeholders: StakeholderDto[];
+  /** « Retenir » une proposition de l'assistant : le formulaire est prérempli (AO26). */
+  proposal?: RetainingProposal<'stakeholder'>;
   /** Créée : les listes se rechargent, l'écran de données l'affiche. */
   onCreated: (stakeholder: StakeholderDto) => void;
   onClose: () => void;
@@ -257,6 +262,8 @@ export function CreateStakeholderDialog({
     <Dialog title={t('stakeholders.new')} onClose={onClose}>
       <StakeholderForm
         initiativeId={initiativeId}
+        proposal={proposal}
+        onCancel={onClose}
         linkable={linkableMembers(members, stakeholders, null)}
         onSaved={(created) => {
           // Saisie enregistrée : pas d'alerte.
@@ -313,24 +320,32 @@ function StakeholderDetails({ stakeholder }: { stakeholder: StakeholderDto }) {
 function StakeholderForm({
   initiativeId,
   stakeholder,
+  proposal,
+  onCancel,
   linkable,
   onSaved,
 }: {
   initiativeId: string;
   /** Absente à la création. */
   stakeholder?: StakeholderDto;
+  /** Création depuis une proposition de l'assistant (AO26). */
+  proposal?: RetainingProposal<'stakeholder'>;
+  /** « Annuler » du formulaire prérempli. */
+  onCancel?: () => void;
   /** Membres que l'on peut relier à cette fiche. */
   linkable: InitiativeMemberDto[];
   onSaved: (stakeholder: StakeholderDto) => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState(stakeholder?.name ?? '');
+  const proposed = proposal?.proposal;
+  const [name, setName] = useState(stakeholder?.name ?? proposed?.title ?? '');
   const [kind, setKind] = useState<StakeholderKind>(stakeholder?.kind ?? 'person');
-  const [roles, setRoles] = useState<readonly StakeholderRole[]>(stakeholder?.roles ?? []);
-  const [influence, setInfluence] = useState<StakeholderLevel | ''>(stakeholder?.influence ?? '');
-  const [interest, setInterest] = useState<StakeholderLevel | ''>(stakeholder?.interest ?? '');
+  const [roles, setRoles] = useState<readonly StakeholderRole[]>(stakeholder?.roles ?? proposed?.roles ?? []);
+  const [influence, setInfluence] = useState<StakeholderLevel | ''>(stakeholder?.influence ?? proposed?.influence ?? '');
+  const [interest, setInterest] = useState<StakeholderLevel | ''>(stakeholder?.interest ?? proposed?.interest ?? '');
   const [contact, setContact] = useState(stakeholder?.contact ?? '');
-  const [notes, setNotes] = useState(stakeholder?.notes ?? '');
+  // Le texte de la proposition, sans sa justification (AO21).
+  const [notes, setNotes] = useState(stakeholder?.notes ?? proposed?.text ?? '');
   const [userId, setUserId] = useState(stakeholder?.user?.userId ?? '');
   const [error, setError] = useState<UiError | null>(null);
   const [saved, setSaved] = useState(false);
@@ -355,6 +370,7 @@ function StakeholderForm({
       contact,
       notes,
       userId: userId || null,
+      ...(proposal && { proposal: proposal.origin }),
     };
     // Même schéma de validation que l'API (@app/shared) ; le formulaire envoie
     // tous les champs, la fiche complète vaut aussi pour une modification.
@@ -380,6 +396,7 @@ function StakeholderForm({
 
   return (
     <form className="stacked" onSubmit={submit} onChange={() => setSaved(false)}>
+      {proposal && <ProposalFormIntro />}
       <label>
         {t('stakeholder.name')}
         <input
@@ -446,7 +463,9 @@ function StakeholderForm({
           setSaved(false);
         }}
       />
+      {proposal && <ProposedByAssistant />}
       <button type="submit">{stakeholder ? t('stakeholder.save') : t('stakeholder.create')}</button>
+      {proposal && onCancel && <ProposalCancel onCancel={onCancel} />}
       <ErrorMessage error={error} />
       <p role="status">{saved && t('stakeholder.saved')}</p>
     </form>

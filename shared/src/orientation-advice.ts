@@ -12,6 +12,7 @@ import {
   parseProposals,
   type ProposalReading,
   proposalSchema,
+  type RetainedProposalDto,
   stringSchema,
   textOf,
 } from './assistant-proposals.js';
@@ -59,6 +60,10 @@ export interface OrientationAdviceContent {
 
 /** L'avis d'orientation d'une initiative, tel que l'API le rend à ses membres. */
 export interface OrientationAdviceDto extends OrientationAdviceContent {
+  /** Identifiant de cet avis, renouvelé quand un nouvel avis le remplace : il désigne ses propositions (AO26). */
+  id: string;
+  /** Propositions retenues de cet avis (AO26). */
+  retained: RetainedProposalDto[];
   /** Date de lecture des données (ISO, AO11). */
   readAt: string;
   /** L'initiative a changé depuis la lecture (AO19). */
@@ -136,7 +141,7 @@ Répondez uniquement par un objet JSON de cette forme, rédigé en ${language} :
 - situation : « Où en est l'initiative », 3 à 5 lignes ;
 - theme : le seul thème sur lequel travailler (number de 1 à 8) et sa raison (reason) ;
 - to_do : « Ce qui est à faire » pour ce thème seulement, une entrée par tâche BABOK du thème (babok_task), avec le renvoi éventuel à une action suggérée affichée (suggested_action, par exemple « R12 ») ;
-- proposals : « Ce que l'assistant propose », propositions de création ; kind parmi stakeholder (partie prenante), need (besoin), requirement (exigence), question, risk (risque), action ; champs de la sorte seulement ; dans les listes, citez les parties prenantes par leur nom exact, les besoins et les exigences par leur seule référence.`;
+- proposals : « Ce que l'assistant propose », propositions de création ; kind parmi stakeholder (partie prenante), need (besoin), requirement (exigence), question, risk (risque), action ; champs de la sorte seulement ; dans les listes, citez les parties prenantes par leur nom exact, les besoins et les exigences par leur seule référence, et une autre proposition de cet avis par son titre exact.`;
   return {
     messages: [
       { role: 'system', content: directCallInstructions(locale, guide) },

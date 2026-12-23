@@ -51,6 +51,7 @@ import { formatDate } from './initiative-sheet';
 import { Dialog, useCloseSilently, useDialogs } from './dialogs';
 import { useScreens } from './screens';
 import { useOpenNode } from './references';
+import { ProposedByAssistant } from './retain-proposal';
 import { RichText, RichTextEditor } from './rich-text';
 import { StakeholderLink } from './stakeholder-screen';
 import { EpicLink, EpicSelect, TicketAudit } from './ticket-parts';
@@ -266,6 +267,7 @@ export function ActionSheet({
 }) {
   return (
     <>
+      {action.proposedByAssistant && <ProposedByAssistant />}
       {canEditActions(action) ? (
         <ActionForm babok={babok} action={action} members={members} stakeholders={stakeholders} rows={rows} onSaved={onSaved} />
       ) : (
