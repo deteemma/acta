@@ -40,7 +40,7 @@ export class OrientationAdviceController {
     @Param('index', ParseIntPipe) index: number,
   ): Promise<void> {
     await this.installation.requireOrientation();
-    await this.rejections.reject(user.id, role, initiativeId, adviceId, index);
+    await this.rejections.reject(user.id, role, initiativeId, { adviceId, index });
   }
 
   @Delete(':adviceId/proposals/:index/rejection')
@@ -54,6 +54,6 @@ export class OrientationAdviceController {
     @Param('index', ParseIntPipe) index: number,
   ): Promise<void> {
     await this.installation.requireOrientation();
-    await this.rejections.undo(user.id, role, initiativeId, adviceId, index);
+    await this.rejections.undoReject(user.id, role, initiativeId, { adviceId, index });
   }
 }

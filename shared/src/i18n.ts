@@ -3293,7 +3293,7 @@ const en: Record<MessageKey, string> = {
   'proposal.refusal.proposalAlreadyRetained': 'This proposal has already been kept.',
   'proposal.refusal.proposalRejected': 'This proposal has been dismissed: undo this choice to keep it.',
   'proposal.reject': 'Dismiss',
-  'proposal.rejectedByMeToday': 'Dismissed by you today',
+  'proposal.rejectedByMeToday': 'Dismissed by you, today',
   'proposal.rejectedByMeOn': 'Dismissed by you on {date}',
   'proposal.rejectedBy': 'Dismissed by {name} on {date}',
   'proposal.undoReject': 'Undo',

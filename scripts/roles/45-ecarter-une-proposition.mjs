@@ -86,7 +86,14 @@ if (offered) {
     assert.deepEqual(rows, [{ kind: 'risk', title: 'Amende' }]);
     // L'ancien avis n'est plus visible : on ne revient plus sur ce choix.
     assert.equal((await call(alice, 'DELETE', rejection(0, old))).status, 400);
-    await inOwnerTransaction([`DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1`, [epInitiativeId]]);
+  });
+  await check('écartée de nouveau dans l’avis suivant, puis revenir sur ce choix : retirée de toute la liste (AO31)', async () => {
+    assert.equal((await call(bruno, 'PUT', rejection(0))).status, 204);
+    const count = async () =>
+      (await inOwnerTransaction([`SELECT count(*)::int AS n FROM orientation_rejected_proposal WHERE initiative_id = $1`, [epInitiativeId]])).rows[0].n;
+    assert.equal(await count(), 2);
+    assert.equal((await call(alice, 'DELETE', rejection(0))).status, 204);
+    assert.equal(await count(), 0);
   });
 } else {
   await check('une proposition écartée ne se retient pas : 409 (AO28)', async () => {
@@ -170,7 +177,7 @@ await check('écartée : ne se retient pas en base ; retenue : ne s’écarte pa
     await assert.rejects(as(bruno, reject, [adviceId, 2, epInitiativeId, 'action', 'Atelier']), /row-level security/);
   }),
 );
-await check('revenir sur ce choix : propriétaire ou contributeur, dans l’avis en vigueur ; personne ne modifie (AO28, AO30)', () =>
+await check('revenir sur ce choix : propriétaire ou contributeur, initiative non archivée ; personne ne modifie (AO28, AO31)', () =>
   inTransaction(async (as) => {
     await as(bruno, reject, risk());
     const undo = 'DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1';
@@ -183,16 +190,18 @@ await check('revenir sur ce choix : propriétaire ou contributeur, dans l’avis
     assert.equal((await as(alice, undo, [epInitiativeId])).rowCount, 1);
   }),
 );
-await check('avis remplacé : on ne revient plus sur ce choix, la proposition reste dans la liste (AO30, AO31)', async () => {
+await check('écartée dans un avis remplacé : dans la liste ; retirée par un propriétaire ou contributeur seulement (AO30, AO31)', async () => {
   await inOwnerTransaction([
     `INSERT INTO orientation_rejected_proposal (advice_id, proposal_index, initiative_id, kind, title, guide_version, rejected_by)
      VALUES (gen_random_uuid(), 0, $1, 'risk', 'Ancienne', 'test-17', $2)`,
     [epInitiativeId, bruno.sub],
   ]);
   await inTransaction(async (as) => {
-    assert.equal((await as(alice, 'DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1', [epInitiativeId])).rowCount, 0);
     assert.equal((await as(null, rejected, [epInitiativeId])).rowCount, 1);
+    assert.equal((await as(chloe, 'DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1', [epInitiativeId])).rowCount, 0);
+    assert.equal((await as(bruno, 'DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1', [epInitiativeId])).rowCount, 1);
   });
+  await inOwnerTransaction([`DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1`, [epInitiativeId]]);
 });
 await check('initiative archivée : rien ne s’écarte en base (AO57)', () =>
   inTransaction(async (as) => {

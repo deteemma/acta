@@ -345,10 +345,10 @@ export const api = {
   listSuggestedActions: (id: string) => request<SuggestedAction[]>(`/initiatives/${id}/suggested-actions`),
   /** Dernier avis d'orientation de l'initiative, le même pour tous ses membres (AO16). */
   getOrientationAdvice: (id: string) => request<OrientationAdviceResponse>(`/initiatives/${id}/orientation-advice`),
-  /** Écarter une proposition de l'avis (AO28) ; « Revenir sur ce choix » : unrejectProposal. */
+  /** Écarter une proposition de l'avis (AO28) ; « Revenir sur ce choix » : undoRejectProposal. */
   rejectProposal: (id: string, adviceId: string, index: number) =>
     request<void>(`/initiatives/${id}/orientation-advice/${adviceId}/proposals/${index}/rejection`, { method: 'PUT' }),
-  unrejectProposal: (id: string, adviceId: string, index: number) =>
+  undoRejectProposal: (id: string, adviceId: string, index: number) =>
     request<void>(`/initiatives/${id}/orientation-advice/${adviceId}/proposals/${index}/rejection`, { method: 'DELETE' }),
   /** Ma séance de questionnement ouverte sur l'initiative (AO34) ; seul son auteur la voit. */
   getQuestioningSession: (id: string) => request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session`),

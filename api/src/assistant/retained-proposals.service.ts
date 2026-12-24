@@ -1,28 +1,14 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import type { AssistantProposal, ProposalKind, ProposalOrigin, ProposalRefusal } from '@app/shared';
-import { sql } from 'kysely';
+import { Injectable } from '@nestjs/common';
+import { type AssistantProposal, type ProposalKind, type ProposalOrigin, retainRefusal } from '@app/shared';
 import type { Tx } from '../db/database.service.js';
 import { isUniqueViolation } from '../db/pg-errors.js';
+import { lockedProposalChoice, proposalRefusal } from './proposal-choice.js';
 
 /** Proposition en train d'être retenue : sa version du guide, à poser sur l'élément, puis la trace à écrire. */
 export interface RetainingProposal {
   guideVersion: string;
   /** Une fois l'élément inséré, dans la même transaction (la base le vérifie à la fin, migration 0060). */
   record: (elementId: string) => Promise<void>;
-}
-
-/** Refus d'une proposition (AO26, AO28) : 400 si elle n'est plus dans l'avis, 409 si un autre choix a été fait. */
-export const proposalRefusal = (refusal: ProposalRefusal) =>
-  refusal === 'proposalNotOffered'
-    ? new BadRequestException({ statusCode: 400, refusal })
-    : new ConflictException({ statusCode: 409, refusal });
-
-/**
- * Retenir et écarter la même proposition au même moment : le second attend le
- * premier, puis voit son choix (AO26, AO28). Verrou levé à la fin de la transaction.
- */
-export async function lockProposal(tx: Tx, adviceId: string, index: number): Promise<void> {
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${adviceId}:${index}`}, 0))`.execute(tx);
 }
 
 /**
@@ -42,7 +28,7 @@ export class RetainedProposalsService {
   ): Promise<RetainingProposal | null> {
     if (!origin) return null;
     if (!kind) throw proposalRefusal('proposalNotOffered');
-    await lockProposal(tx, origin.adviceId, origin.index);
+    const choice = await lockedProposalChoice(tx, origin);
     const advice = await tx
       .selectFrom('orientation_advice')
       .select(['guide_version', 'proposals'])
@@ -51,21 +37,9 @@ export class RetainedProposalsService {
       .executeTakeFirst();
     const proposal: AssistantProposal | undefined = advice?.proposals[origin.index];
     if (!advice || proposal?.kind !== kind) throw proposalRefusal('proposalNotOffered');
-    const retained = await tx
-      .selectFrom('orientation_retained_proposal')
-      .select('element_id')
-      .where('advice_id', '=', origin.adviceId)
-      .where('proposal_index', '=', origin.index)
-      .executeTakeFirst();
-    if (retained) throw proposalRefusal('proposalAlreadyRetained');
-    const rejected = await tx
-      .selectFrom('orientation_rejected_proposal')
-      .select('proposal_index')
-      .where('advice_id', '=', origin.adviceId)
-      .where('proposal_index', '=', origin.index)
-      .executeTakeFirst();
-    // Écartée, peut-être par un autre membre pendant que le formulaire était ouvert (AO28).
-    if (rejected) throw proposalRefusal('proposalRejected');
+    // Déjà retenue, ou écartée, peut-être par un autre membre pendant que le formulaire était ouvert.
+    const refusal = retainRefusal(choice);
+    if (refusal) throw proposalRefusal(refusal);
     const guideVersion = advice.guide_version;
     return {
       guideVersion,

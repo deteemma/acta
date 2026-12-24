@@ -32,3 +32,10 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
   3. N'importe quel propriétaire ou contributeur peut revenir sur le choix d'un autre (même droit que pour écarter).
   4. Anglais : « Dismiss », « Dismissed by you today », « Dismissed by {name} on {date} », « Undo » (texte de la maquette).
 - Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared, api, web), `scripts/tester-roles.sh` (section 45), avec `OLLAMA_URL` vers le modèle du serveur par le tunnel pour que les routes de l'avis existent. Aucun nouvel avis n'a été produit par le vrai modèle avec une liste d'écartées : le passage de nuit du jour avait déjà eu lieu ; l'envoi de la liste est couvert par les tests unitaires et le test du traitement de fond.
+
+**Revue (24.12.2026)**, normes et spécification :
+
+- Corrigé : « Revenir sur ce choix » retire la proposition de toute la liste des écartées, y compris là où un avis précédent l'avait déjà écartée (même sorte, même titre, sans tenir compte des majuscules) ; migration 0064 pour la seconde barrière ; vérifié par la section 45.
+- Corrigé : la règle « retenir et écarter s'excluent » (point 1, à confirmer) est écrite une seule fois dans `shared` (`retainRefusal`, `rejectRefusal`), utilisée par l'API et l'écran. Elle est retirée du glossaire tant qu'elle n'est pas confirmée.
+- Corrigé : anglais « Dismissed by you, today », comme dans la maquette ; noms harmonisés (`undoReject`, `undoRejectProposal`) ; verrou et refus communs aux deux services dans `proposal-choice.ts`.
+- Laissé tel quel : le mot anglais « Dismiss » est aussi celui d'« Écarter une suggestion » ; il vient de la maquette (AO59).

@@ -1,7 +1,16 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { type AssistantProposal, canRejectProposal, type InitiativeRole, type RejectedProposal, type RejectedProposalDto } from '@app/shared';
+import {
+  type AssistantProposal,
+  canRejectProposal,
+  type InitiativeRole,
+  type ProposalOrigin,
+  type RejectedProposal,
+  type RejectedProposalDto,
+  rejectRefusal,
+} from '@app/shared';
+import { sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
-import { lockProposal, proposalRefusal } from './retained-proposals.service.js';
+import { lockedProposalChoice, proposalRefusal } from './proposal-choice.js';
 
 /**
  * Écarter une proposition de l'avis d'orientation, ou revenir sur ce choix
@@ -14,21 +23,16 @@ export class RejectedProposalsService {
   constructor(private readonly database: DatabaseService) {}
 
   /** Déjà écartée : rien ne change. */
-  reject(userId: string, role: InitiativeRole, initiativeId: string, adviceId: string, index: number): Promise<void> {
+  reject(userId: string, role: InitiativeRole, initiativeId: string, origin: ProposalOrigin): Promise<void> {
     return this.database.asUser(userId, async (tx) => {
-      const { proposal, guideVersion } = await offeredProposal(tx, role, initiativeId, adviceId, index);
-      const retained = await tx
-        .selectFrom('orientation_retained_proposal')
-        .select('proposal_index')
-        .where('advice_id', '=', adviceId)
-        .where('proposal_index', '=', index)
-        .executeTakeFirst();
-      if (retained) throw proposalRefusal('proposalAlreadyRetained');
+      const { proposal, guideVersion, choice } = await offeredProposal(tx, role, initiativeId, origin);
+      const refusal = rejectRefusal(choice);
+      if (refusal) throw proposalRefusal(refusal);
       await tx
         .insertInto('orientation_rejected_proposal')
         .values({
-          advice_id: adviceId,
-          proposal_index: index,
+          advice_id: origin.adviceId,
+          proposal_index: origin.index,
           initiative_id: initiativeId,
           kind: proposal.kind,
           title: proposal.title,
@@ -39,38 +43,42 @@ export class RejectedProposalsService {
     });
   }
 
-  /** « Revenir sur ce choix » : la proposition sort de la liste des écartées (AO31). Pas écartée : rien ne change. */
-  undo(userId: string, role: InitiativeRole, initiativeId: string, adviceId: string, index: number): Promise<void> {
+  /**
+   * « Revenir sur ce choix » : la proposition sort de la liste des écartées (AO31),
+   * y compris là où un avis précédent l'avait déjà écartée (même sorte, même titre).
+   * Pas écartée dans l'avis : rien ne change.
+   */
+  undoReject(userId: string, role: InitiativeRole, initiativeId: string, origin: ProposalOrigin): Promise<void> {
     return this.database.asUser(userId, async (tx) => {
-      await offeredProposal(tx, role, initiativeId, adviceId, index);
-      await tx.deleteFrom('orientation_rejected_proposal').where('advice_id', '=', adviceId).where('proposal_index', '=', index).execute();
+      const { proposal, choice } = await offeredProposal(tx, role, initiativeId, origin);
+      if (choice !== 'rejected') return;
+      await tx
+        .deleteFrom('orientation_rejected_proposal')
+        .where('initiative_id', '=', initiativeId)
+        .where('kind', '=', proposal.kind)
+        .where(sql<boolean>`lower(title) = lower(${proposal.title})`)
+        .execute();
     });
   }
 }
 
 /**
  * La proposition, dans l'avis en vigueur de l'initiative, que la personne peut
- * écarter (AO29) ; verrouillée jusqu'à la fin de la transaction.
+ * écarter (AO29), et le choix déjà fait ; verrouillée jusqu'à la fin de la transaction.
  */
-async function offeredProposal(
-  tx: Tx,
-  role: InitiativeRole,
-  initiativeId: string,
-  adviceId: string,
-  index: number,
-): Promise<{ proposal: AssistantProposal; guideVersion: string }> {
-  await lockProposal(tx, adviceId, index);
+async function offeredProposal(tx: Tx, role: InitiativeRole, initiativeId: string, origin: ProposalOrigin) {
+  const choice = await lockedProposalChoice(tx, origin);
   const advice = await tx
     .selectFrom('orientation_advice')
     .select(['guide_version', 'proposals'])
-    .where('id', '=', adviceId)
+    .where('id', '=', origin.adviceId)
     .where('initiative_id', '=', initiativeId)
     .executeTakeFirst();
-  const proposal: AssistantProposal | undefined = advice?.proposals[index];
+  const proposal: AssistantProposal | undefined = advice?.proposals[origin.index];
   if (!advice || !proposal) throw proposalRefusal('proposalNotOffered');
   // L'archivage est vérifié par la route (rejectProposal).
   if (!canRejectProposal(role, proposal.kind, { archived: false })) throw new ForbiddenException();
-  return { proposal, guideVersion: advice.guide_version };
+  return { proposal, guideVersion: advice.guide_version, choice };
 }
 
 /** Propositions écartées de l'avis, par qui et quand (AO28). */

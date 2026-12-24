@@ -12,6 +12,8 @@ import {
   pendingCitation,
   proposalPrefill,
   type ProposalReading,
+  rejectRefusal,
+  retainRefusal,
   type RetainedProposalDto,
 } from './assistant-proposals.js';
 import { can, INITIATIVE_ROLES } from './roles.js';
@@ -114,6 +116,21 @@ describe('qui écarte ou revient sur ce choix (AO29, AO57) : le même droit que 
           PROPOSAL_KINDS.some((kind) => canRejectProposal(role, kind, { archived })),
           `${role} ${archived}`,
         );
+  });
+});
+
+describe('retenir et écarter, l’un ou l’autre (AO26, AO28 ; point 1 du ticket 17, à confirmer)', () => {
+  test('une proposition en attente se retient ou s’écarte', () => {
+    assert.equal(retainRefusal(null), null);
+    assert.equal(rejectRefusal(null), null);
+  });
+  test('retenue : ne se retient pas deux fois, ne s’écarte pas', () => {
+    assert.equal(retainRefusal('retained'), 'proposalAlreadyRetained');
+    assert.equal(rejectRefusal('retained'), 'proposalAlreadyRetained');
+  });
+  test('écartée : ne se retient qu’après être revenu sur ce choix ; l’écarter de nouveau ne change rien', () => {
+    assert.equal(retainRefusal('rejected'), 'proposalRejected');
+    assert.equal(rejectRefusal('rejected'), null);
   });
 });
 

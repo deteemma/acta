@@ -14,8 +14,11 @@ import {
   orientationReadLabel,
   pendingCitation,
   type ProposalKind,
+  type ProposalChoice,
   proposalPrefill,
   rejectedProposalLabel,
+  rejectRefusal,
+  retainRefusal,
   type Screen,
   suggestedActionText,
   themeName,
@@ -71,7 +74,7 @@ export function OrientationAdvice({
   babok,
   myId,
   onRetained,
-  onRejected,
+  onRejectionChanged,
   children,
 }: {
   advice: OrientationAdviceDto;
@@ -82,7 +85,7 @@ export function OrientationAdvice({
   /** Une proposition vient d'être retenue : l'avis se relit (AO26). */
   onRetained: () => void;
   /** Une proposition vient d'être écartée, ou l'on est revenu sur ce choix : l'avis se relit (AO28). */
-  onRejected: () => void;
+  onRejectionChanged: () => void;
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -163,7 +166,7 @@ export function OrientationAdvice({
                     babok={babok}
                     myId={myId}
                     onRetained={onRetained}
-                    onRejected={onRejected}
+                    onRejectionChanged={onRejectionChanged}
                   />
                 </li>
               ))}
@@ -204,7 +207,7 @@ function ProposalCard({
   babok,
   myId,
   onRetained,
-  onRejected,
+  onRejectionChanged,
 }: {
   proposal: AssistantProposal;
   index: number;
@@ -213,7 +216,7 @@ function ProposalCard({
   babok: BabokDto;
   myId: string | null;
   onRetained: () => void;
-  onRejected: () => void;
+  onRejectionChanged: () => void;
 }) {
   const { t, locale } = useI18n();
   const { open } = useDialogs();
@@ -224,9 +227,10 @@ function ProposalCard({
   const rejected = advice.rejected.find((r) => r.index === index);
   const { initiative } = data;
   const archived = initiative.archivedAt != null;
-  const retainable = !retained && !rejected && canRetainProposal(initiative.myRole, proposal.kind, { archived });
-  // Même droit que pour retenir (AO29).
-  const rejectable = !retained && canRejectProposal(initiative.myRole, proposal.kind, { archived });
+  const choice: ProposalChoice = retained ? 'retained' : rejected ? 'rejected' : null;
+  const retainable = retainRefusal(choice) === null && canRetainProposal(initiative.myRole, proposal.kind, { archived });
+  // Même droit que pour retenir (AO29) ; « Revenir sur ce choix » aussi.
+  const rejectable = rejectRefusal(choice) === null && canRejectProposal(initiative.myRole, proposal.kind, { archived });
 
   function choose(call: (id: string, adviceId: string, index: number) => Promise<void>) {
     setBusy(true);
@@ -234,7 +238,7 @@ function ProposalCard({
     call(initiative.id, advice.id, index).then(
       () => {
         setBusy(false);
-        onRejected();
+        onRejectionChanged();
       },
       (e: unknown) => {
         setBusy(false);
@@ -290,7 +294,7 @@ function ProposalCard({
         <p className="orientation-retained">
           <span>{rejectedProposalLabel(locale, rejected, myId ?? '', new Date())}</span>
           {rejectable && (
-            <button type="button" className="link" disabled={busy} onClick={() => choose(api.unrejectProposal)}>
+            <button type="button" className="link" disabled={busy} onClick={() => choose(api.undoRejectProposal)}>
               {t('proposal.undoReject')}
             </button>
           )}

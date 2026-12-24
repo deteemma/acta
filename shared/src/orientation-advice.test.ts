@@ -208,7 +208,7 @@ describe('marque d’une proposition écartée (AO28, AO59)', () => {
   const rejection = { index: 0, rejectedBy: bruno, rejectedAt: new Date(2026, 11, 24, 9, 30).toISOString() };
   test('pour soi, le jour même : « Écartée par vous, aujourd’hui » (ticket 07, point 7)', () => {
     assert.equal(rejectedProposalLabel('fr', rejection, 'bruno', new Date(2026, 11, 24, 18, 0)), 'Écartée par vous, aujourd’hui');
-    assert.equal(rejectedProposalLabel('en', rejection, 'bruno', new Date(2026, 11, 24, 18, 0)), 'Dismissed by you today');
+    assert.equal(rejectedProposalLabel('en', rejection, 'bruno', new Date(2026, 11, 24, 18, 0)), 'Dismissed by you, today');
   });
   test('pour soi, un autre jour : la date', () => {
     assert.equal(rejectedProposalLabel('fr', rejection, 'bruno', new Date(2026, 11, 26, 8, 0)), 'Écartée par vous, le 24.12.2026');

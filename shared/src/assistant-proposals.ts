@@ -5,6 +5,7 @@
 import { NEED_NATURES, type NeedNature } from './needs.js';
 import { REQUIREMENT_TYPES, type RequirementType } from './requirements.js';
 import { can, type InitiativeAction, type InitiativeRole } from './roles.js';
+import type { ProposalRefusal } from './proposal-origin.js';
 import type { MemberNameDto } from './schemas.js';
 import { STAKEHOLDER_LEVELS, STAKEHOLDER_ROLES, type StakeholderLevel, type StakeholderRole } from './stakeholders.js';
 import type { SuggestedAction } from './suggested-actions.js';
@@ -44,6 +45,20 @@ export const canRetainProposal = (role: InitiativeRole | null | undefined, kind:
  * `rejectProposal` ; l'API vérifie ensuite la sorte de la proposition.
  */
 export const canRejectProposal = canRetainProposal;
+
+/** Choix déjà fait sur une proposition de l'avis : retenue, écartée, ou aucun (en attente). */
+export type ProposalChoice = 'retained' | 'rejected' | null;
+
+/**
+ * Retenir et écarter s'excluent (point 1 du ticket 17, à confirmer) : une
+ * proposition retenue ne se retient pas une seconde fois (AO26) ; une proposition
+ * écartée ne se retient qu'après être revenu sur ce choix.
+ */
+export const retainRefusal = (choice: ProposalChoice): ProposalRefusal | null =>
+  choice === 'retained' ? 'proposalAlreadyRetained' : choice === 'rejected' ? 'proposalRejected' : null;
+
+/** Une proposition retenue ne s'écarte pas ; l'écarter de nouveau ne change rien. */
+export const rejectRefusal = (choice: ProposalChoice): ProposalRefusal | null => (choice === 'retained' ? 'proposalAlreadyRetained' : null);
 
 interface ProposalBase {
   title: string;

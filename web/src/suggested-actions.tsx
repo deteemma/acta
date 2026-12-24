@@ -43,7 +43,7 @@ export function SuggestedTab({
   );
   if (advice) {
     return (
-      <OrientationAdvice advice={advice} data={data} babok={babok} myId={myId} onRetained={reload} onRejected={reload}>
+      <OrientationAdvice advice={advice} data={data} babok={babok} myId={myId} onRetained={reload} onRejectionChanged={reload}>
         {suggestedActions(t('orientation.fixedRules'))}
       </OrientationAdvice>
     );
