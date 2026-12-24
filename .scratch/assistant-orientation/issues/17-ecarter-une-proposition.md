@@ -26,7 +26,7 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
 - La liste est envoyée au modèle après les données, avant la consigne de forme : « Propositions écartées par les membres de l'initiative : ne les reproposez pas. », puis une ligne par proposition (« - Risque : Amende »). Une proposition écartée dans deux avis successifs n'y figure qu'une fois. Sans proposition écartée, rien n'est ajouté. Le texte du guide ne change pas (version inchangée, AO51).
 - Écarter ou revenir sur ce choix ne touche à rien de ce que lit l'avis : pas de nouvel avis (AO8), vérifié par la section 45.
 - Carte écartée : grisée, « Écartée par vous, aujourd'hui » ou « Écartée par {nom}, le {date} », et le lien « Revenir sur ce choix » pour qui en a le droit ; ni « Retenir » ni « Écarter ».
-- **Points d'interprétation à confirmer :**
+- **Points d'interprétation, confirmés par la responsable fonctionnelle le 24.12.2026** (reportés dans la spécification, AO28) :
   1. Une proposition écartée ne se retient pas tant qu'on n'est pas revenu sur ce choix ; une proposition retenue ne s'écarte pas. Si un autre membre l'écarte pendant que le formulaire est ouvert, l'enregistrement est refusé : « Cette proposition a été écartée : revenez sur ce choix pour la retenir. » (texte proposé).
   2. Pour soi, « Écartée par vous, aujourd'hui » le jour même ; un autre jour, « Écartée par vous, le {date} » (la spécification ne donne que « aujourd'hui »).
   3. N'importe quel propriétaire ou contributeur peut revenir sur le choix d'un autre (même droit que pour écarter).
@@ -36,6 +36,6 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
 **Revue (24.12.2026)**, normes et spécification :
 
 - Corrigé : « Revenir sur ce choix » retire la proposition de toute la liste des écartées, y compris là où un avis précédent l'avait déjà écartée (même sorte, même titre, sans tenir compte des majuscules) ; migration 0064 pour la seconde barrière ; vérifié par la section 45.
-- Corrigé : la règle « retenir et écarter s'excluent » (point 1, à confirmer) est écrite une seule fois dans `shared` (`retainRefusal`, `rejectRefusal`), utilisée par l'API et l'écran. Elle est retirée du glossaire tant qu'elle n'est pas confirmée.
+- Corrigé : la règle « retenir et écarter s'excluent » (point 1) est écrite une seule fois dans `shared` (`retainRefusal`, `rejectRefusal`), utilisée par l'API et l'écran ; remise au glossaire une fois confirmée.
 - Corrigé : anglais « Dismissed by you, today », comme dans la maquette ; noms harmonisés (`undoReject`, `undoRejectProposal`) ; verrou et refus communs aux deux services dans `proposal-choice.ts`.
 - Laissé tel quel : le mot anglais « Dismiss » est aussi celui d'« Écarter une suggestion » ; il vient de la maquette (AO59).

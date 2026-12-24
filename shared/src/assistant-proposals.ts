@@ -50,7 +50,7 @@ export const canRejectProposal = canRetainProposal;
 export type ProposalChoice = 'retained' | 'rejected' | null;
 
 /**
- * Retenir et écarter s'excluent (point 1 du ticket 17, à confirmer) : une
+ * Retenir et écarter s'excluent (AO28, décision du 24.12.2026) : une
  * proposition retenue ne se retient pas une seconde fois (AO26) ; une proposition
  * écartée ne se retient qu'après être revenu sur ce choix.
  */

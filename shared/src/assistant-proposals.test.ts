@@ -119,7 +119,7 @@ describe('qui écarte ou revient sur ce choix (AO29, AO57) : le même droit que 
   });
 });
 
-describe('retenir et écarter, l’un ou l’autre (AO26, AO28 ; point 1 du ticket 17, à confirmer)', () => {
+describe('retenir et écarter, l’un ou l’autre (AO26, AO28)', () => {
   test('une proposition en attente se retient ou s’écarte', () => {
     assert.equal(retainRefusal(null), null);
     assert.equal(rejectRefusal(null), null);
