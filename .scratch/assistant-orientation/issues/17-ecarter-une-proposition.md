@@ -30,7 +30,7 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
   1. Une proposition écartée ne se retient pas tant qu'on n'est pas revenu sur ce choix ; une proposition retenue ne s'écarte pas. Si un autre membre l'écarte pendant que le formulaire est ouvert, l'enregistrement est refusé : « Cette proposition a été écartée : revenez sur ce choix pour la retenir. » (texte proposé).
   2. Pour soi, « Écartée par vous, aujourd'hui » le jour même ; un autre jour, « Écartée par vous, le {date} » (la spécification ne donne que « aujourd'hui »).
   3. N'importe quel propriétaire ou contributeur peut revenir sur le choix d'un autre (même droit que pour écarter).
-  4. Anglais : « Dismiss », « Dismissed by you today », « Dismissed by {name} on {date} », « Undo » (texte de la maquette).
+  4. Anglais : « Dismiss », « Dismissed by you, today », « Dismissed by {name} on {date} », « Undo » (texte de la maquette).
 - Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared, api, web), `scripts/tester-roles.sh` (section 45), avec `OLLAMA_URL` vers le modèle du serveur par le tunnel pour que les routes de l'avis existent. Aucun nouvel avis n'a été produit par le vrai modèle avec une liste d'écartées : le passage de nuit du jour avait déjà eu lieu ; l'envoi de la liste est couvert par les tests unitaires et le test du traitement de fond.
 
 **Revue (24.12.2026)**, normes et spécification :
