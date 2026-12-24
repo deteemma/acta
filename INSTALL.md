@@ -238,6 +238,8 @@ HERMES_URL=http://assistant:8642
 OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=batiai/gemma4-26b:iq4    # nom exact donné par « ollama list »
 ORIENTATION_NIGHTLY_TIME=02:00        # heure du passage de nuit (voir ci-dessous)
+ORIENTATION_ATTEMPTS=1                # tentatives d'un avis, de 0 à 3 (0 : aucun avis)
+ORIENTATION_RETRY_DELAY_MINUTES=30    # délai entre deux tentatives, de 5 à 180 minutes
 APP_TIMEZONE=Europe/Zurich            # fuseau horaire d'ACTA
 ```
 
@@ -247,6 +249,12 @@ premier passage, toutes les initiatives en reçoivent un : le modèle est alors
 occupé longtemps, mais les demandes des Utilisateurs passent toujours avant. Si
 ACTA est arrêté à cette heure, le passage a lieu à son redémarrage, le même jour ;
 installer la version après cette heure lance donc un premier passage aussitôt.
+Un avis qui échoue est relancé après `ORIENTATION_RETRY_DELAY_MINUTES`, tant qu'il
+reste des tentatives (`ORIENTATION_ATTEMPTS`) ; toutes échouées, le précédent avis
+reste et l'initiative est reprise la nuit suivante. Ollama injoignable ne consomme
+pas de tentative : l'avis attend son retour. À 0 tentative, aucun avis n'est
+préparé et les avis existants restent affichés. Une valeur absente, vide ou hors
+bornes vaut la valeur de départ (1 tentative, 30 minutes).
 Sans `OLLAMA_URL`, il n'y a ni avis, ni passage de nuit, ni séance de questionnement ; le reste de l'assistant
 fonctionne. Après un changement : `docker compose up -d api`.
 

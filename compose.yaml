@@ -50,6 +50,9 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-}
       # Heure du passage de nuit, HH:MM, dans le fuseau ci-dessous (AO53).
       ORIENTATION_NIGHTLY_TIME: ${ORIENTATION_NIGHTLY_TIME:-}
+      # Tentatives d'un avis (0 à 3, 0 : aucun avis) et délai entre deux, en minutes (5 à 180) (AO53).
+      ORIENTATION_ATTEMPTS: ${ORIENTATION_ATTEMPTS:-}
+      ORIENTATION_RETRY_DELAY_MINUTES: ${ORIENTATION_RETRY_DELAY_MINUTES:-}
       # Fuseau du serveur : heure du passage de nuit, date du jour des retards.
       TZ: ${APP_TIMEZONE:-Europe/Zurich}
       NODE_OPTIONS: --max-old-space-size=256

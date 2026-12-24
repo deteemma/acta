@@ -30,6 +30,42 @@ export function nightlyTime(raw: string | undefined): string {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : DEFAULT_NIGHTLY_TIME;
 }
 
+/** Entier du fichier dans ses bornes ; absent, vide, non entier ou hors bornes : la valeur de départ (AO53). */
+function fileInteger(raw: string | undefined, { start, min, max }: { start: number; min: number; max: number }): number {
+  const text = raw?.trim() ?? '';
+  if (!/^\d+$/.test(text)) return start;
+  const value = Number(text);
+  return value >= min && value <= max ? value : start;
+}
+
+/** `ORIENTATION_ATTEMPTS`, de 0 à 3 ; 1 par défaut ; 0 : aucun avis (AO10, AO53). */
+export const orientationAttempts = (raw: string | undefined): number => fileInteger(raw, { start: 1, min: 0, max: 3 });
+
+/** `ORIENTATION_RETRY_DELAY_MINUTES`, de 5 à 180 ; 30 par défaut (AO53). */
+export const orientationRetryDelayMinutes = (raw: string | undefined): number => fileInteger(raw, { start: 30, min: 5, max: 180 });
+
+/** Tentatives d'un avis, fixées au début du passage : ses relances les gardent (AO53). */
+export interface OrientationAttemptPolicy {
+  attempts: number;
+  retryDelayMinutes: number;
+}
+
+/**
+ * Moment de la relance après la tentative échouée numéro `failedAttempts` (à
+ * partir de 1), ou null s'il n'en reste plus : le précédent avis reste, et
+ * l'initiative, toujours changée, est reprise la nuit suivante (AO10).
+ */
+export function orientationRetryAt(policy: OrientationAttemptPolicy, failedAttempts: number, failedAt: Date): Date | null {
+  return failedAttempts < policy.attempts ? new Date(failedAt.getTime() + policy.retryDelayMinutes * 60_000) : null;
+}
+
+/** Des avis sont produits : à 0 tentative, aucun n'est lancé (AO10). */
+export const orientationAdviceEnabled = (attempts: number): boolean => attempts > 0;
+
+/** Un changement donnera un nouvel avis la nuit prochaine : jamais à 0 tentative ni pour une initiative archivée (AO7, AO19). */
+export const orientationAdviceRenewable = ({ archived, attempts }: { archived: boolean; attempts: number }): boolean =>
+  !archived && orientationAdviceEnabled(attempts);
+
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 /** Jour local, AAAA-MM-JJ. */
 const localDay = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
@@ -68,7 +104,7 @@ export interface OrientationAdviceDto extends OrientationAdviceContent {
   readAt: string;
   /** L'initiative a changé depuis la lecture (AO19). */
   changed: boolean;
-  /** Un changement donnera un nouvel avis la nuit prochaine (AO19) ; jamais pour une initiative archivée (AO7). */
+  /** Un changement donnera un nouvel avis la nuit prochaine (AO19) : orientationAdviceRenewable. */
   renewable: boolean;
 }
 
@@ -78,7 +114,7 @@ export interface OrientationAdviceResponse {
 }
 
 /** Raisons d'échec d'un avis d'orientation, parmi celles d'une demande (AO5, AO6). */
-export type OrientationFailureReason = Extract<AssistantFailureReason, 'timeout' | 'unavailable' | 'noAnswer'>;
+export type OrientationFailureReason = Extract<AssistantFailureReason, 'timeout' | 'unavailable' | 'noAnswer' | 'dataTooLarge'>;
 
 /** Schéma de la réponse (ticket 12, point 5) : une forme par thème, qui lie le thème désigné à ses tâches. */
 function orientationSchema(reading: ProposalReading): JsonSchema {

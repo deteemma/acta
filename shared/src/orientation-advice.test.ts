@@ -6,6 +6,10 @@ import type { ProposalReading } from './assistant-proposals.js';
 import {
   nightlyTime,
   nightToRun,
+  orientationAdviceRenewable,
+  orientationAttempts,
+  orientationRetryAt,
+  orientationRetryDelayMinutes,
   orientationReadLabel,
   orientationRequest,
   orientationThemesText,
@@ -58,6 +62,38 @@ describe('heure du passage de nuit (AO53)', () => {
   });
   test('absente, vide ou hors bornes : 02:00', () => {
     for (const raw of [undefined, '', '  ', '24:00', '12:60', '2 h', '2:00']) assert.equal(nightlyTime(raw), '02:00', String(raw));
+  });
+});
+
+describe('tentatives et délai entre deux tentatives (AO53)', () => {
+  test('les valeurs du fichier, dans leurs bornes', () => {
+    for (const [raw, value] of [['0', 0], ['1', 1], [' 3 ', 3]] as const) assert.equal(orientationAttempts(raw), value);
+    for (const [raw, value] of [['5', 5], ['45', 45], ['180', 180]] as const) assert.equal(orientationRetryDelayMinutes(raw), value);
+  });
+  test('absente, vide ou hors bornes : 1 tentative, 30 minutes', () => {
+    for (const raw of [undefined, '', ' ', '4', '-1', '1.5', 'deux']) assert.equal(orientationAttempts(raw), 1, String(raw));
+    for (const raw of [undefined, '', '4', '181', '0', '30 min', '7.5']) assert.equal(orientationRetryDelayMinutes(raw), 30, String(raw));
+  });
+});
+
+describe('relance d’un avis échoué (AO10)', () => {
+  const failedAt = new Date('2026-12-20T02:14:00');
+  test('1 tentative : aucune relance', () => {
+    assert.equal(orientationRetryAt({ attempts: 1, retryDelayMinutes: 30 }, 1, failedAt), null);
+  });
+  test('au-delà de 1 : relance après le délai, tant qu’il reste des tentatives', () => {
+    const policy = { attempts: 3, retryDelayMinutes: 45 };
+    assert.deepEqual(orientationRetryAt(policy, 1, failedAt), new Date('2026-12-20T02:59:00'));
+    assert.deepEqual(orientationRetryAt(policy, 2, failedAt), new Date('2026-12-20T02:59:00'));
+    assert.equal(orientationRetryAt(policy, 3, failedAt), null);
+  });
+});
+
+describe('mention « Un nouvel avis sera préparé la nuit prochaine. » (AO19)', () => {
+  test('seulement si les tentatives sont au-dessus de 0 et l’initiative non archivée', () => {
+    assert.equal(orientationAdviceRenewable({ archived: false, attempts: 1 }), true);
+    assert.equal(orientationAdviceRenewable({ archived: false, attempts: 0 }), false);
+    assert.equal(orientationAdviceRenewable({ archived: true, attempts: 3 }), false);
   });
 });
 
