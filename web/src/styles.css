@@ -3319,6 +3319,14 @@ details.ticket-type h5 {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+/* Proposition écartée : grisée, sa marque et « Revenir sur ce choix » restent lisibles (AO28). */
+.orientation-proposal.is-rejected {
+  background: var(--tone-neutral-bg);
+  color: var(--muted);
+}
+.orientation-proposal.is-rejected .badge {
+  opacity: 0.6;
+}
 .orientation-proposal header {
   display: flex;
   flex-wrap: wrap;

@@ -108,6 +108,7 @@ export class OrientationWorker {
         guide: ORIENTATION_GUIDE.text,
         data: read.text,
         reading: read.reading,
+        rejected: read.rejected,
       });
       const answer = await this.ollama.chat(url, { model, messages, format, contextLength, signal });
       const content: OrientationAdviceContent | null = parseOrientationAnswer(answer, read.reading);

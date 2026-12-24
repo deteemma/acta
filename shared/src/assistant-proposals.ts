@@ -5,6 +5,7 @@
 import { NEED_NATURES, type NeedNature } from './needs.js';
 import { REQUIREMENT_TYPES, type RequirementType } from './requirements.js';
 import { can, type InitiativeAction, type InitiativeRole } from './roles.js';
+import type { MemberNameDto } from './schemas.js';
 import { STAKEHOLDER_LEVELS, STAKEHOLDER_ROLES, type StakeholderLevel, type StakeholderRole } from './stakeholders.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { RISK_LEVELS, type RiskLevel } from './tickets.js';
@@ -36,6 +37,13 @@ export const ticketProposalKind = (type: string): Extract<ProposalKind, 'questio
  */
 export const canRetainProposal = (role: InitiativeRole | null | undefined, kind: ProposalKind, initiative: { archived: boolean }): boolean =>
   can(role, PROPOSAL_CREATE_PERMISSION[kind], initiative);
+
+/**
+ * Écarter une proposition d'un avis, ou revenir sur ce choix : le même droit que
+ * pour la retenir (AO29, AO57). La route, commune aux six sortes, exige
+ * `rejectProposal` ; l'API vérifie ensuite la sorte de la proposition.
+ */
+export const canRejectProposal = canRetainProposal;
 
 interface ProposalBase {
   title: string;
@@ -264,6 +272,21 @@ export interface RetainedProposalDto {
   /** Position de la proposition dans la liste de l'avis. */
   index: number;
   element: { id: string; label: string } | null;
+}
+
+/** Proposition écartée dans l'avis (AO28) : qui l'a écartée, et quand. */
+export interface RejectedProposalDto {
+  /** Position de la proposition dans la liste de l'avis. */
+  index: number;
+  rejectedBy: MemberNameDto;
+  /** ISO. */
+  rejectedAt: string;
+}
+
+/** Proposition de la liste des écartées de l'initiative (AO31) : sa sorte et son titre. */
+export interface RejectedProposal {
+  kind: ProposalKind;
+  title: string;
 }
 
 /** Éléments de l'initiative que le formulaire peut proposer, au moment de l'ouvrir. */

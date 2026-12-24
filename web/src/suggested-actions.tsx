@@ -24,7 +24,17 @@ import { useOpenNode } from './references';
  * Contenu de l'onglet : l'avis d'orientation, qui contient alors les actions
  * suggérées (AO18) ; sans avis, les actions suggérées seules (AO20).
  */
-export function SuggestedTab({ data, babok, onActionCreated }: { data: InitiativeData; babok: BabokDto; onActionCreated: () => void }) {
+export function SuggestedTab({
+  data,
+  babok,
+  myId,
+  onActionCreated,
+}: {
+  data: InitiativeData;
+  babok: BabokDto;
+  myId: string | null;
+  onActionCreated: () => void;
+}) {
   const { t } = useI18n();
   const { advice, error, reload } = useOrientationAdvice(data.initiative);
   if (advice === undefined) return <p>{t('common.loading')}</p>;
@@ -33,7 +43,7 @@ export function SuggestedTab({ data, babok, onActionCreated }: { data: Initiativ
   );
   if (advice) {
     return (
-      <OrientationAdvice advice={advice} data={data} babok={babok} onRetained={reload}>
+      <OrientationAdvice advice={advice} data={data} babok={babok} myId={myId} onRetained={reload} onRejected={reload}>
         {suggestedActions(t('orientation.fixedRules'))}
       </OrientationAdvice>
     );

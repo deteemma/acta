@@ -12,12 +12,15 @@ import {
   parseProposals,
   type ProposalReading,
   proposalSchema,
+  type RejectedProposal,
+  type RejectedProposalDto,
   type RetainedProposalDto,
   stringSchema,
   textOf,
 } from './assistant-proposals.js';
 import type { AssistantFailureReason } from './assistant-requests.js';
 import { type Locale, translate } from './i18n.js';
+import { memberName } from './schemas.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { isThemeNumber, JOURNEY_THEMES, type ThemeContent, themeCountsLabel, themeDefinition, themeName, type ThemeNumber } from './themes.js';
 
@@ -100,6 +103,8 @@ export interface OrientationAdviceDto extends OrientationAdviceContent {
   id: string;
   /** Propositions retenues de cet avis (AO26). */
   retained: RetainedProposalDto[];
+  /** Propositions écartées de cet avis (AO28) ; ses marques disparaissent avec lui (AO30). */
+  rejected: RejectedProposalDto[];
   /** Date de lecture des données (ISO, AO11). */
   readAt: string;
   /** L'initiative a changé depuis la lecture (AO19). */
@@ -150,28 +155,47 @@ export const directCallInstructions = (locale: Locale, guide: string): string =>
 ${guide}`;
 
 /**
+ * Liste des écartées de l'initiative avec la consigne de ne pas les reproposer
+ * (AO13, AO31), en français comme le guide (AO50) ; une proposition écartée dans
+ * plusieurs avis n'y figure qu'une fois. Vide sans proposition écartée.
+ */
+function rejectedProposalsText(rejected: readonly RejectedProposal[]): string {
+  const seen = new Set<string>();
+  const lines = rejected.flatMap(({ kind, title }) => {
+    const key = `${kind}\n${title.toLowerCase()}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [`- ${translate('fr', `proposalKind.${kind}`)} : ${title}`];
+  });
+  return lines.length === 0 ? '' : `Propositions écartées par les membres de l'initiative : ne les reproposez pas.\n${lines.join('\n')}\n\n`;
+}
+
+/**
  * Ce qui est envoyé au modèle (AO13) : le guide en instructions système, puis les
- * données lues, puis la consigne de forme. En français comme le guide (AO50) ;
- * seule la langue de la réponse change (AO14). Le schéma n'est pas recopié dans
- * le message : Ollama l'impose, et le lire coûterait environ 80 s (ticket 12).
+ * données lues, puis la liste des propositions écartées, puis la consigne de
+ * forme. En français comme le guide (AO50) ; seule la langue de la réponse change
+ * (AO14). Le schéma n'est pas recopié dans le message : Ollama l'impose, et le
+ * lire coûterait environ 80 s (ticket 12).
  */
 export function orientationRequest({
   locale,
   guide,
   data,
   reading,
+  rejected = [],
 }: {
   locale: Locale;
   guide: string;
   data: string;
   reading: ProposalReading;
+  rejected?: readonly RejectedProposal[];
 }): { messages: ChatMessage[]; format: JsonSchema } {
   const language = ANSWER_LANGUAGE[locale];
   const user = `<donnees>
 ${data}
 </donnees>
 
-Rédigez l'avis d'orientation.
+${rejectedProposalsText(rejected)}Rédigez l'avis d'orientation.
 
 Répondez uniquement par un objet JSON de cette forme, rédigé en ${language} :
 - situation : « Où en est l'initiative », 3 à 5 lignes ;
@@ -209,6 +233,18 @@ export function orientationReadLabel(locale: Locale, readAt: Date, now: Date): s
   const time = locale === 'fr' ? `${twoDigits(hours)} h ${minutes}` : `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
   if (localDay(readAt) === localDay(now) && hours < NIGHT_ENDS_AT_HOUR) return translate(locale, 'orientation.readLastNight', { time });
   return translate(locale, 'orientation.readOn', { date: assistantDate(locale, localDay(readAt)), time });
+}
+
+/**
+ * Marque d'une proposition écartée (AO28, AO59) : « Écartée par vous,
+ * aujourd'hui » pour soi le jour même, sinon avec la date ; « Écartée par {nom},
+ * le {date} » pour les autres. Date du jour de la personne.
+ */
+export function rejectedProposalLabel(locale: Locale, rejection: RejectedProposalDto, myUserId: string, now: Date): string {
+  const day = localDay(new Date(rejection.rejectedAt));
+  const date = assistantDate(locale, day);
+  if (rejection.rejectedBy.userId !== myUserId) return translate(locale, 'proposal.rejectedBy', { name: memberName(rejection.rejectedBy), date });
+  return day === localDay(now) ? translate(locale, 'proposal.rejectedByMeToday') : translate(locale, 'proposal.rejectedByMeOn', { date });
 }
 
 /** Action suggérée affichée que cite l'assistant, par sa clé (« R12 », « R14:8 »). */

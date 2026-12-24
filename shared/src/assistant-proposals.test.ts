@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   type AssistantProposal,
+  canRejectProposal,
   canRetainProposal,
   PROPOSAL_KINDS,
   parseProposals,
@@ -13,6 +14,7 @@ import {
   type ProposalReading,
   type RetainedProposalDto,
 } from './assistant-proposals.js';
+import { can, INITIATIVE_ROLES } from './roles.js';
 
 const READING: ProposalReading = {
   taskIds: ['4.1'],
@@ -87,6 +89,31 @@ describe('propositions liées (AO25)', () => {
       parentId: null,
       stakeholderIds: [],
     });
+  });
+});
+
+describe('qui écarte ou revient sur ce choix (AO29, AO57) : le même droit que pour retenir', () => {
+  test('propriétaire ou contributeur, les six sortes, sur une initiative non archivée', () => {
+    for (const kind of PROPOSAL_KINDS) {
+      assert.equal(canRejectProposal('owner', kind, { archived: false }), true, kind);
+      assert.equal(canRejectProposal('contributor', kind, { archived: false }), true, kind);
+      assert.equal(canRejectProposal('owner', kind, { archived: true }), false, kind);
+    }
+  });
+  test('ni un lecteur, ni un non-membre', () => {
+    for (const kind of PROPOSAL_KINDS) {
+      assert.equal(canRejectProposal('reader', kind, { archived: false }), false, kind);
+      assert.equal(canRejectProposal(null, kind, { archived: false }), false, kind);
+    }
+  });
+  test('la route, commune aux six sortes, laisse passer exactement qui peut écarter une proposition', () => {
+    for (const role of [...INITIATIVE_ROLES, null])
+      for (const archived of [false, true])
+        assert.equal(
+          can(role, 'rejectProposal', { archived }),
+          PROPOSAL_KINDS.some((kind) => canRejectProposal(role, kind, { archived })),
+          `${role} ${archived}`,
+        );
   });
 });
 

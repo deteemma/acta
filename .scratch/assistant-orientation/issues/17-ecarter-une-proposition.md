@@ -16,3 +16,19 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
 - [ ] RLS et `shared/src/roles.ts` ; section de `scripts/roles/` (AO57, AO58).
 - [ ] Textes en français et en anglais.
 - [ ] Validation à la main : écarter, revenir sur ce choix, vue d'un autre membre, liste présente dans les données de l'avis suivant.
+
+## Commentaires
+
+**Réalisation (24.12.2026)**, branche `assistant-orientation-17`, en attente de validation.
+
+- Migration 0063 : table des propositions écartées (avis, place, sorte, titre, version du guide, qui, quand). Elle forme à la fois les marques de l'avis en vigueur et la liste des écartées de l'initiative : quand un nouvel avis remplace l'ancien, les lignes restent (la liste), mais l'écran ne montre que celles de l'avis en vigueur (AO30). « Revenir sur ce choix » efface la ligne, donc la retire de la liste (AO31).
+- Deux routes, « Écarter » et « Revenir sur ce choix », sur l'avis ; droit `rejectProposal` dans `shared/src/roles.ts`, plus `canRejectProposal` (le droit de retenir, par sorte). La base vérifie la même chose (RLS) et que la proposition est bien celle de l'avis en vigueur (sorte, titre).
+- La liste est envoyée au modèle après les données, avant la consigne de forme : « Propositions écartées par les membres de l'initiative : ne les reproposez pas. », puis une ligne par proposition (« - Risque : Amende »). Une proposition écartée dans deux avis successifs n'y figure qu'une fois. Sans proposition écartée, rien n'est ajouté. Le texte du guide ne change pas (version inchangée, AO51).
+- Écarter ou revenir sur ce choix ne touche à rien de ce que lit l'avis : pas de nouvel avis (AO8), vérifié par la section 45.
+- Carte écartée : grisée, « Écartée par vous, aujourd'hui » ou « Écartée par {nom}, le {date} », et le lien « Revenir sur ce choix » pour qui en a le droit ; ni « Retenir » ni « Écarter ».
+- **Points d'interprétation à confirmer :**
+  1. Une proposition écartée ne se retient pas tant qu'on n'est pas revenu sur ce choix ; une proposition retenue ne s'écarte pas. Si un autre membre l'écarte pendant que le formulaire est ouvert, l'enregistrement est refusé : « Cette proposition a été écartée : revenez sur ce choix pour la retenir. » (texte proposé).
+  2. Pour soi, « Écartée par vous, aujourd'hui » le jour même ; un autre jour, « Écartée par vous, le {date} » (la spécification ne donne que « aujourd'hui »).
+  3. N'importe quel propriétaire ou contributeur peut revenir sur le choix d'un autre (même droit que pour écarter).
+  4. Anglais : « Dismiss », « Dismissed by you today », « Dismissed by {name} on {date} », « Undo » (texte de la maquette).
+- Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared, api, web), `scripts/tester-roles.sh` (section 45), avec `OLLAMA_URL` vers le modèle du serveur par le tunnel pour que les routes de l'avis existent. Aucun nouvel avis n'a été produit par le vrai modèle avec une liste d'écartées : le passage de nuit du jour avait déjà eu lieu ; l'envoi de la liste est couvert par les tests unitaires et le test du traitement de fond.
