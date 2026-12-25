@@ -364,7 +364,7 @@ d'installation** :
 |---|---|
 | `HERMES_URL` (adresse de l'assistant) | « Assistant » |
 | `OLLAMA_MODEL` (modèle de l'assistant) | « Assistant » |
-| `ORIENTATION_NIGHTLY_TIME`, `ORIENTATION_ATTEMPTS`, `ORIENTATION_RETRY_DELAY_MINUTES` (passage de nuit des avis d'orientation) | « Assistant », seulement si `OLLAMA_URL` est donnée |
+| `ORIENTATION_NIGHTLY_TIME`, `ORIENTATION_ATTEMPTS`, `ORIENTATION_RETRY_DELAY_MINUTES` (passage de nuit des avis d'orientation) | « Assistant », seulement si l'assistant est installé (adresse et `HERMES_API_KEY`) et `OLLAMA_URL` donnée |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | « Connexions » |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | « Connexions » |
 

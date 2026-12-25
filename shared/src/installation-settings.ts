@@ -42,8 +42,9 @@ export type NightlyRunSetting = (typeof NIGHTLY_RUN_SETTINGS)[number];
 
 export const isNightlyRunSetting = (setting: InstallationSetting): setting is NightlyRunSetting => NIGHTLY_RUN_SETTINGS.some((s) => s === setting);
 
+type NightlyRunBounds = Record<'start' | 'min' | 'max', string | number>;
 interface NightlyRunRule {
-  bounds: { start: string | number; min: string | number; max: string | number };
+  bounds: NightlyRunBounds;
   /** Valeur sous la forme où elle s'applique ; null hors bornes. */
   parse: (raw: string | undefined) => string | number | null;
   refusal: InstallationSettingRefusal;
@@ -63,7 +64,7 @@ const NIGHTLY_RUN_RULES: Record<NightlyRunSetting, NightlyRunRule> = {
 };
 
 /** Bornes et valeur de départ d'un réglage du passage de nuit, pour ses textes. */
-export const nightlyRunBounds = (setting: NightlyRunSetting): { start: string | number; min: string | number; max: string | number } => ({
+export const nightlyRunBounds = (setting: NightlyRunSetting): NightlyRunBounds => ({
   ...NIGHTLY_RUN_RULES[setting].bounds,
 });
 
@@ -129,18 +130,21 @@ export function effectiveSettingValue(fileValue: string, storedValue: string | n
 export const installationSettingInputSchema = z.object({ value: z.string() });
 export type InstallationSettingInput = z.infer<typeof installationSettingInputSchema>;
 
+/** Refus du retour à la valeur du fichier : la saisie n'est pas en cause, l'état l'est. */
+const REVERT_REFUSALS = ['assistantUrlMissingFromFile', 'assistantModelMissingFromFile', 'providerEnabledValueMissingFromFile'] as const;
+
 /** Motifs de refus d'un Réglage d'installation, traduits (`installationSetting.refusal.*`). */
 export const INSTALLATION_SETTING_REFUSALS = [
   'empty',
   'invalidUrl',
-  'assistantUrlMissingFromFile',
-  'assistantModelMissingFromFile',
-  'providerEnabledValueMissingFromFile',
+  ...REVERT_REFUSALS,
   'nightlyTimeOutOfBounds',
   'orientationAttemptsOutOfBounds',
   'orientationRetryDelayOutOfBounds',
 ] as const;
 export type InstallationSettingRefusal = (typeof INSTALLATION_SETTING_REFUSALS)[number];
+
+export const isRevertRefusal = (refusal: InstallationSettingRefusal): boolean => REVERT_REFUSALS.some((r) => r === refusal);
 
 export const isInstallationSettingRefusal = (value: unknown): value is InstallationSettingRefusal =>
   INSTALLATION_SETTING_REFUSALS.some((r) => r === value);

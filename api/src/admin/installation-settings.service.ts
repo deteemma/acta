@@ -13,6 +13,7 @@ import {
   type InstallationSettingRefusal,
   isInstallationSetting,
   isNightlyRunSetting,
+  isRevertRefusal,
   isSecretSetting,
   NIGHTLY_RUN_SETTINGS,
   type NightlyRunSetting,
@@ -219,7 +220,7 @@ export function checkedValue(setting: InstallationSetting, value: string): strin
 
 /** Réponse HTTP d'un refus : saisie invalide (400) ou retour impossible (409). */
 export function installationSettingRefusal(reason: InstallationSettingRefusal) {
-  return reason.endsWith('MissingFromFile')
+  return isRevertRefusal(reason)
     ? new ConflictException({ statusCode: 409, refusal: reason })
     : new BadRequestException({ statusCode: 400, refusal: reason });
 }

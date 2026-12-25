@@ -31,6 +31,12 @@ Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58
 
 **Corrigé en chemin, pour tous les Réglages d'installation** (onglet « Connexions » compris) : le message « Réglage enregistré » ou « Valeur du fichier rétablie » ne s'affichait jamais ; un refus restait affiché après correction de la valeur.
 
+**Revue, corrigé** : condition d'affichage des trois réglages précisée dans `INSTALL.md` et `.env.example` (assistant installé et `OLLAMA_URL`) ; thème ajouté au glossaire et aux types de la base ; refus de retour au fichier déclarés dans `@app/shared`.
+
+**Deux points à trancher à la validation**
+- Avis encore en attente d'un passage précédent (Ollama arrêté une journée, par exemple) : ils comptent dans leur passage d'origine. Le dernier passage peut donc afficher « 0 sur 0 », terminé, alors que ces avis restent à produire.
+- Version d'une séance : un tour échoué ou annulé après son début compte comme « traité ». Une séance dont le tour 1 a abouti en 1.2 et le tour 2 a échoué en 1.3 compte sous la 1.3.
+
 **Points d'interprétation, à confirmer à la validation**
 - La durée moyenne d'un avis porte sur les avis produits, de la lecture de l'initiative à la fin.
 - Les 30 derniers jours se comptent depuis la mise en file de l'avis.
