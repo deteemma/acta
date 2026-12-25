@@ -640,7 +640,7 @@ function Shell({ user }: { user: User }) {
                       myId={me?.id ?? null}
                       onCreated={(ticketId) => {
                         actionsChanged();
-                        // Proposition retenue : on reste sur l'avis, la carte passe à « Retenue » (AO26).
+                        // Proposition retenue : on reste sur l'avis ou la conclusion, la carte passe à « Retenue » (AO26).
                         if (content.proposal) content.proposal.onRetained();
                         else showTicket(initiative.id, ticketId);
                       }}

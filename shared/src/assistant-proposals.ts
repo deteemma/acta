@@ -1,7 +1,6 @@
 // Propositions de l'assistant (spécification « L'assistant qui oriente le BA »,
 // AO21 à AO24 ; ticket 01, point 4) : des éléments à créer, jamais créés par
-// l'assistant. Même forme pour l'avis d'orientation et, plus tard, la conclusion
-// d'une séance.
+// l'assistant. Même forme pour l'avis d'orientation et la conclusion d'une séance.
 import { NEED_NATURES, type NeedNature } from './needs.js';
 import { REQUIREMENT_TYPES, type RequirementType } from './requirements.js';
 import { can, type InitiativeAction, type InitiativeRole } from './roles.js';
@@ -46,8 +45,10 @@ export const canRetainProposal = (role: InitiativeRole | null | undefined, kind:
  */
 export const canRejectProposal = canRetainProposal;
 
-/** Choix déjà fait sur une proposition de l'avis : retenue, écartée, ou aucun (en attente). */
+/** Choix déjà fait sur une proposition d'un avis ou d'une conclusion : retenue, écartée, ou aucun (en attente). */
 export type ProposalChoice = 'retained' | 'rejected' | null;
+export const proposalChoice = (made: { retained: boolean; rejected: boolean }): ProposalChoice =>
+  made.retained ? 'retained' : made.rejected ? 'rejected' : null;
 
 /**
  * Retenir et écarter s'excluent (AO28, décision du 24.12.2026) : une
@@ -284,21 +285,28 @@ function linkProposals({ proposal, unmatched }: ParsedProposal, self: number, sh
  * depuis (« élément supprimé »).
  */
 export interface RetainedProposalDto {
-  /** Position de la proposition dans la liste de l'avis. */
+  /** Position de la proposition dans la liste de l'avis ou de la conclusion. */
   index: number;
   element: { id: string; label: string } | null;
 }
 
-/** Proposition écartée dans l'avis (AO28) : qui l'a écartée, et quand. */
+/** Proposition écartée dans l'avis ou la conclusion (AO28) : qui l'a écartée, et quand. */
 export interface RejectedProposalDto {
-  /** Position de la proposition dans la liste de l'avis. */
+  /** Position de la proposition dans la liste de l'avis ou de la conclusion. */
   index: number;
   rejectedBy: MemberNameDto;
   /** ISO. */
   rejectedAt: string;
 }
 
-/** Proposition de la liste des écartées de l'initiative (AO31) : sa sorte et son titre. */
+/** Propositions d'un avis ou d'une conclusion de séance, et les choix déjà faits sur elles (AO26, AO28). */
+export interface ProposalListDto {
+  proposals: AssistantProposal[];
+  retained: RetainedProposalDto[];
+  rejected: RejectedProposalDto[];
+}
+
+/** Proposition d'une liste d'écartées, celle de l'initiative (AO31) ou celle d'un BA (AO32) : sa sorte et son titre. */
 export interface RejectedProposal {
   kind: ProposalKind;
   title: string;

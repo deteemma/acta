@@ -94,14 +94,15 @@ export const INITIATIVE_PERMISSIONS = {
    */
   viewOrientationAdvice: 'reader',
   /**
-   * Écarter une proposition de l'avis d'orientation, ou revenir sur ce choix
-   * (AO28, AO29, AO57) : le droit de créer l'élément à la main, propriétaire ou
-   * contributeur quelle que soit la sorte (canRejectProposal), sur une initiative
-   * non archivée ; jamais un lecteur (migration 0063).
+   * Écarter une proposition de l'avis d'orientation ou de la conclusion de sa propre
+   * séance, ou revenir sur ce choix (AO28, AO29, AO32, AO57) : le droit de créer
+   * l'élément à la main, propriétaire ou contributeur quelle que soit la sorte
+   * (canRejectProposal), sur une initiative non archivée ; jamais un lecteur
+   * (migrations 0063 et 0065).
    */
   rejectProposal: 'contributor',
   /**
-   * Lancer et poursuivre sa séance de questionnement (AO34, AO57) : propriétaire ou
+   * Lancer, poursuivre et conclure sa séance de questionnement (AO34, AO57) : propriétaire ou
    * contributeur, initiative non archivée ; il faut aussi un compte actif (vérifié par la RLS).
    */
   conductQuestioningSession: 'contributor',
@@ -110,6 +111,8 @@ export const INITIATIVE_PERMISSIONS = {
    * auteur, encore membre ; ni les autres membres, ni l'administrateur (migration 0059).
    */
   viewQuestioningSession: 'reader',
+  /** Effacer la note d'une de ses séances (AO48, AO57) : son auteur, encore membre, initiative archivée comprise (migration 0065). */
+  eraseSessionNote: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -133,6 +136,7 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'viewOrientationAdvice',
   // Sa propre séance reste lisible (AO43).
   'viewQuestioningSession',
+  'eraseSessionNote',
 ];
 
 export function can(

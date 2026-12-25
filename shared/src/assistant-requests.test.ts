@@ -489,6 +489,8 @@ test('un tour prêt compte parmi les avis non lus et ouvre le panneau de sa séa
     createdAt: '2026-11-29T10:00:00.000Z',
   };
   assert.deepEqual(unreadDestination(turn), { kind: 'theme', initiativeId: 'a', theme: 3, session: true });
+  // Une conclusion prête ouvre la séance conclue, qui n'est plus la séance ouverte (AO44).
+  assert.deepEqual(unreadDestination({ ...turn, endedSessionId: 's1' }), { kind: 'theme', initiativeId: 'a', theme: 3, session: 's1' });
   const [group] = unreadByInitiative([turn, unread('a1', 'a', '2026-11-30T10:00:00.000Z')]);
   assert.deepEqual(group!.requests.map((r) => r.id), ['a1', 't1']);
 });

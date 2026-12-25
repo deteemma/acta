@@ -2,18 +2,22 @@ import { Injectable } from '@nestjs/common';
 import {
   type AnsweredTurn,
   type AssistantCancellationReason,
+  type ConclusionDecider,
   isThemeNumber,
   type Locale,
   type QuestioningFailureReason,
+  type QuestioningTurnKind,
+  type SessionConclusion,
   type ThemeNumber,
   UNFINISHED_STATUSES,
 } from '@app/shared';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { type AuthorAccess, authorAccess } from './assistant-context.service.js';
 
-/** Tour En attente, à poser à l'assistant (AO38). */
+/** Tour ou conclusion En attente, à poser à l'assistant (AO38). */
 export interface PendingTurn {
   id: string;
+  kind: QuestioningTurnKind;
   initiativeId: string;
   authorId: string;
   theme: ThemeNumber;
@@ -40,6 +44,8 @@ export interface QuestioningQueue {
   pending(limit: number): Promise<PendingTurn[]>;
   markRunning(turnId: string, start: TurnStart): Promise<boolean>;
   answer(turnId: string, questions: string[]): Promise<boolean>;
+  /** Garde la conclusion et sa note, et conclut la séance (AO44, AO46) ; un tour où l'assistant décide de conclure devient la conclusion (AO36). */
+  conclude(turnId: string, conclusion: SessionConclusion, decidedBy: ConclusionDecider): Promise<boolean>;
   fail(turnId: string, reason: QuestioningFailureReason): Promise<boolean>;
   cancel(turnId: string, reason: AssistantCancellationReason): Promise<boolean>;
   /** Tours En cours que personne ne suit plus, ACTA ayant été arrêté : échec « assistant indisponible » (AO5). */
@@ -70,7 +76,7 @@ export class DatabaseQuestioningQueue implements QuestioningQueue {
       const rows = await tx
         .selectFrom('questioning_turn as t')
         .innerJoin('questioning_session as s', 's.id', 't.session_id')
-        .select(['t.id', 't.session_id', 't.initiative_id', 't.author_id', 't.locale', 't.created_at', 's.theme'])
+        .select(['t.id', 't.kind', 't.session_id', 't.initiative_id', 't.author_id', 't.locale', 't.created_at', 's.theme'])
         .where('t.status', '=', 'pending')
         .orderBy('t.created_at')
         .orderBy('t.id')
@@ -82,6 +88,7 @@ export class DatabaseQuestioningQueue implements QuestioningQueue {
         if (!isThemeNumber(row.theme)) continue;
         turns.push({
           id: row.id,
+          kind: row.kind,
           initiativeId: row.initiative_id,
           authorId: row.author_id,
           theme: row.theme,
@@ -116,6 +123,22 @@ export class DatabaseQuestioningQueue implements QuestioningQueue {
         .executeTakeFirst(),
     );
     return result.numUpdatedRows > 0n;
+  }
+
+  conclude(turnId: string, { synthesis, proposals, note }: SessionConclusion, decidedBy: ConclusionDecider): Promise<boolean> {
+    return this.database.asAssistantWorker(async (tx) => {
+      const turn = await tx
+        .updateTable('questioning_turn')
+        .set({ status: 'answered', kind: 'conclusion', decided_by: decidedBy, synthesis, proposals: JSON.stringify(proposals) })
+        .where('id', '=', turnId)
+        .where('status', '=', 'running')
+        .returning(['session_id', 'initiative_id', 'author_id'])
+        .executeTakeFirst();
+      if (!turn) return false;
+      await tx.updateTable('questioning_session').set({ status: 'concluded' }).where('id', '=', turn.session_id).execute();
+      if (note) await tx.insertInto('session_note').values({ ...turn, text: note }).execute();
+      return true;
+    });
   }
 
   async fail(turnId: string, reason: QuestioningFailureReason): Promise<boolean> {

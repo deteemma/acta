@@ -129,6 +129,12 @@ test('le panneau de la séance a son adresse, sur l’écran d’un des huit th�
   assert.deepEqual(parseScreenPath(path), screen);
   assert.equal(sameScreen(screen, { kind: 'theme', initiativeId: ID, theme: 3 }), false);
   assert.deepEqual(parseScreenPath(`/initiatives/${ID}/journey/themes/outside/session`), { kind: 'myActions' });
+  // Une séance terminée, relue plus tard, a la sienne.
+  const ended = { kind: 'theme', initiativeId: ID, theme: 3, session: ID } as const;
+  assert.equal(screenPath(ended), `${path}/${ID}`);
+  assert.deepEqual(parseScreenPath(`${path}/${ID}`), ended);
+  assert.deepEqual(parseScreenPath(`${path}/x`), { kind: 'myActions' });
+  assert.deepEqual(parseScreenPath(`${path}/${ID}/x`), { kind: 'myActions' });
 });
 
 test('chaque thème et « Hors des thèmes » ont leur adresse (TH14)', () => {

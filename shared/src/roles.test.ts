@@ -111,6 +111,8 @@ test('séance de questionnement : propriétaire et contributeur la conduisent, i
   assert.equal(can('owner', 'conductQuestioningSession', { archived: true }), false);
   assert.equal(can('reader', 'viewQuestioningSession', { archived: true }), true);
   assert.equal(can(null, 'viewQuestioningSession'), false);
+  assert.equal(can('reader', 'eraseSessionNote', { archived: true }), true);
+  assert.equal(can(null, 'eraseSessionNote'), false);
 });
 
 test('liens : propriétaire et contributeur les créent et les retirent ; lecteur et initiative archivée : lecture seule', () => {

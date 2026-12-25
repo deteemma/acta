@@ -65,6 +65,8 @@ import type {
   MeDto,
   OrphanInitiativeDto,
   OrientationAdviceResponse,
+  ConcludedSessionDto,
+  ProposalOrigin,
   OpenQuestioningSessionDto,
   SendAnswersInput,
   StartQuestioningInput,
@@ -145,6 +147,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as { refusal?: unknown } | null;
   return new ApiError(response.status, typeof body?.refusal === 'string' ? body.refusal : undefined, body ?? undefined);
 }
+
+/** Le refus d’une proposition, dans l’avis ou la séance qui la porte. */
+const rejectionPath = (id: string, origin: ProposalOrigin) =>
+  `/initiatives/${id}/${'adviceId' in origin ? `orientation-advice/${origin.adviceId}` : `questioning-session/${origin.sessionId}`}/proposals/${origin.index}/rejection`;
 
 export const api = {
   admission: () => request<AdmissionDto>('/admission'),
@@ -345,17 +351,26 @@ export const api = {
   listSuggestedActions: (id: string) => request<SuggestedAction[]>(`/initiatives/${id}/suggested-actions`),
   /** Dernier avis d'orientation de l'initiative, le même pour tous ses membres (AO16). */
   getOrientationAdvice: (id: string) => request<OrientationAdviceResponse>(`/initiatives/${id}/orientation-advice`),
-  /** Écarter une proposition de l'avis (AO28) ; « Revenir sur ce choix » : undoRejectProposal. */
-  rejectProposal: (id: string, adviceId: string, index: number) =>
-    request<void>(`/initiatives/${id}/orientation-advice/${adviceId}/proposals/${index}/rejection`, { method: 'PUT' }),
-  undoRejectProposal: (id: string, adviceId: string, index: number) =>
-    request<void>(`/initiatives/${id}/orientation-advice/${adviceId}/proposals/${index}/rejection`, { method: 'DELETE' }),
+  /** Écarter une proposition de l'avis ou d'une séance (AO28, AO32) ; « Revenir sur ce choix » : undoRejectProposal. */
+  rejectProposal: (id: string, origin: ProposalOrigin) => request<void>(rejectionPath(id, origin), { method: 'PUT' }),
+  undoRejectProposal: (id: string, origin: ProposalOrigin) => request<void>(rejectionPath(id, origin), { method: 'DELETE' }),
   /** Ma séance de questionnement ouverte sur l'initiative (AO34) ; seul son auteur la voit. */
   getQuestioningSession: (id: string) => request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session`),
   startQuestioningSession: (id: string, input: StartQuestioningInput) =>
     request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session`, { method: 'POST', body: JSON.stringify(input) }),
   sendQuestioningAnswers: (id: string, sessionId: string, input: SendAnswersInput) =>
     request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}/answers`, { method: 'POST', body: JSON.stringify(input) }),
+  /** « Conclure maintenant », avec les réponses en cours (AO36). */
+  concludeQuestioningSession: (id: string, sessionId: string, input: SendAnswersInput) =>
+    request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}/conclusion`, { method: 'POST', body: JSON.stringify(input) }),
+  /** Une de mes séances, conclue comprise ; null si elle n'est pas la mienne ou n'existe plus. */
+  getQuestioningSessionById: (id: string, sessionId: string) =>
+    request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}`),
+  /** Mes séances conclues sur l'initiative, de la plus récente à la plus ancienne (AO44). */
+  listConcludedSessions: (id: string) => request<ConcludedSessionDto[]>(`/initiatives/${id}/questioning-session/concluded`),
+  /** « Effacer » sous la note de séance (AO48). */
+  eraseSessionNote: (id: string, sessionId: string) =>
+    request<void>(`/initiatives/${id}/questioning-session/${sessionId}/note`, { method: 'DELETE' }),
   /** Panneau de la séance ouvert : ses tours sont lus (AO40). */
   openQuestioningSession: (id: string, sessionId: string) =>
     request<void>(`/initiatives/${id}/questioning-session/${sessionId}/open`, { method: 'POST' }),

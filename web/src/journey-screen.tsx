@@ -41,7 +41,7 @@ import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
 import { DesignatedThemeReminder, useOrientationAdvice } from './orientation-advice';
 import { canEditPages } from './page-screen';
-import { canBeQuestioned, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
+import { canBeQuestioned, ConcludedSessions, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
 import { canEditRequirements } from './requirement-screen';
 import { useOpenNode } from './references';
 import { StatusLabel } from './requirement-statuses';
@@ -129,14 +129,17 @@ export function ThemeScreen({
   place,
   session,
   babok,
+  myId,
   collapsed,
   onCollapsedChange,
 }: {
   data: InitiativeData;
   place: ThemePlace;
-  /** Panneau de la séance de questionnement ouvert par-dessus (AO35). */
-  session: boolean;
+  /** Panneau de la séance de questionnement par-dessus (AO35) : `true`, la séance ouverte ; sinon l'identifiant d'une séance terminée (AO44). */
+  session: true | string | undefined;
   babok: BabokDto | null;
+  /** Pour la marque « Écartée par vous » de la conclusion (AO28). */
+  myId: string | null;
   /** « Ce qui est attendu de vous » replié : réglage de la personne, pour tous les thèmes (TH20). */
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -221,8 +224,11 @@ export function ThemeScreen({
           </ThemeSection>
         );
       })}
+      {!outside && <ConcludedSessions initiativeId={initiativeId} theme={place} state={questioning} />}
       {!outside && <ThemeNeighbors theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
-      {session && !outside && <QuestioningPanel initiative={initiative} theme={place} state={questioning} />}
+      {session && !outside && (
+        <QuestioningPanel session={session} data={data} theme={place} state={questioning} babok={babok} myId={myId} />
+      )}
     </ScreenLayout>
   );
 }

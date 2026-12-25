@@ -1167,7 +1167,7 @@ function RequestOutcome({ request, contexts }: { request: AssistantRequestDto; c
  * Bouton et sa confirmation en ligne (ticket 08) ; l'erreur s'affiche sous la
  * rangée de boutons.
  */
-function ConfirmedButton({
+export function ConfirmedButton({
   id,
   label,
   icon,

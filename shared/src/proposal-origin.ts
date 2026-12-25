@@ -3,13 +3,17 @@
 // dépendance : les schémas de création des éléments l'importent.
 import { z } from 'zod';
 
-/** Proposition d'où part une création (AO26) : l'avis, par son identifiant, et sa position dans la liste. */
-export const proposalOriginSchema = z.object({ adviceId: z.string().uuid(), index: z.number().int().min(0) });
+const index = z.number().int().min(0);
+/**
+ * Proposition d'où part une création (AO26) : l'avis, ou la séance de questionnement
+ * dont c'est la conclusion (AO44), par son identifiant, et sa position dans la liste.
+ */
+export const proposalOriginSchema = z.union([z.object({ adviceId: z.string().uuid(), index }), z.object({ sessionId: z.string().uuid(), index })]);
 export type ProposalOrigin = z.infer<typeof proposalOriginSchema>;
 
 /**
  * Refus d'une création depuis une proposition, renvoyés par l'API (`refusal`) :
- * - `proposalNotOffered` : l'avis a été remplacé, ou la proposition n'est pas de la sorte créée ;
+ * - `proposalNotOffered` : l'avis a été remplacé (ou la séance effacée), ou la proposition n'est pas de la sorte créée ;
  * - `proposalAlreadyRetained` : elle a déjà été retenue, par un autre membre peut-être (AO26) ;
  *   elle ne s'écarte plus non plus ;
  * - `proposalRejected` : elle a été écartée ; on revient sur ce choix avant de la retenir (AO28).

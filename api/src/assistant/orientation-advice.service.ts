@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { isThemeNumber, type OrientationAdviceDto, orientationAdviceRenewable, type RetainedProposalDto } from '@app/shared';
-import { sql } from 'kysely';
+import { isThemeNumber, type OrientationAdviceDto, orientationAdviceRenewable } from '@app/shared';
 import { AppConfig } from '../config/app-config.js';
-import { DatabaseService, type Tx } from '../db/database.service.js';
+import { DatabaseService } from '../db/database.service.js';
 import { OrientationReadingService } from './orientation-reading.service.js';
 import { rejectedInAdvice } from './rejected-proposals.service.js';
+import { retainedInAdvice } from './retained-proposals.service.js';
 
 /** L'avis d'orientation tel que le lit un membre de l'initiative (AO16, AO18, AO19, AO26, AO28). */
 @Injectable()
@@ -29,7 +29,7 @@ export class OrientationAdviceService {
       if (!row || !isThemeNumber(row.theme)) return null;
       return {
         id: row.id,
-        retained: await retainedProposals(tx, row.id),
+        retained: await retainedInAdvice(tx, row.id),
         rejected: await rejectedInAdvice(tx, row.id),
         readAt: row.read_at.toISOString(),
         changed: await this.reading.changedIn(tx, initiativeId, row),
@@ -43,21 +43,4 @@ export class OrientationAdviceService {
       };
     });
   }
-}
-
-/** Propositions retenues de l'avis, avec l'élément créé tant qu'il existe (AO26). */
-async function retainedProposals(tx: Tx, adviceId: string): Promise<RetainedProposalDto[]> {
-  const rows = await tx
-    .selectFrom('orientation_retained_proposal as r')
-    .leftJoin('stakeholder as s', 's.id', 'r.element_id')
-    .leftJoin('need as n', 'n.id', 'r.element_id')
-    .leftJoin('requirement as q', 'q.id', 'r.element_id')
-    .leftJoin('ticket as t', 't.id', 'r.element_id')
-    .select(['r.proposal_index', 'r.element_id'])
-    // Ce qui désigne l'élément : sa référence, ou le nom d'une partie prenante ; null s'il a été supprimé.
-    .select(sql<string | null>`coalesce(s.name, n.reference, q.reference, t.reference)`.as('label'))
-    .where('r.advice_id', '=', adviceId)
-    .orderBy('r.proposal_index')
-    .execute();
-  return rows.map((r) => ({ index: r.proposal_index, element: r.label === null ? null : { id: r.element_id, label: r.label } }));
 }

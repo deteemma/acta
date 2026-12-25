@@ -15,7 +15,7 @@ import { DatabaseService, type Tx } from '../db/database.service.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
 import { AssistantContextService } from './assistant-context.service.js';
 import { initiativeRejectedProposals } from './rejected-proposals.service.js';
-import { readThemes } from './theme-reading.js';
+import { proposalReading, readThemes } from './theme-reading.js';
 
 /** Ce que l'avis d'orientation lit d'une initiative. */
 export interface OrientationReading {
@@ -83,19 +83,11 @@ export class OrientationReadingService {
       if (!initiative || initiative.archived_at) return null;
       const locale = await ownerLocale(tx, initiativeId);
       const context = await this.context.readInitiative(tx, initiativeId, locale);
-      const babok = await this.babok.load(tx);
-      const { contents, stakeholders, needs, requirements } = await readThemes(tx, initiativeId);
+      const { contents, ...citable } = await readThemes(tx, initiativeId);
       return {
         locale,
         text: `${assistantContextText(locale, context)}\n\n${orientationThemesText(locale, contents)}`,
-        reading: {
-          taskIds: babok.tasks.map((t) => t.id),
-          techniqueIds: babok.techniques.map((t) => t.id),
-          suggestedActions: await this.suggestedActions.listIn(tx, initiativeId),
-          stakeholders,
-          needs,
-          requirements,
-        },
+        reading: await proposalReading(tx, initiativeId, citable, this.babok, this.suggestedActions),
         elements: readElements(context),
         rejected: await initiativeRejectedProposals(tx, initiativeId),
       };

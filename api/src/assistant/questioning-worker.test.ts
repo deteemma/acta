@@ -4,7 +4,14 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
-import { ASSISTANT_SETTINGS_DEFAULTS, type AssistantRequestStatus, type Locale, type ThemeNumber } from '@app/shared';
+import {
+  ASSISTANT_SETTINGS_DEFAULTS,
+  type AssistantRequestStatus,
+  type ConclusionDecider,
+  type Locale,
+  type SessionConclusion,
+  type ThemeNumber,
+} from '@app/shared';
 import type { AuthorAccess } from './assistant-context.service.js';
 import { type ChatRequest, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
 import type { PendingTurn, QuestioningQueue, TurnStart } from './questioning-queue.service.js';
@@ -16,6 +23,8 @@ interface StoredTurn extends PendingTurn {
   reason?: string;
   start?: TurnStart;
   questions?: string[];
+  conclusion?: SessionConclusion;
+  decidedBy?: ConclusionDecider;
 }
 
 class MemoryQueue implements QuestioningQueue {
@@ -27,6 +36,7 @@ class MemoryQueue implements QuestioningQueue {
       id,
       initiativeId: 'A',
       authorId: 'alice',
+      kind: 'turn',
       theme: 3,
       locale: 'fr',
       history: [],
@@ -50,6 +60,9 @@ class MemoryQueue implements QuestioningQueue {
   async answer(id: string, questions: string[]) {
     return this.move(id, ['running'], { status: 'answered', questions });
   }
+  async conclude(id: string, conclusion: SessionConclusion, decidedBy: ConclusionDecider) {
+    return this.move(id, ['running'], { status: 'answered', kind: 'conclusion', conclusion, decidedBy });
+  }
   async fail(id: string, reason: string) {
     return this.move(id, ['pending', 'running'], { status: 'failed', reason });
   }
@@ -67,8 +80,20 @@ class MemoryQueue implements QuestioningQueue {
   }
 }
 
+const READ: Extract<QuestioningRead, { outcome: 'read' }> = {
+  outcome: 'read',
+  text: 'Données du thème',
+  notes: ['Note d’une séance précédente'],
+  excluded: {
+    advice: [{ kind: 'risk', title: 'Amende', choice: null }],
+    rejectedInInitiative: [{ kind: 'need', title: 'Conformité' }],
+    rejectedByAuthor: [{ kind: 'question', title: 'Quel budget ?' }],
+  },
+  reading: { taskIds: ['4.2'], techniqueIds: [], suggestedActions: [], stakeholders: [], needs: [], requirements: [] },
+};
+
 class FakeReader implements QuestioningReader {
-  result: QuestioningRead = { outcome: 'read', text: 'Données du thème' };
+  result: QuestioningRead = READ;
   readonly reads: { authorId: string; initiativeId: string; theme: ThemeNumber; locale: Locale }[] = [];
   async read(authorId: string, initiativeId: string, theme: ThemeNumber, locale: Locale) {
     this.reads.push({ authorId, initiativeId, theme, locale });
@@ -156,6 +181,64 @@ describe('un tour (AO36 à AO39, AO51)', () => {
   });
 });
 
+describe('la conclusion (AO36, AO38, AO44, AO46)', () => {
+  const CONCLUSION = JSON.stringify({
+    synthesis: 'La direction décide.',
+    proposals: [{ kind: 'risk', title: 'Retard', text: 'T', justification: 'J', probability: 'low', impact: 'high' }],
+    session_note: 'Délai à confirmer.',
+  });
+  const kept: SessionConclusion = {
+    synthesis: 'La direction décide.',
+    proposals: [{ kind: 'risk', title: 'Retard', text: 'T', justification: 'J', probability: 'low', impact: 'high' }],
+    note: 'Délai à confirmer.',
+  };
+  const history = [{ questions: ['Qui décide ?'], answers: ['La direction'] }];
+
+  test('les notes des séances précédentes accompagnent chaque tour, les propositions à ne pas reproposer seulement la conclusion (AO47)', async () => {
+    queue.add('t1');
+    await start();
+    const sent = ollama.calls[0]!.request.messages.map((m) => m.content).join('\n');
+    assert.match(sent, /Note d’une séance précédente/);
+    assert.doesNotMatch(sent, /Amende|Conformité|Quel budget/);
+  });
+
+  test('demandée par le BA : un seul appel, avec les trois listes, puis synthèse, propositions et note gardées', async () => {
+    queue.add('c1', { kind: 'conclusion', history });
+    await start();
+    const last = ollama.calls[0]!.request.messages.at(-1)!.content;
+    for (const expected of [/La direction/, /Concluez la séance/, /Amende \(en attente\)/, /Conformité/, /Quel budget \?/]) assert.match(last, expected);
+    await answer(CONCLUSION);
+    assert.equal(ollama.calls.length, 1);
+    assert.deepEqual(queue.states, ['c1 : answered']);
+    assert.deepEqual([queue.turns[0]!.conclusion, queue.turns[0]!.decidedBy], [kept, 'author']);
+  });
+
+  test('décidée par l’assistant : le tour devient la conclusion, dans la même place de la file', async () => {
+    queue.add('t2', { history });
+    await start();
+    await answer('{"questions": [], "conclude": true}');
+    assert.deepEqual(queue.states, ['t2 : running']);
+    assert.equal(worker.inProgress, 1);
+    assert.match(ollama.calls[1]!.request.messages.at(-1)!.content, /Concluez la séance/);
+    await answer(CONCLUSION);
+    assert.deepEqual(queue.states, ['t2 : answered']);
+    assert.deepEqual([queue.turns[0]!.conclusion, queue.turns[0]!.decidedBy], [kept, 'assistant']);
+    assert.equal(worker.inProgress, 0);
+  });
+
+  test('inexploitable : échec, rien n’est gardé ; droits perdus entre-temps : annulée', async () => {
+    queue.add('c1', { kind: 'conclusion', history });
+    await start();
+    await answer(ANSWER);
+    queue.add('c2', { kind: 'conclusion', history });
+    await start();
+    queue.access = 'accessLost';
+    await answer(CONCLUSION);
+    assert.deepEqual(queue.states, ['c1 : failed (noAnswer)', 'c2 : cancelled (accessLost)']);
+    assert.deepEqual(queue.turns.map((t) => t.conclusion), [undefined, undefined]);
+  });
+});
+
 describe('droits revérifiés (AO43)', () => {
   test('perdus avant le traitement : tour annulé, rien n’est envoyé', async () => {
     reader.result = { outcome: 'accessLost' };
@@ -186,7 +269,7 @@ describe('échecs (AO5, AO6)', () => {
   });
 
   test('données au-delà du plafond : trop volumineuses, rien n’est envoyé', async () => {
-    reader.result = { outcome: 'read', text: 'x'.repeat(200_000) };
+    reader.result = { ...READ, text: 'x'.repeat(200_000) };
     queue.add('t1');
     assert.equal(await start(), 'ended');
     assert.deepEqual(queue.states, ['t1 : failed (dataTooLarge)']);

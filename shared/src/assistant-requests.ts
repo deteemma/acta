@@ -379,6 +379,8 @@ export interface UnreadTurnDto {
   initiative: { id: string; code: string; name: string };
   /** Thème de la séance. */
   theme: ThemeNumber;
+  /** Séance terminée, à ouvrir par son identifiant : le tour non lu est sa conclusion (AO44). Absent pour la séance ouverte. */
+  endedSessionId?: string;
   status: UnreadStatus;
   failureReason: AssistantFailureReason | null;
   createdAt: string;
@@ -422,7 +424,7 @@ export function unreadByInitiative<T extends UnreadItem>(
  */
 export function unreadDestination(request: UnreadItem): Screen {
   const initiativeId = request.initiative.id;
-  if (isUnreadTurn(request)) return { kind: 'theme', initiativeId, theme: request.theme, session: true };
+  if (isUnreadTurn(request)) return { kind: 'theme', initiativeId, theme: request.theme, session: request.endedSessionId ?? true };
   const first = request.elementIds[0];
   if (first && request.elementExists) {
     switch (placedOn(request)) {

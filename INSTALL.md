@@ -203,7 +203,7 @@ Ce que l'installation garantit :
   rejoint pas le réseau `socle`. Il est sur deux réseaux internes :
   - `monappli_assistant` : l'API et Hermes, rien d'autre ;
   - `monappli-assistant-modele` : Hermes, Ollama et l'API, qui demande
-    directement à Ollama les avis d'orientation et les tours des séances de
+    directement à Ollama les avis d'orientation, les tours et les conclusions des séances de
     questionnement (ADR-0035).
 - Sa configuration est `hermes/config.yaml` : aucun outil, ni mémoire, ni skill
   écrit par Hermes, ni révision automatique, ni titre de session ; journaux

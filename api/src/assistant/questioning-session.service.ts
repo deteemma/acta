@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type ConcludedSessionDto,
   isThemeNumber,
   NOT_CURRENT_TURN,
   type QuestioningSessionDto,
+  type QuestioningTurnKind,
   type SendAnswers,
   type StartQuestioning,
   UNREAD_STATUSES,
@@ -11,10 +13,12 @@ import { sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isUniqueViolation } from '../db/pg-errors.js';
 import { refuseIfUnfinished, unfinishedRefusal } from './assistant-requests.service.js';
+import { rejectedInSession } from './rejected-proposals.service.js';
+import { retainedInSession } from './retained-proposals.service.js';
 
 /**
- * Séance de questionnement de l'utilisateur courant (AO33 à AO40) : la RLS ne lui
- * montre que la sienne, sur une initiative dont il est membre. L'assistant répond
+ * Séances de questionnement de l'utilisateur courant (AO33 à AO40, AO44, AO48) : la RLS ne lui
+ * montre que les siennes, sur une initiative dont il est membre. L'assistant répond
  * dans le traitement de fond (QuestioningWorker).
  */
 @Injectable()
@@ -56,11 +60,55 @@ export class QuestioningSessionService {
     }
   }
 
+  /** Une de ses séances, ouverte ou terminée (AO44) ; null si elle n'existe pas ou n'est pas la sienne. */
+  getById(userId: string, initiativeId: string, sessionId: string): Promise<QuestioningSessionDto | null> {
+    return this.database.asUser(userId, (tx) => readSession(tx, userId, initiativeId, { sessionId }));
+  }
+
+  /** Ses séances conclues sur l'initiative, de la plus récente à la plus ancienne (décision du 25.12.2026). */
+  listConcluded(userId: string, initiativeId: string): Promise<ConcludedSessionDto[]> {
+    return this.database.asUser(userId, async (tx) => {
+      const rows = await tx
+        .selectFrom('questioning_session as s')
+        .innerJoin('questioning_turn as t', 't.session_id', 's.id')
+        .select(['s.id', 's.theme', 't.finished_at'])
+        .where('s.initiative_id', '=', initiativeId)
+        .where('s.author_id', '=', userId)
+        .where('s.status', '=', 'concluded')
+        .where('t.kind', '=', 'conclusion')
+        .where('t.status', '=', 'answered')
+        .orderBy('t.finished_at', 'desc')
+        .execute();
+      return rows.flatMap(({ id, theme, finished_at }) =>
+        isThemeNumber(theme) && finished_at ? [{ id, theme, concludedAt: finished_at.toISOString() }] : [],
+      );
+    });
+  }
+
+  /** « Effacer » sous la note : la note seule, définitivement (AO48). Sans effet sur celle d'un autre. */
+  async eraseNote(userId: string, initiativeId: string, sessionId: string): Promise<void> {
+    await this.database.asUser(userId, (tx) =>
+      tx
+        .deleteFrom('session_note')
+        .where('session_id', '=', sessionId)
+        .where('initiative_id', '=', initiativeId)
+        .where('author_id', '=', userId)
+        .execute(),
+    );
+  }
+
   /**
-   * Garde les réponses du BA au tour affiché et met le suivant en file (AO36), ou
-   * rien des deux : une demande non terminée ailleurs les refuse ensemble (AO40).
+   * Garde les réponses du BA au tour affiché et met la suite en file, le tour suivant
+   * ou la conclusion (AO36), ou rien des deux : une demande non terminée ailleurs les
+   * refuse ensemble (AO40).
    */
-  async answer(userId: string, initiativeId: string, sessionId: string, { turn, answers, locale }: SendAnswers): Promise<QuestioningSessionDto> {
+  async answer(
+    userId: string,
+    initiativeId: string,
+    sessionId: string,
+    { turn, answers, locale }: SendAnswers,
+    next: QuestioningTurnKind,
+  ): Promise<QuestioningSessionDto> {
     try {
       return await this.database.asUser(userId, async (tx) => {
         const open = await openSession(tx, userId, initiativeId);
@@ -81,7 +129,15 @@ export class QuestioningSessionService {
         if (answered.numUpdatedRows === 0n) throw notCurrentTurn();
         await tx
           .insertInto('questioning_turn')
-          .values({ session_id: sessionId, initiative_id: initiativeId, author_id: userId, number: turn + 1, locale })
+          .values({
+            session_id: sessionId,
+            initiative_id: initiativeId,
+            author_id: userId,
+            number: turn + 1,
+            locale,
+            kind: next,
+            ...(next === 'conclusion' && { decided_by: 'author' }),
+          })
           .execute();
         return (await openSession(tx, userId, initiativeId))!;
       });
@@ -112,30 +168,57 @@ export class QuestioningSessionService {
   }
 }
 
+/** Note de la séance ; null si elle a été effacée, ou si l'assistant n'en a pas écrit. */
+async function sessionNote(tx: Tx, sessionId: string): Promise<string | null> {
+  const note = await tx.selectFrom('session_note').select('text').where('session_id', '=', sessionId).executeTakeFirst();
+  return note?.text ?? null;
+}
+
 const notCurrentTurn = () => new ConflictException({ statusCode: 409, refusal: NOT_CURRENT_TURN });
 
-async function openSession(tx: Tx, userId: string, initiativeId: string): Promise<QuestioningSessionDto | null> {
+const openSession = (tx: Tx, userId: string, initiativeId: string) => readSession(tx, userId, initiativeId, 'open');
+
+/** La séance ouverte de l'utilisateur, ou une des siennes par son identifiant. */
+async function readSession(
+  tx: Tx,
+  userId: string,
+  initiativeId: string,
+  which: 'open' | { sessionId: string },
+): Promise<QuestioningSessionDto | null> {
   const session = await tx
     .selectFrom('questioning_session')
-    .select(['id', 'theme'])
+    .select(['id', 'theme', 'status'])
     .where('initiative_id', '=', initiativeId)
     .where('author_id', '=', userId)
-    .where('status', '=', 'open')
+    .where((eb) => (which === 'open' ? eb('status', '=', 'open') : eb('id', '=', which.sessionId)))
     .executeTakeFirst();
   // Thème toujours de 1 à 8 (contrainte de la migration 0059).
   if (!session || !isThemeNumber(session.theme)) return null;
   const turns = await tx
     .selectFrom('questioning_turn')
-    .select(['number', 'status', 'questions', 'answers', 'failure_reason', 'cancellation_reason', 'opened_at'])
+    .select(['kind', 'number', 'status', 'questions', 'answers', 'synthesis', 'proposals', 'failure_reason', 'cancellation_reason', 'opened_at'])
     .where('session_id', '=', session.id)
     .orderBy('created_at')
     .orderBy('number')
     .execute();
+  const concluding = turns.find((turn) => turn.kind === 'conclusion' && turn.status === 'answered');
   return {
     id: session.id,
     initiativeId,
     theme: session.theme,
+    status: session.status,
+    conclusion:
+      concluding?.synthesis != null && concluding.proposals
+        ? {
+            synthesis: concluding.synthesis,
+            proposals: concluding.proposals,
+            retained: await retainedInSession(tx, session.id),
+            rejected: await rejectedInSession(tx, session.id),
+            note: await sessionNote(tx, session.id),
+          }
+        : null,
     turns: turns.map((turn) => ({
+      kind: turn.kind,
       number: turn.number,
       status: turn.status,
       questions: turn.questions,
