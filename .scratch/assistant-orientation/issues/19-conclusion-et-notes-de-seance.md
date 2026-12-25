@@ -4,7 +4,7 @@
 
 **Blocked by:** 17 — Écarter une proposition ; 18 — Séance de questionnement : les tours
 
-**Status:** ready-for-human
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026, sur acta.localhost)
 
 Règles : [spécification](../spec.md) AO32, AO36 (conclusion demandée ou décidée), AO38 (partie conclusion), AO44, AO46 à AO48, AO57, AO58 ; [ticket 05](05-questionnement-par-tours-deroulement.md), points 6, 12, 17 et 18. Aspect et textes : ticket 07, point 11.
 
@@ -15,7 +15,7 @@ Règles : [spécification](../spec.md) AO32, AO36 (conclusion demandée ou déci
 - [x] Note de séance rédigée à la conclusion, affichée avec son explication et « Effacer » ; toutes les notes de ce BA sur cette initiative envoyées à chaque tour de ses séances suivantes, sur tout thème (AO46 à AO48).
 - [x] Rien d'une séance dans l'avis d'orientation ; section de `scripts/roles/` : notes et écartées d'un BA invisibles des autres et de l'administrateur, absentes des données de l'avis (AO38, AO58).
 - [x] Textes en français et en anglais.
-- [ ] Validation à la main : conclusion demandée, une proposition retenue et une écartée, seconde séance qui reprend la note.
+- [x] Validation à la main : conclusion demandée, une proposition retenue et une écartée, seconde séance qui reprend la note.
 
 ## Décisions de la responsable fonctionnelle (25.12.2026)
 
@@ -28,11 +28,11 @@ Reportées dans la spécification (AO44, AO48).
 
 **Essai local** : un remplaçant d'Ollama a rejoué des réponses toutes prêtes, à travers le vrai traitement de fond, dans une initiative d'essai supprimée ensuite. « Conclure maintenant » au 1er tour, conclusion, une proposition écartée et une retenue (partie prenante créée), séance rouverte depuis la liste ; seconde séance, sur un autre thème, conclue par l'assistant lui-même ; note effacée, séance conservée. Les messages reçus portent la note de la première séance dès le 1er tour de la seconde, et la proposition écartée dans sa conclusion.
 
-**Non vérifié** : une conclusion du vrai modèle à travers ACTA ; les écrans en anglais.
+**Validation** : par la responsable fonctionnelle, avec le modèle du serveur par le tunnel (`OLLAMA_URL` ajoutée au `.env` local, puis retirée).
 
 **Contrôles** : tests `shared`, `api` et `web`, types et lint réussis ; permissions réussies avec et sans `OLLAMA_URL` (section 46).
 
-**Points d'interprétation, à confirmer**
+**Points d'interprétation, confirmés par la responsable fonctionnelle le 25.12.2026** (reportés dans la spécification : AO6, AO32, AO36, AO44, AO46)
 - L'assistant peut conclure à tout tour, même dès le premier, avant toute réponse.
 - « Revenir sur ce choix » retire la proposition (même sorte, même titre) de toute la liste des écartées de ce BA sur l'initiative, comme au ticket 17 pour l'avis.
 - Si l'assistant ne rédige pas de note, la rubrique « Notes de séance » n'apparaît pas.
