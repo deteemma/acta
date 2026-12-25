@@ -78,7 +78,7 @@ export class AdminAssistantService {
 
   /**
    * Chiffres de l'avis d'orientation et des guides (AO54 à AO56, ADR-0034) : la base
-   * ne livre que des agrégats (admin_orientation_statistics, migration 0067), sur la
+   * ne livre que des agrégats (admin_orientation_statistics, migration 0068), sur la
    * même période récente que les demandes.
    */
   orientationStatistics(adminId: string): Promise<OrientationStatisticsDto> {

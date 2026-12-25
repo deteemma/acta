@@ -1,7 +1,7 @@
 // Chiffres de l'avis d'orientation et des guides de l'assistant, pour
 // l'administrateur (spécification « L'assistant qui oriente le BA », AO54 à AO56 ;
 // ADR-0034, point 6). La base ne livre que des agrégats (fonction
-// admin_orientation_statistics, migration 0067) : jamais une personne, une
+// admin_orientation_statistics, migration 0068) : jamais une personne, une
 // initiative ni un contenu.
 import { PROPOSAL_KINDS, type ProposalKind } from './assistant-proposals.js';
 import type { ConclusionDecider, QuestioningSessionStatus } from './questioning-session.js';
@@ -23,6 +23,8 @@ export interface LastNight {
   queuedCount: number;
   /** Avis réussis ou définitivement échoués. */
   treatedCount: number;
+  /** Avis pas encore terminés, de tous les passages : un avis en retard reste compté dans son passage d'origine. */
+  waitingCount: number;
 }
 
 /** Agrégats livrés par la base (AO56). */
@@ -32,7 +34,7 @@ export interface OrientationAggregates {
   lastNight: LastNight | null;
   /**
    * Séances conservées, sous la version du dernier tour (ou de la conclusion)
-   * traité ; null si aucun ne l'a été (décision du 25.12.2026). `turnCount` : tours
+   * abouti ; null si aucun ne l'est (décisions du 25.12.2026). `turnCount` : tours
    * répondus par l'assistant, sans la conclusion.
    */
   sessions: {
@@ -71,7 +73,7 @@ export interface SessionStatistics extends Record<QuestioningSessionStatus, numb
 /** Une version d'un guide, pour un thème (AO55). */
 export interface GuideStatistics {
   guide: AssistantGuideName;
-  /** Null : séances dont aucun tour n'a encore été traité. */
+  /** Null : séances dont aucun tour n'a encore abouti. */
   version: string | null;
   theme: ThemeNumber;
   /** Null pour le guide de l'avis d'orientation, qui n'a pas de séance. */

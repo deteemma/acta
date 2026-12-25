@@ -56,7 +56,7 @@ export function OrientationStatistics() {
   );
 }
 
-/** Début, fin (ou « en cours ») et initiatives traitées du dernier passage de nuit (AO54). */
+/** Début, fin (ou « en cours ») et initiatives traitées du dernier passage de nuit, puis avis en attente de tous les passages (AO54). */
 function LastNightView({ lastNight }: { lastNight: LastNight | null }) {
   const { t, locale } = useI18n();
   return (
@@ -80,6 +80,7 @@ function LastNightView({ lastNight }: { lastNight: LastNight | null }) {
               queued: formatNumber(locale, lastNight.queuedCount),
             })}
           </li>
+          <li>{t('admin.orientation.lastNight.waiting', { waiting: formatNumber(locale, lastNight.waitingCount) })}</li>
         </ul>
       )}
     </>
@@ -135,7 +136,7 @@ function GuideVersions({ guide, guides, none }: { guide: AssistantGuideName; gui
       <section key={version ?? ''}>
         <h4>{version === null ? t('admin.guide.versionUnknown') : t('admin.guide.version', { version })}</h4>
         <SessionsTable themes={themes} />
-        {/* Sans tour traité, une séance n'a pas de proposition. */}
+        {/* Sans tour abouti, une séance n'a pas de proposition. */}
         {version !== null && <ProposalsTable themes={themes} />}
       </section>
     );

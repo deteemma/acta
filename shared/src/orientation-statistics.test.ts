@@ -1,5 +1,5 @@
 // Chiffres de l'avis d'orientation et des guides (AO54 à AO56), à partir des
-// agrégats livrés par la base (migration 0067).
+// agrégats livrés par la base (migration 0068).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { type OrientationAggregates, orientationStatistics } from './orientation-statistics.js';
@@ -28,7 +28,7 @@ describe('avis d’orientation (AO54)', () => {
   });
 
   test('le dernier passage de nuit est repris tel quel, encore en cours ou terminé', () => {
-    const lastNight = { startedAt: '2026-12-25T01:00:00+00:00', endedAt: null, queuedCount: 10, treatedCount: 7 };
+    const lastNight = { startedAt: '2026-12-25T01:00:00+00:00', endedAt: null, queuedCount: 10, treatedCount: 7, waitingCount: 5 };
     assert.deepEqual(orientationStatistics({ ...EMPTY, lastNight }).lastNight, lastNight);
   });
 });

@@ -20,7 +20,7 @@ Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58
 ## Compte rendu (25.12.2026)
 
 **Décisions de la responsable fonctionnelle, le 25.12.2026** (reportées dans la spécification : AO54, AO55)
-- Une séance compte sous la version du guide de son dernier tour ou de sa conclusion traités, « version non connue » si aucun ne l'a été.
+- Une séance compte sous la version du guide de son dernier tour ou de sa conclusion, « version non connue » s'il n'y en a pas (précisé ci-dessous).
 - Le nombre moyen de tours porte sur les séances conclues, sans les tours échoués ni la conclusion.
 - « En attente » ne compte que les propositions d'un avis ou d'une conclusion encore conservés ; retenues et écartées restent cumulées.
 - Le dernier passage est « en cours » jusqu'à la fin de son dernier avis : « traitées X sur Y ».
@@ -33,9 +33,9 @@ Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58
 
 **Revue, corrigé** : condition d'affichage des trois réglages précisée dans `INSTALL.md` et `.env.example` (assistant installé et `OLLAMA_URL`) ; thème ajouté au glossaire et aux types de la base ; refus de retour au fichier déclarés dans `@app/shared`.
 
-**Deux points à trancher à la validation**
-- Avis encore en attente d'un passage précédent (Ollama arrêté une journée, par exemple) : ils comptent dans leur passage d'origine. Le dernier passage peut donc afficher « 0 sur 0 », terminé, alors que ces avis restent à produire.
-- Version d'une séance : un tour échoué ou annulé après son début compte comme « traité ». Une séance dont le tour 1 a abouti en 1.2 et le tour 2 a échoué en 1.3 compte sous la 1.3.
+**Deux points issus de la revue, tranchés par la responsable fonctionnelle le 25.12.2026** (migration 0068, reportés dans la spécification : AO54, AO55)
+- Un avis en retard d'un passage précédent (Ollama arrêté une journée, par exemple) reste compté dans son passage d'origine ; une ligne « Avis encore en attente » compte les avis pas encore terminés, de tous les passages.
+- Une séance compte sous la version de son dernier tour abouti ou de sa conclusion ; un tour échoué ou annulé ne compte pas.
 
 **Points d'interprétation, à confirmer à la validation**
 - La durée moyenne d'un avis porte sur les avis produits, de la lecture de l'initiative à la fin.

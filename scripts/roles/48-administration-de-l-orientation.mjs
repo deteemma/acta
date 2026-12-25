@@ -200,13 +200,31 @@ await check('base : le dernier passage, vide, en cours puis terminé ; l’avis 
     await as(WORKER, `INSERT INTO orientation_job (id, initiative_id, night, attempts, retry_delay_minutes) VALUES ($1, $2, '2999-01-01', 1, 30)`, [J, anOrientationInitiativeId]);
     ({ lastNight } = await figures());
     assert.deepEqual([lastNight.queuedCount, lastNight.treatedCount, lastNight.endedAt], [1, 0, null]);
+    const waiting = lastNight.waitingCount;
+    // Le passage suivant ne remet pas en file un avis encore en attente : vide et terminé, il le signale quand même.
+    await as(WORKER, `INSERT INTO orientation_night (night) VALUES ('2999-01-02')`);
+    ({ lastNight } = await figures());
+    assert.deepEqual([lastNight.queuedCount, lastNight.endedAt, lastNight.waitingCount], [0, lastNight.startedAt, waiting]);
+    assert.ok(waiting >= 1);
     await as(WORKER, `UPDATE orientation_job SET status = 'running', read_at = now(), timeout_minutes = 20 WHERE id = $1`, [J]);
     assert.equal(produced(await figures()), before);
     await as(WORKER, `UPDATE orientation_job SET status = 'succeeded', finished_at = now() + interval '2 minutes' WHERE id = $1`, [J]);
     const after = await figures();
-    assert.deepEqual([after.lastNight.queuedCount, after.lastNight.treatedCount], [1, 1]);
-    assert.ok(after.lastNight.endedAt > after.lastNight.startedAt);
+    assert.equal(after.lastNight.waitingCount, waiting - 1);
     assert.equal(produced(after), before + 1);
+  }),
+);
+
+await check('base : un passage dont le seul avis a réussi est terminé, à la fin de cet avis (AO54)', () =>
+  inTransaction(async (as, figures) => {
+    const J = '00000000-0000-4000-8000-000000002104';
+    await as(WORKER, `INSERT INTO orientation_night (night) VALUES ('2999-01-01')`);
+    await as(WORKER, `INSERT INTO orientation_job (id, initiative_id, night, attempts, retry_delay_minutes) VALUES ($1, $2, '2999-01-01', 1, 30)`, [J, anOrientationInitiativeId]);
+    await as(WORKER, `UPDATE orientation_job SET status = 'running', read_at = now(), timeout_minutes = 20 WHERE id = $1`, [J]);
+    await as(WORKER, `UPDATE orientation_job SET status = 'succeeded', finished_at = now() + interval '2 minutes' WHERE id = $1`, [J]);
+    const { lastNight } = await figures();
+    assert.deepEqual([lastNight.queuedCount, lastNight.treatedCount], [1, 1]);
+    assert.ok(lastNight.endedAt > lastNight.startedAt);
   }),
 );
 
@@ -245,7 +263,7 @@ await check('base : une séance compte sous la version de sa conclusion, sans ê
         [S, anOrientationInitiativeId, bruno.sub, number, kind, decidedBy],
       );
       await as(WORKER, `UPDATE questioning_turn SET status = 'running', read_at = now(), timeout_minutes = 20, guide_version = $2 WHERE id = $1`, [rows[0].id, version]);
-      await as(WORKER, `UPDATE questioning_turn SET status = 'answered', ${outcome.set} WHERE id = $1`, [rows[0].id, ...outcome.params]);
+      await as(WORKER, `UPDATE questioning_turn SET status = $2, ${outcome.set} WHERE id = $1`, [rows[0].id, outcome.status ?? 'answered', ...outcome.params]);
       return rows[0].id;
     };
     const sessions = async () => ofSection((await figures()).sessions);
@@ -255,7 +273,10 @@ await check('base : une séance compte sous la version de sa conclusion, sans ê
     assert.deepEqual(await sessions(), [{ ...expected, guideVersion: 'test-21b1', status: 'open', decidedBy: null }]);
 
     await as(bruno, `UPDATE questioning_turn SET answers = '["La direction"]' WHERE id = $1`, [first]);
-    await turn(2, 'conclusion', 'author', 'test-21b2', { set: `synthesis = 'S', proposals = $2`, params: [JSON.stringify(proposals)] });
+    // Un tour échoué sous une version plus récente ne lui attribue pas la séance (décision du 25.12.2026).
+    await turn(2, 'turn', null, 'test-21b9', { status: 'failed', set: `failure_reason = 'timeout'`, params: [] });
+    assert.deepEqual(await sessions(), [{ ...expected, guideVersion: 'test-21b1', status: 'open', decidedBy: null }]);
+    await turn(2, 'conclusion', 'author', 'test-21b2', { set: `synthesis = 'S', proposals = $3`, params: [JSON.stringify(proposals)] });
     await as(WORKER, `UPDATE questioning_session SET status = 'concluded' WHERE id = $1`, [S]);
     await as(WORKER, `INSERT INTO session_note (session_id, initiative_id, author_id, text) VALUES ($1, $2, $3, 'Note')`, [S, anOrientationInitiativeId, bruno.sub]);
     await as(bruno, `INSERT INTO session_rejected_proposal (session_id, proposal_index, initiative_id, kind, title, guide_version) VALUES ($1, 0, $2, 'risk', 'Amende', 'test-21b2')`, [S, anOrientationInitiativeId]);
