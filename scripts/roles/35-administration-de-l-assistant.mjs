@@ -1,4 +1,4 @@
-import { admin, alice, assert, bruno, call, check, chloe, code, env, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inRolledBackTransaction } from './commun.mjs';
 
 // Administration de l'assistant (carte « assistant », ticket 21 ; spécification AS25,
 // AS32 à AS34, AS40). L'administrateur règle les paramètres et lit des chiffres
@@ -100,35 +100,9 @@ console.log('\nAdministration de l’assistant — barrière 2 : base (RLS Postg
 
 /**
  * Une transaction annulée ; `as(user, query, params, { admin })` joue la requête
- * « en tant que » l'utilisateur ou l'administrateur. Une requête refusée est
- * jouée dans un point de sauvegarde, pour continuer.
+ * « en tant que » l'utilisateur ou l'administrateur.
  */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (user, query, params = [], { admin: isAdmin = false } = {}) => {
-    await client.query(`SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true)`, [
-      user?.sub ?? '',
-      String(isAdmin),
-    ]);
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
-    await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+const inTransaction = (steps) => inRolledBackTransaction(steps, (user, { admin: isAdmin }) => ({ user, isAdmin }));
 
 const setSettings = 'SELECT admin_set_assistant_settings($1, $2, $3, $4)';
 const statistics = 'SELECT * FROM admin_assistant_statistics(30)';

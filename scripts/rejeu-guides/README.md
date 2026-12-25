@@ -3,7 +3,7 @@
 Revue des Guides de l'assistant (spécification « L'assistant qui oriente le BA », AO52) : Claude rejoue l'avis d'orientation sur deux initiatives **fictives**, et une séance de questionnement où la responsable fonctionnelle joue le BA. Jamais une initiative réelle.
 
 - `initiatives/jeune.json`, `initiatives/avancee.json` : les deux initiatives fictives, codes d'ACTA, lecture datée du 25.11.2026.
-- `donnees.mjs` : met en forme les données avec les fonctions d'ACTA (`@app/shared`), comme l'avis d'orientation les lit.
+- `donnees.mjs` : met en forme les données avec les fonctions d'ACTA (`@app/shared`), comme l'avis d'orientation et la séance les lisent.
 - Guides : `shared/assistant-guides/`.
 - `sortie/` : fichiers produits, non versés. Les résultats à garder vont dans le dossier du ticket de revue.
 
@@ -30,6 +30,6 @@ node seance.mjs tour jeune 3 && bash envoyer-seance.sh && node seance.mjs repons
 node seance.mjs repondre jeune 3 reponses.txt
 ```
 
-Puis `node seance.mjs conclure jeune 3 && bash envoyer-seance.sh && node seance.mjs reponse jeune 3`. Les propositions de l'avis en cours se notent dans `sortie/propositions-avis.txt`. L'état est dans `sortie/seance/etat-{nom}-{thème}.json`.
+Puis, ou dès que `reponse` annonce que l'assistant décide de conclure : `node seance.mjs conclure jeune 3 && bash envoyer-seance.sh && node seance.mjs reponse jeune 3`. Les propositions de l'avis en cours se notent dans `sortie/propositions-avis.txt`, une par ligne, sous la forme `- Question : Titre (en attente)` (ou `retenue`, `écartée`). L'état est dans `sortie/seance/etat-{nom}-{thème}.json` ; pour recommencer une séance, ou si ce fichier date d'avant le ticket 23 (autre forme), l'effacer d'abord.
 
 Après la revue : effacer `/tmp/rejeu-guides` sur le serveur.

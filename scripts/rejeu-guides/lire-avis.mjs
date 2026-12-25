@@ -4,42 +4,38 @@
 // Usage : node lire-avis.mjs
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chargerBabok, DIR, lireInitiative, shared } from './donnees.mjs';
+import { DIR, loadBabok, readInitiative, shared } from './donnees.mjs';
 
-const { parseOrientationAnswer, themeName } = shared;
-const babok = chargerBabok();
-const res = join(DIR, 'sortie', 'res');
-const sortes = { stakeholder: 'Partie prenante', need: 'Besoin', requirement: 'Exigence', question: 'Question', risk: 'Risque', action: 'Action' };
-const lignes = ['# Avis rejoués', ''];
+const { parseOrientationAnswer, themeName, translate } = shared;
+const babok = loadBabok();
+const results = join(DIR, 'sortie', 'res');
+const lines = ['# Avis rejoués', ''];
 
-for (const fichier of readdirSync(res).filter((f) => f.includes('-avis-')).sort()) {
-  const nom = fichier.includes('jeune') ? 'jeune' : 'avancee';
-  const lu = lireInitiative(nom, babok);
-  const reponse = JSON.parse(readFileSync(join(res, fichier), 'utf8'));
-  const duree = Math.round(reponse.total_duration / 1e9);
-  lignes.push(`## ${fichier.replace('.json', '')} (${Math.floor(duree / 60)} min ${duree % 60} s, ${reponse.eval_count} tokens écrits)`, '');
-  const brut = JSON.parse(reponse.message.content);
-  const avis = parseOrientationAnswer(reponse.message.content, lu.reading);
-  if (!avis) {
-    lignes.push('**Réponse inexploitable** (« l’assistant n’a pas pu répondre »).', '');
+for (const file of readdirSync(results).filter((f) => f.includes('-avis-')).sort()) {
+  const read = readInitiative(file.includes('jeune') ? 'jeune' : 'avancee', babok);
+  const response = JSON.parse(readFileSync(join(results, file), 'utf8'));
+  const duration = Math.round(response.total_duration / 1e9);
+  lines.push(`## ${file.replace('.json', '')} (${Math.floor(duration / 60)} min ${duration % 60} s, ${response.eval_count} tokens écrits)`, '');
+  const raw = JSON.parse(response.message.content);
+  const advice = parseOrientationAnswer(response.message.content, read.reading);
+  if (!advice) {
+    lines.push('**Réponse inexploitable** (« l’assistant n’a pas pu répondre »).', '');
     continue;
   }
-  lignes.push('**Où en est l’initiative**', '', avis.situation, '');
-  lignes.push(`**Le thème sur lequel travailler** : ${avis.theme} — ${themeName('fr', avis.theme)}`, '', avis.themeReason, '');
-  lignes.push('**Ce qui est à faire**', '');
-  for (const t of avis.toDo) lignes.push(`- ${t.taskId}${t.suggestedAction ? ` (renvoi : ${t.suggestedAction.key})` : ''} : ${t.text}`);
-  lignes.push('', '**Ce que l’assistant propose**', '');
-  for (const p of avis.proposals) {
-    const { kind, title, text, justification, ...champs } = p;
-    lignes.push(`- **[${sortes[kind]}] ${title}** — ${text}`, `  - Pourquoi : ${justification}`, `  - Champs : ${JSON.stringify(champs)}`);
+  lines.push('**Où en est l’initiative**', '', advice.situation, '');
+  lines.push(`**Le thème sur lequel travailler** : ${advice.theme} — ${themeName('fr', advice.theme)}`, '', advice.themeReason, '');
+  lines.push('**Ce qui est à faire**', '');
+  for (const t of advice.toDo) lines.push(`- ${t.taskId}${t.suggestedAction ? ` (renvoi : ${t.suggestedAction.key})` : ''} : ${t.text}`);
+  lines.push('', '**Ce que l’assistant propose**', '');
+  for (const { kind, title, text, justification, ...fields } of advice.proposals)
+    lines.push(`- **[${translate('fr', `proposalKind.${kind}`)}] ${title}** — ${text}`, `  - Pourquoi : ${justification}`, `  - Champs : ${JSON.stringify(fields)}`);
+  const removed = raw.proposals.length - advice.proposals.length;
+  if (removed > 0) {
+    const kept = new Set(advice.proposals.map((p) => p.title));
+    lines.push('', `*Retirées par ACTA (AO23 doublon d’une action suggérée, AO24 sans sorte ou sans titre) : ${removed}* —`);
+    for (const p of raw.proposals.filter((q) => !kept.has(q.title?.trim()))) lines.push(`  - [${p.kind}] ${p.title} (tâche ${p.babok_task ?? '—'}, technique ${p.technique ?? '—'})`);
   }
-  const retirees = brut.proposals.length - avis.proposals.length;
-  if (retirees > 0) {
-    const gardees = new Set(avis.proposals.map((p) => p.title));
-    lignes.push('', `*Retirées par ACTA (AO23 doublon d’une action suggérée, AO24 sans sorte ou sans titre) : ${retirees}* —`);
-    for (const p of brut.proposals.filter((q) => !gardees.has(q.title?.trim()))) lignes.push(`  - [${p.kind}] ${p.title} (tâche ${p.babok_task ?? '—'}, technique ${p.technique ?? '—'})`);
-  }
-  lignes.push('');
+  lines.push('');
 }
-writeFileSync(join(DIR, 'sortie', 'avis.md'), lignes.join('\n'));
+writeFileSync(join(DIR, 'sortie', 'avis.md'), lines.join('\n'));
 console.log('sortie/avis.md écrit');

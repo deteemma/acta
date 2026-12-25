@@ -4,7 +4,7 @@
 // test est écrit par le compte propriétaire de la base, sans Ollama. Les routes
 // de l'avis n'existent qu'avec une adresse d'Ollama (AO4) : sans elle, seules la
 // création depuis une proposition écartée et la base sont vérifiées.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction } from './commun.mjs';
 
 console.log('\nÉcarter une proposition — barrière 1 : API (guards NestJS)');
 export let epInitiativeId;
@@ -115,32 +115,8 @@ console.log('\nÉcarter une proposition — barrière 2 : base (RLS PostgreSQL)'
  * utilisateur (admin : l'administrateur ; null : le traitement de fond, lecteur
  * de l'initiative lue pour l'avis).
  */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (user, query, params = []) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true), set_config('app.orientation_initiative_id', $3, true)`,
-      [user?.sub ?? '', String(user === admin), user ? '' : epInitiativeId],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
-    await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+const inTransaction = (steps) =>
+  inRolledBackTransaction(steps, (user) => ({ user, isAdmin: user === admin, reads: user ? '' : epInitiativeId }));
 const reject = `INSERT INTO orientation_rejected_proposal (advice_id, proposal_index, initiative_id, kind, title, guide_version)
   VALUES ($1, $2, $3, $4, $5, 'test-17')`;
 const risk = () => [adviceId, 0, epInitiativeId, 'risk', 'Amende'];

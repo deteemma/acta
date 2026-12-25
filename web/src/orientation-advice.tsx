@@ -105,7 +105,7 @@ export function OrientationAdvice({
             <span className="theme-number is-used">{advice.theme}</span> <strong>{themeName(locale, advice.theme)}</strong>
           </p>
           <p className="orientation-text">{advice.themeReason}</p>
-          <div className="questioning-actions">
+          <div className="button-row">
             <button type="button" onClick={() => void goTo({ kind: 'theme', initiativeId, theme: advice.theme })}>
               {t('theme.openThis')}
             </button>

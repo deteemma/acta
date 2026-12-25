@@ -3454,7 +3454,8 @@ details.ticket-type h5 {
   flex: none;
   width: 1em;
   height: 1em;
-  margin-top: 0.2em;
+  /* Centrée sur la première ligne de la question. */
+  margin-top: calc((1lh - 1em) / 2);
   color: var(--accent);
 }
 .questioning-past,
@@ -3476,7 +3477,8 @@ details.ticket-type h5 {
   background: var(--tone-progress-bg);
   color: var(--tone-progress-fg);
 }
-.questioning-actions {
+/* Boutons côte à côte : séance, avis d'orientation et propositions. */
+.button-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

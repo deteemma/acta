@@ -2,7 +2,7 @@
 // le BA », ticket 16 ; spécification AO25 à AO27, AO29, AO57, AO58). alice
 // propriétaire, bruno contributeur, chloé lectrice ; admin non membre. L'avis du
 // test est écrit par le compte propriétaire de la base, sans Ollama.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction } from './commun.mjs';
 
 console.log('\nRetenir une proposition — barrière 1 : API (guards NestJS)');
 export let rpInitiativeId;
@@ -121,29 +121,7 @@ await check('avis remplacé : ses propositions ne se retiennent plus (AO26)', as
 console.log('\nRetenir une proposition — barrière 2 : base (RLS PostgreSQL)');
 
 /** Une transaction annulée ; `as(user, query, params)` joue la requête comme cet utilisateur (admin : l'administrateur). */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (user, query, params = []) => {
-    await client.query(`SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true)`, [user.sub, String(user === admin)]);
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
-    await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+const inTransaction = (steps) => inRolledBackTransaction(steps, (user) => ({ user, isAdmin: user === admin }));
 const retain = `INSERT INTO orientation_retained_proposal (advice_id, proposal_index, initiative_id, kind, guide_version, element_id)
   VALUES ($1, $2, $3, 'risk', 'test-16', gen_random_uuid())`;
 const retained = 'SELECT 1 FROM orientation_retained_proposal WHERE initiative_id = $1';

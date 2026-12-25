@@ -170,7 +170,7 @@ function ProposalCard({
         </p>
       ) : (
         (retainable || rejectable) && (
-          <div className="questioning-actions">
+          <div className="button-row">
             {retainable && (
               <button type="button" disabled={busy} onClick={retain}>
                 {t('proposal.retain')}

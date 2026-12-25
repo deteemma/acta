@@ -69,7 +69,7 @@ import type {
   ProposalOrigin,
   EndedSessionDto,
   OpenQuestioningSessionDto,
-  ResendTurn,
+  ResendTurnInput,
   SendAnswersInput,
   StartQuestioningInput,
   OwnerDesignationDto,
@@ -372,8 +372,8 @@ export const api = {
     request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}`),
   /** Mes séances conclues ou abandonnées sur l'initiative, de la plus récente à la plus ancienne (AO41, AO44). */
   listEndedSessions: (id: string) => request<EndedSessionDto[]>(`/initiatives/${id}/questioning-session/ended`),
-  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti (AO42). */
-  resendQuestioningTurn: (id: string, sessionId: string, input: ResendTurn) =>
+  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti, ou conclure à la place de ce tour (`conclude`, AO42). */
+  resendQuestioningTurn: (id: string, sessionId: string, input: ResendTurnInput) =>
     request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}/resend`, { method: 'POST', body: JSON.stringify(input) }),
   /** « Abandonner la séance » (AO41). */
   abandonQuestioningSession: (id: string, sessionId: string) =>

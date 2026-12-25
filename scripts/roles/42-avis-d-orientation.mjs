@@ -2,7 +2,7 @@
 // spécification AO4, AO11, AO16, AO57, AO58). alice propriétaire, bruno
 // contributeur, chloé lectrice ; admin non membre. Aucun avis n'est demandé à
 // Ollama : celui du test est écrit par le compte propriétaire de la base.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction as inTransaction } from './commun.mjs';
 
 console.log('\nAvis d’orientation — barrière 1 : API (guards NestJS)');
 export let aoInitiativeId;
@@ -70,38 +70,6 @@ if (offered) {
 
 console.log('\nAvis d’orientation — barrière 2 : base (RLS PostgreSQL)');
 
-/**
- * Une transaction annulée ; `as({ user, isAdmin, worker, reads }, query, params)` joue la
- * requête comme un utilisateur, l'administrateur, le traitement de fond ou le
- * lecteur sans auteur de l'initiative `reads`.
- */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async ({ user, isAdmin = false, worker = false, reads = '' }, query, params = []) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true),
-              set_config('app.is_assistant_worker', $3, true), set_config('app.orientation_initiative_id', $4, true)`,
-      [user?.sub ?? '', String(isAdmin), String(worker), reads],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
-    await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
 const advice = 'SELECT situation FROM orientation_advice WHERE initiative_id = $1';
 
 await check('avis lu par les trois membres, jamais par l’administrateur non membre (AO16)', () =>

@@ -6,10 +6,12 @@
 import {
   type BabokDto,
   can,
+  concludesInstead,
   type EndedSessionDto,
   type InitiativeDto,
   isUnread,
   MAX_ANSWER_LENGTH,
+  MAX_QUESTIONING_TURNS,
   type OpenQuestioningSessionDto,
   type QuestioningSessionDto,
   questioningStep,
@@ -215,16 +217,36 @@ function PastTurns({ session }: { session: QuestioningSessionDto }) {
     .map((turn) => <PastTurn key={turn.number} turn={turn} />);
 }
 
-/** « Effacer la séance », après confirmation, à tout moment (AO45) : on reste sur l'écran du thème. */
-function EraseSession({ initiativeId, theme, sessionId, onErased }: { initiativeId: string; theme: ThemeNumber; sessionId: string; onErased?: () => void }) {
+/** Question de confirmation, qui prévient si des réponses saisies n'ont pas été envoyées (AO41, AO45). */
+function useSessionConfirm() {
   const { t } = useI18n();
+  return (question: 'questioning.abandonConfirm' | 'questioning.eraseConfirm', unsent: boolean) =>
+    unsent ? `${t(question)} ${t('questioning.unsentLost')}` : t(question);
+}
+
+/** « Effacer la séance », après confirmation, à tout moment (AO45) : on reste sur l'écran du thème. */
+function EraseSession({
+  initiativeId,
+  theme,
+  sessionId,
+  unsent = false,
+  onErased,
+}: {
+  initiativeId: string;
+  theme: ThemeNumber;
+  sessionId: string;
+  unsent?: boolean;
+  onErased?: () => void;
+}) {
+  const { t } = useI18n();
+  const confirmText = useSessionConfirm();
   const { replaceScreen } = useScreens();
   return (
     <ConfirmedButton
       id={`erase-session-${sessionId}`}
       label={t('questioning.erase')}
       icon={<Trash2 aria-hidden="true" />}
-      question={t('questioning.eraseConfirm')}
+      question={confirmText('questioning.eraseConfirm', unsent)}
       onConfirm={async () => {
         await api.eraseQuestioningSession(initiativeId, sessionId);
         replaceScreen({ kind: 'theme', initiativeId, theme });
@@ -236,13 +258,24 @@ function EraseSession({ initiativeId, theme, sessionId, onErased }: { initiative
 }
 
 /** « Abandonner la séance », après confirmation (AO41) : le panneau reste ouvert sur la séance abandonnée. */
-function AbandonSession({ initiativeId, sessionId, onAbandoned }: { initiativeId: string; sessionId: string; onAbandoned: () => void }) {
+function AbandonSession({
+  initiativeId,
+  sessionId,
+  unsent,
+  onAbandoned,
+}: {
+  initiativeId: string;
+  sessionId: string;
+  unsent: boolean;
+  onAbandoned: () => void;
+}) {
   const { t } = useI18n();
+  const confirmText = useSessionConfirm();
   return (
     <ConfirmedButton
       id={`abandon-session-${sessionId}`}
       label={t('questioning.abandon')}
-      question={t('questioning.abandonConfirm')}
+      question={confirmText('questioning.abandonConfirm', unsent)}
       onConfirm={async () => {
         await api.abandonQuestioningSession(initiativeId, sessionId);
         onAbandoned();
@@ -259,6 +292,8 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
   const { session, endedSessionId, error, update, reload } = state;
   const initiativeId = initiative.id;
   const [sendError, setSendError] = useState<UiError | null>(null);
+  /** Tour où des réponses sont saisies sans être envoyées, par sa clé. */
+  const [typedTurn, setTypedTurn] = useState<string | null>(null);
 
   // La séance vient de se conclure, ou d'être abandonnée : la voici terminée (AO41, AO44). Adresse sans séance ouverte,
   // ou celle d'un autre thème : l'écran suit la séance (AO34).
@@ -291,6 +326,9 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
 
   const step = session ? questioningStep(session.turns) : null;
   const current = session?.turns.at(-1);
+  const answering = step === 'answering' || step === 'concludeOnly';
+  const turnKey = `${sessionId}:${current?.number}`;
+  const unsent = answering && typedTurn === turnKey;
   // Droits lus avec la séance : une initiative archivée ailleurs, panneau ouvert, se voit à la relecture suivante (AO43).
   const writable = canConduct(initiative) && (session?.writable ?? true);
   return (
@@ -309,16 +347,17 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
         <StoppedTurn
           turn={current}
           writable={writable}
-          onResend={() => send((id) => api.resendQuestioningTurn(initiativeId, id, { locale }))}
+          onResend={(conclude) => send((id) => api.resendQuestioningTurn(initiativeId, id, { locale, conclude }))}
         />
       )}
       {/* Refusé faute de droits : le texte de lecture seule l'explique déjà. */}
       {writable && <ErrorMessage error={sendError} />}
-      {session && current && (step === 'answering' || step === 'concludeOnly') && (
+      {session && current && answering && (
         <CurrentTurn
-          key={`${session.id}:${current.number}`}
+          key={turnKey}
           turn={current}
           writable={writable}
+          onTyped={(typed) => setTypedTurn(typed ? turnKey : null)}
           onSend={
             step === 'answering'
               ? (answers) => send((id) => api.sendQuestioningAnswers(initiativeId, id, { turn: current.number, answers, locale }))
@@ -328,9 +367,9 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
         />
       )}
       {session && (
-        <div className="questioning-actions">
-          <AbandonSession initiativeId={initiativeId} sessionId={session.id} onAbandoned={() => update(null)} />
-          <EraseSession initiativeId={initiativeId} theme={theme} sessionId={session.id} onErased={() => update(null)} />
+        <div className="button-row">
+          <AbandonSession initiativeId={initiativeId} sessionId={session.id} unsent={unsent} onAbandoned={() => update(null)} />
+          <EraseSession initiativeId={initiativeId} theme={theme} sessionId={session.id} unsent={unsent} onErased={() => update(null)} />
         </div>
       )}
     </>
@@ -386,7 +425,7 @@ function EndedSession({ data, theme, babok, myId, sessionId }: PanelProps & { se
       )}
       {session?.status === 'abandoned' && <p>{t('questioning.abandoned')}</p>}
       {session && !open && (
-        <div className="questioning-actions">
+        <div className="button-row">
           <EraseSession initiativeId={initiativeId} theme={theme} sessionId={sessionId} />
         </div>
       )}
@@ -507,7 +546,7 @@ function PastTurn({ turn }: { turn: QuestioningTurnDto }) {
   const { t } = useI18n();
   return (
     <section className="questioning-past">
-      <h3>{t('questioning.round', { n: turn.number })}</h3>
+      <h3>{t('questioning.round', { n: turn.number, max: MAX_QUESTIONING_TURNS })}</h3>
       {turn.questions?.map((question, index) => {
         const answer = turn.answers?.[index];
         return (
@@ -524,13 +563,26 @@ function PastTurn({ turn }: { turn: QuestioningTurnDto }) {
 }
 
 /**
- * Tour ou conclusion qui n'a pas abouti, avec sa raison, et « Renvoyer » (AO42). Un tour
+ * Tour ou conclusion qui n'a pas abouti, avec sa raison, et « Renvoyer » ; pour un tour,
+ * aussi « Conclure maintenant », sur les réponses déjà données (AO42). Un tour
  * annulé, ses droits perdus, le dit une fois la séance redevenue utilisable ; en
  * lecture seule (`writable` faux), le panneau l'explique déjà (AO43).
  */
-function StoppedTurn({ turn, writable, onResend }: { turn: QuestioningTurnDto; writable: boolean; onResend: () => Promise<boolean> }) {
+function StoppedTurn({
+  turn,
+  writable,
+  onResend,
+}: {
+  turn: QuestioningTurnDto;
+  writable: boolean;
+  onResend: (conclude: boolean) => Promise<boolean>;
+}) {
   const { t } = useI18n();
   const [sending, setSending] = useState(false);
+  const resend = (conclude: boolean) => {
+    setSending(true);
+    void onResend(conclude).finally(() => setSending(false));
+  };
   const accessLost = turn.cancellationReason === 'accessLost';
   const reason = turn.failureReason
     ? t(`assistantFailure.${turn.failureReason}`)
@@ -543,18 +595,15 @@ function StoppedTurn({ turn, writable, onResend }: { turn: QuestioningTurnDto; w
         </p>
       )}
       {writable && (
-        <div className="questioning-actions">
-          <button
-            type="button"
-            className="primary"
-            disabled={sending}
-            onClick={() => {
-              setSending(true);
-              void onResend().finally(() => setSending(false));
-            }}
-          >
+        <div className="button-row">
+          <button type="button" className="primary" disabled={sending} onClick={() => resend(false)}>
             {t('questioning.resend')}
           </button>
+          {concludesInstead(turn) && (
+            <button type="button" className="ghost" disabled={sending} onClick={() => resend(true)}>
+              {t('questioning.concludeNow')}
+            </button>
+          )}
         </div>
       )}
     </>
@@ -569,11 +618,14 @@ function StoppedTurn({ turn, writable, onResend }: { turn: QuestioningTurnDto; w
 function CurrentTurn({
   turn,
   writable,
+  onTyped,
   onSend,
   onConclude,
 }: {
   turn: QuestioningTurnDto;
   writable: boolean;
+  /** À chaque saisie : vrai si une réponse au moins n'est pas vide. */
+  onTyped: (typed: boolean) => void;
   onSend: ((answers: string[]) => Promise<boolean>) | null;
   /** « Conclure maintenant », à tout tour : les réponses partent avec la demande. */
   onConclude: (answers: string[]) => Promise<boolean>;
@@ -582,6 +634,11 @@ function CurrentTurn({
   const questions = turn.questions ?? [];
   const [answers, setAnswers] = useState(() => questions.map(() => ''));
   const [sending, setSending] = useState(false);
+  function typeAnswer(index: number, text: string) {
+    const typed = answers.map((answer, i) => (i === index ? text : answer));
+    setAnswers(typed);
+    onTyped(typed.some((answer) => answer.trim() !== ''));
+  }
   async function deliver(to: (answers: string[]) => Promise<boolean>) {
     setSending(true);
     try {
@@ -594,7 +651,7 @@ function CurrentTurn({
   const submit = useUnsavedForm(tracked, () => deliver(onSend ?? onConclude));
   return (
     <form className="questioning-turn" onSubmit={submit}>
-      <h3>{t('questioning.round', { n: turn.number })}</h3>
+      <h3>{t('questioning.round', { n: turn.number, max: MAX_QUESTIONING_TURNS })}</h3>
       {questions.map((question, index) =>
         writable ? (
           <label key={index}>
@@ -605,7 +662,7 @@ function CurrentTurn({
               maxLength={MAX_ANSWER_LENGTH}
               placeholder={t('questioning.yourAnswer')}
               value={answers[index]}
-              onChange={(e) => setAnswers(answers.map((answer, i) => (i === index ? e.target.value : answer)))}
+              onChange={(e) => typeAnswer(index, e.target.value)}
             />
           </label>
         ) : (
@@ -613,7 +670,7 @@ function CurrentTurn({
         ),
       )}
       {writable && (
-        <div className="questioning-actions">
+        <div className="button-row">
           <button type="submit" className="primary" disabled={sending}>
             {t(onSend ? 'questioning.sendAnswers' : 'questioning.concludeNow')}
           </button>

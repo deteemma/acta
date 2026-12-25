@@ -9,7 +9,7 @@ import type {
   PageAssistantUsage,
   RequirementAssistantUsage,
 } from './assistant-requests.js';
-import { type Locale, type MessageKey, translate } from './i18n.js';
+import { colon, type Locale, type MessageKey, translate } from './i18n.js';
 import type { LinkSide } from './links.js';
 import type { NeedNature } from './needs.js';
 import type { PageNode } from './pages.js';
@@ -541,9 +541,6 @@ function pageBlocks(nodes: readonly PageNode[], indent: number): string[] {
 export function pageReadableText(doc: PageNode | null): string {
   return doc ? pageBlocks(doc.content ?? [], 0).join('\n\n') : '';
 }
-
-/** Deux-points selon la typographie de la langue : « : » en français, « : » collé en anglais. */
-const colon = (locale: Locale) => (locale === 'fr' ? ' : ' : ': ');
 
 /** Corps de `POST /v1/runs` (AS27, AS36 bis), dans la langue d'ACTA de l'auteur (AS28). */
 export interface HermesRunRequest {
