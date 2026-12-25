@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** done (validé par la responsable fonctionnelle le 25.12.2026)
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026 ; version 1.9.1 déployée le même jour)
 
 ## Règles tranchées par la responsable fonctionnelle
 
