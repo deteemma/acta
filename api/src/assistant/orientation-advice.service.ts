@@ -4,8 +4,9 @@ import { sql } from 'kysely';
 import { AppConfig } from '../config/app-config.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { OrientationReadingService } from './orientation-reading.service.js';
+import { rejectedInAdvice } from './rejected-proposals.service.js';
 
-/** L'avis d'orientation tel que le lit un membre de l'initiative (AO16, AO18, AO19, AO26). */
+/** L'avis d'orientation tel que le lit un membre de l'initiative (AO16, AO18, AO19, AO26, AO28). */
 @Injectable()
 export class OrientationAdviceService {
   constructor(
@@ -29,6 +30,7 @@ export class OrientationAdviceService {
       return {
         id: row.id,
         retained: await retainedProposals(tx, row.id),
+        rejected: await rejectedInAdvice(tx, row.id),
         readAt: row.read_at.toISOString(),
         changed: await this.reading.changedIn(tx, initiativeId, row),
         // Tentatives du fichier aujourd'hui ; réglables par l'administrateur au ticket 21 (AO53).

@@ -94,6 +94,13 @@ export const INITIATIVE_PERMISSIONS = {
    */
   viewOrientationAdvice: 'reader',
   /**
+   * Écarter une proposition de l'avis d'orientation, ou revenir sur ce choix
+   * (AO28, AO29, AO57) : le droit de créer l'élément à la main, propriétaire ou
+   * contributeur quelle que soit la sorte (canRejectProposal), sur une initiative
+   * non archivée ; jamais un lecteur (migration 0063).
+   */
+  rejectProposal: 'contributor',
+  /**
    * Lancer et poursuivre sa séance de questionnement (AO34, AO57) : propriétaire ou
    * contributeur, initiative non archivée ; il faut aussi un compte actif (vérifié par la RLS).
    */

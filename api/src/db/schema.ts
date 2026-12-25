@@ -394,6 +394,21 @@ export interface OrientationRetainedProposalTable {
   retained_at: Generated<Date>;
 }
 
+/**
+ * Proposition écartée d'un avis d'orientation (migration 0063, AO28, AO31) :
+ * gardée quand l'avis est remplacé, effacée par « Revenir sur ce choix ».
+ */
+export interface OrientationRejectedProposalTable {
+  advice_id: string;
+  proposal_index: number;
+  initiative_id: string;
+  kind: ProposalKind;
+  title: string;
+  guide_version: string;
+  rejected_by: Generated<string>;
+  rejected_at: Generated<Date>;
+}
+
 /** Passage de nuit commencé (migration 0058, AO7) ; `night` au format AAAA-MM-JJ. */
 export interface OrientationNightTable {
   night: ColumnType<Date, string, never>;
@@ -736,6 +751,7 @@ export interface Database {
   orientation_job: OrientationJobTable;
   orientation_night: OrientationNightTable;
   orientation_retained_proposal: OrientationRetainedProposalTable;
+  orientation_rejected_proposal: OrientationRejectedProposalTable;
   owner_designation: OwnerDesignationTable;
   questioning_session: QuestioningSessionTable;
   questioning_turn: QuestioningTurnTable;

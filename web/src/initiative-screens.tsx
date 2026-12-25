@@ -270,7 +270,7 @@ export function InitiativeDataScreen({
           ) : screen.tab === 'tasks' ? (
             <DashboardTasks initiativeId={initiativeId} babok={babok} actionsVersion={actionsVersion} />
           ) : (
-            <SuggestedTab data={data} babok={babok} onActionCreated={onActionCreated} />
+            <SuggestedTab data={data} babok={babok} myId={myId} onActionCreated={onActionCreated} />
           )}
         </DataScreen>
       );

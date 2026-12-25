@@ -6,6 +6,7 @@
 import {
   type AssistantProposal,
   type BabokDto,
+  canRejectProposal,
   canRetainProposal,
   findBabokElement,
   type InitiativeDto,
@@ -13,7 +14,11 @@ import {
   orientationReadLabel,
   pendingCitation,
   type ProposalKind,
+  type ProposalChoice,
   proposalPrefill,
+  rejectedProposalLabel,
+  rejectRefusal,
+  retainRefusal,
   type Screen,
   suggestedActionText,
   themeName,
@@ -24,7 +29,7 @@ import { BabokPreview } from './actions';
 import { api } from './api';
 import { isOrientationOffered } from './auth';
 import { useDialogs } from './dialogs';
-import { toUiError, type UiError } from './errors';
+import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import type { InitiativeData } from './initiative-tree';
 import { QuestioningButton, useQuestioningSession } from './questioning-session';
@@ -67,14 +72,20 @@ export function OrientationAdvice({
   advice,
   data,
   babok,
+  myId,
   onRetained,
+  onRejectionChanged,
   children,
 }: {
   advice: OrientationAdviceDto;
   data: InitiativeData;
   babok: BabokDto;
+  /** Pour la marque « Écartée par vous » (AO28). */
+  myId: string | null;
   /** Une proposition vient d'être retenue : l'avis se relit (AO26). */
   onRetained: () => void;
+  /** Une proposition vient d'être écartée, ou l'on est revenu sur ce choix : l'avis se relit (AO28). */
+  onRejectionChanged: () => void;
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -153,7 +164,9 @@ export function OrientationAdvice({
                     advice={advice}
                     data={data}
                     babok={babok}
+                    myId={myId}
                     onRetained={onRetained}
+                    onRejectionChanged={onRejectionChanged}
                   />
                 </li>
               ))}
@@ -181,8 +194,10 @@ export function DesignatedThemeReminder({ advice }: { advice: OrientationAdviceD
 
 /**
  * Proposition en carte (AO21) : sorte, titre, texte, champs remplis et
- * justification, un champ vide ne s'affiche pas (AO24) ; puis « Retenir », ou
- * « Retenue » et l'élément créé (AO26).
+ * justification, un champ vide ne s'affiche pas (AO24) ; puis « Retenir » et
+ * « Écarter » ; ou « Retenue » et l'élément créé (AO26) ; ou, la carte grisée,
+ * « Écartée par… » et « Revenir sur ce choix » (AO28). Une proposition écartée
+ * ne se retient qu'après être revenu sur ce choix.
  */
 function ProposalCard({
   proposal,
@@ -190,21 +205,47 @@ function ProposalCard({
   advice,
   data,
   babok,
+  myId,
   onRetained,
+  onRejectionChanged,
 }: {
   proposal: AssistantProposal;
   index: number;
   advice: OrientationAdviceDto;
   data: InitiativeData;
   babok: BabokDto;
+  myId: string | null;
   onRetained: () => void;
+  onRejectionChanged: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { open } = useDialogs();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<UiError | null>(null);
   const fields = useProposalFields(proposal, advice, data, babok).filter((field) => field.value);
   const retained = advice.retained.find((r) => r.index === index);
+  const rejected = advice.rejected.find((r) => r.index === index);
   const { initiative } = data;
-  const retainable = !retained && canRetainProposal(initiative.myRole, proposal.kind, { archived: initiative.archivedAt != null });
+  const archived = initiative.archivedAt != null;
+  const choice: ProposalChoice = retained ? 'retained' : rejected ? 'rejected' : null;
+  const retainable = retainRefusal(choice) === null && canRetainProposal(initiative.myRole, proposal.kind, { archived });
+  // Même droit que pour retenir (AO29) ; « Revenir sur ce choix » aussi.
+  const rejectable = rejectRefusal(choice) === null && canRejectProposal(initiative.myRole, proposal.kind, { archived });
+
+  function choose(call: (id: string, adviceId: string, index: number) => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    call(initiative.id, advice.id, index).then(
+      () => {
+        setBusy(false);
+        onRejectionChanged();
+      },
+      (e: unknown) => {
+        setBusy(false);
+        setError(toUiError(e));
+      },
+    );
+  }
 
   function retain() {
     const prefilled = proposalPrefill(proposal, advice.retained, {
@@ -227,7 +268,7 @@ function ProposalCard({
   }
 
   return (
-    <article className="orientation-proposal">
+    <article className={rejected ? 'orientation-proposal is-rejected' : 'orientation-proposal'}>
       <header>
         <span className="badge">{t(`proposalKind.${proposal.kind}`)}</span> <strong>{proposal.title}</strong>
       </header>
@@ -247,8 +288,18 @@ function ProposalCard({
           <em>{t('proposal.why')}</em> {proposal.justification}
         </p>
       )}
-      {!retained && pendingCitation(proposal, advice.retained) && <p className="orientation-why">{t('proposal.citesPending')}</p>}
-      {retained ? (
+      {!retained && !rejected && pendingCitation(proposal, advice.retained) && <p className="orientation-why">{t('proposal.citesPending')}</p>}
+      <ErrorMessage error={error} />
+      {rejected ? (
+        <p className="orientation-retained">
+          <span>{rejectedProposalLabel(locale, rejected, myId ?? '', new Date())}</span>
+          {rejectable && (
+            <button type="button" className="link" disabled={busy} onClick={() => choose(api.undoRejectProposal)}>
+              {t('proposal.undoReject')}
+            </button>
+          )}
+        </p>
+      ) : retained ? (
         <p className="orientation-retained">
           <span className="badge">{t('proposal.retained')}</span>{' '}
           {retained.element ? (
@@ -258,11 +309,18 @@ function ProposalCard({
           )}
         </p>
       ) : (
-        retainable && (
+        (retainable || rejectable) && (
           <div className="questioning-actions">
-            <button type="button" onClick={retain}>
-              {t('proposal.retain')}
-            </button>
+            {retainable && (
+              <button type="button" disabled={busy} onClick={retain}>
+                {t('proposal.retain')}
+              </button>
+            )}
+            {rejectable && (
+              <button type="button" disabled={busy} onClick={() => choose(api.rejectProposal)}>
+                {t('proposal.reject')}
+              </button>
+            )}
           </div>
         )
       )}

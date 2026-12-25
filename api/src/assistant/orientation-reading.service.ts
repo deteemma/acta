@@ -7,12 +7,14 @@ import {
   type ProposalReading,
   type ReadElement,
   readElements,
+  type RejectedProposal,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { BabokService } from '../babok/babok.service.js';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
 import { AssistantContextService } from './assistant-context.service.js';
+import { initiativeRejectedProposals } from './rejected-proposals.service.js';
 import { readThemes } from './theme-reading.js';
 
 /** Ce que l'avis d'orientation lit d'une initiative. */
@@ -25,6 +27,8 @@ export interface OrientationReading {
   reading: ProposalReading;
   /** Empreintes des éléments lus (AO8). */
   elements: ReadElement[];
+  /** Liste des écartées de l'initiative, à ne pas reproposer (AO13, AO31). */
+  rejected: RejectedProposal[];
 }
 
 /**
@@ -93,6 +97,7 @@ export class OrientationReadingService {
           requirements,
         },
         elements: readElements(context),
+        rejected: await initiativeRejectedProposals(tx, initiativeId),
       };
     });
   }

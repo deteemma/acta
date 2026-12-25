@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
-import { type OrientationAttemptPolicy, type OrientationFailureReason, type ProposalReading, type ReadElement } from '@app/shared';
+import { type OrientationAttemptPolicy, type OrientationFailureReason, type ProposalReading, type ReadElement, type RejectedProposal } from '@app/shared';
 import { type ChatRequest, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
 import type { NewOrientationAdvice, OrientationJob, OrientationQueue } from './orientation-queue.service.js';
 import type { OrientationReading } from './orientation-reading.service.js';
@@ -92,6 +92,7 @@ class FakeReader implements OrientationReader {
   readonly broken = new Set<string>();
   readonly reads: string[] = [];
   locale: 'fr' | 'en' = 'fr';
+  rejected: RejectedProposal[] = [];
   async changedInitiatives() {
     return this.changed;
   }
@@ -99,7 +100,7 @@ class FakeReader implements OrientationReader {
     this.reads.push(initiativeId);
     if (this.broken.has(initiativeId)) throw new Error('lecture impossible');
     if (this.gone.has(initiativeId)) return null;
-    return { locale: this.locale, text: `Données de ${initiativeId}`, reading: READING, elements: ELEMENTS };
+    return { locale: this.locale, text: `Données de ${initiativeId}`, reading: READING, elements: ELEMENTS, rejected: this.rejected };
   }
 }
 
@@ -248,6 +249,12 @@ describe('appel du modèle (AO1 à AO3, AO13, AO14)', () => {
     assert.match(request.messages[0]!.content, /Les huit thèmes du Parcours/);
     assert.match(request.messages[1]!.content, /Données de A/);
     assert.match(request.messages[1]!.content, /anglais/);
+  });
+
+  test('la liste des propositions écartées de l’initiative est envoyée (AO13, AO31)', async () => {
+    reader.rejected = [{ kind: 'risk', title: 'Amende' }];
+    await tick('02:00');
+    assert.match(ollama.calls[0]!.request.messages[1]!.content, /ne les reproposez pas\.\n- Risque : Amende/);
   });
 });
 

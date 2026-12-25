@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import type { AssistantProposal, ProposalKind, ProposalOrigin, ProposalRefusal } from '@app/shared';
+import { Injectable } from '@nestjs/common';
+import { type AssistantProposal, type ProposalKind, type ProposalOrigin, retainRefusal } from '@app/shared';
 import type { Tx } from '../db/database.service.js';
 import { isUniqueViolation } from '../db/pg-errors.js';
+import { lockedProposalChoice, proposalRefusal } from './proposal-choice.js';
 
 /** Proposition en train d'être retenue : sa version du guide, à poser sur l'élément, puis la trace à écrire. */
 export interface RetainingProposal {
@@ -9,11 +10,6 @@ export interface RetainingProposal {
   /** Une fois l'élément inséré, dans la même transaction (la base le vérifie à la fin, migration 0060). */
   record: (elementId: string) => Promise<void>;
 }
-
-const proposalRefusal = (refusal: ProposalRefusal) =>
-  refusal === 'proposalAlreadyRetained'
-    ? new ConflictException({ statusCode: 409, refusal })
-    : new BadRequestException({ statusCode: 400, refusal });
 
 /**
  * Retenir une proposition de l'avis d'orientation (AO26, AO27) : l'élément est
@@ -32,6 +28,7 @@ export class RetainedProposalsService {
   ): Promise<RetainingProposal | null> {
     if (!origin) return null;
     if (!kind) throw proposalRefusal('proposalNotOffered');
+    const choice = await lockedProposalChoice(tx, origin);
     const advice = await tx
       .selectFrom('orientation_advice')
       .select(['guide_version', 'proposals'])
@@ -40,13 +37,9 @@ export class RetainedProposalsService {
       .executeTakeFirst();
     const proposal: AssistantProposal | undefined = advice?.proposals[origin.index];
     if (!advice || proposal?.kind !== kind) throw proposalRefusal('proposalNotOffered');
-    const retained = await tx
-      .selectFrom('orientation_retained_proposal')
-      .select('element_id')
-      .where('advice_id', '=', origin.adviceId)
-      .where('proposal_index', '=', origin.index)
-      .executeTakeFirst();
-    if (retained) throw proposalRefusal('proposalAlreadyRetained');
+    // Déjà retenue, ou écartée, peut-être par un autre membre pendant que le formulaire était ouvert.
+    const refusal = retainRefusal(choice);
+    if (refusal) throw proposalRefusal(refusal);
     const guideVersion = advice.guide_version;
     return {
       guideVersion,

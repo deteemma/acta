@@ -14,6 +14,7 @@ import {
   orientationRequest,
   orientationThemesText,
   parseOrientationAnswer,
+  rejectedProposalLabel,
 } from './orientation-advice.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { themeContents } from './themes.js';
@@ -130,6 +131,24 @@ describe('ce qui est demandé au modèle (AO13 à AO15)', () => {
     assert.match(messages[1]!.content, /^<donnees>\nDONNÉES LUES\n<\/donnees>\n\n[^]*objet JSON/);
   });
 
+  test('la liste des propositions écartées suit les données, avec la consigne de ne pas les reproposer (AO13, AO31)', () => {
+    const rejected = [
+      { kind: 'risk', title: 'Amende' },
+      { kind: 'stakeholder', title: 'Service juridique' },
+      // Écartée de nouveau dans un avis suivant : une seule fois dans la liste.
+      { kind: 'risk', title: 'amende' },
+    ] as const;
+    const user = orientationRequest({ locale: 'en', guide: 'GUIDE', data: 'DONNÉES LUES', reading: READING, rejected }).messages[1]!.content;
+    assert.match(
+      user,
+      /^<donnees>\nDONNÉES LUES\n<\/donnees>\n\nPropositions écartées par les membres de l'initiative : ne les reproposez pas\.\n- Risque : Amende\n- Partie prenante : Service juridique\n\nRédigez l'avis d'orientation\./,
+    );
+  });
+
+  test('aucune proposition écartée : pas de liste', () => {
+    assert.doesNotMatch(request().messages[1]!.content, /écartées/);
+  });
+
   test('la réponse est demandée dans la langue fixée par ACTA (AO14)', () => {
     assert.match(request('fr').messages[0]!.content, /Répondez en français/);
     assert.match(request('en').messages[0]!.content, /Répondez en anglais/);
@@ -181,6 +200,22 @@ describe('ce qui est demandé au modèle (AO13 à AO15)', () => {
     assert.ok(lines.includes('- 7. Choisir la solution — Tâches BABOK : 7.5, 7.6 — Rien pour l’instant'));
     assert.equal(lines.filter((l) => l.startsWith('- ')).length, 8);
     assert.match(orientationThemesText('en', contents), /2 stakeholders · 1 action/);
+  });
+});
+
+describe('marque d’une proposition écartée (AO28, AO59)', () => {
+  const bruno = { userId: 'bruno', email: 'bruno@exemple.test', displayName: 'Bruno Martin' };
+  const rejection = { index: 0, rejectedBy: bruno, rejectedAt: new Date(2026, 11, 24, 9, 30).toISOString() };
+  test('pour soi, le jour même : « Écartée par vous, aujourd’hui » (ticket 07, point 7)', () => {
+    assert.equal(rejectedProposalLabel('fr', rejection, 'bruno', new Date(2026, 11, 24, 18, 0)), 'Écartée par vous, aujourd’hui');
+    assert.equal(rejectedProposalLabel('en', rejection, 'bruno', new Date(2026, 11, 24, 18, 0)), 'Dismissed by you, today');
+  });
+  test('pour soi, un autre jour : la date', () => {
+    assert.equal(rejectedProposalLabel('fr', rejection, 'bruno', new Date(2026, 11, 26, 8, 0)), 'Écartée par vous, le 24.12.2026');
+  });
+  test('pour les autres : le nom et la date', () => {
+    assert.equal(rejectedProposalLabel('fr', rejection, 'alice', new Date(2026, 11, 24, 18, 0)), 'Écartée par Bruno Martin, le 24.12.2026');
+    assert.equal(rejectedProposalLabel('en', rejection, 'alice', new Date(2026, 11, 24, 18, 0)), 'Dismissed by Bruno Martin on 2026-12-24');
   });
 });
 
