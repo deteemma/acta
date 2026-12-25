@@ -348,7 +348,7 @@ async function unreadTurns(tx: Tx, userId: string): Promise<UnreadTurnDto[]> {
     .selectFrom('questioning_turn as t')
     .innerJoin('questioning_session as s', 's.id', 't.session_id')
     .innerJoin('initiative as i', 'i.id', 't.initiative_id')
-    .select(['t.id', 't.initiative_id', 'i.code', 'i.name', 's.theme', 't.status', 't.failure_reason', 't.created_at'])
+    .select(['t.id', 't.initiative_id', 'i.code', 'i.name', 's.theme', 't.session_id', 's.status as session_status', 't.status', 't.failure_reason', 't.created_at'])
     .where('t.author_id', '=', userId)
     .where('t.status', 'in', [...UNREAD_STATUSES])
     .where('t.opened_at', 'is', null)
@@ -361,6 +361,7 @@ async function unreadTurns(tx: Tx, userId: string): Promise<UnreadTurnDto[]> {
             id: row.id,
             initiative: { id: row.initiative_id, code: row.code, name: row.name },
             theme: row.theme,
+            ...(row.session_status !== 'open' && { endedSessionId: row.session_id }),
             status: row.status,
             failureReason: row.failure_reason,
             createdAt: row.created_at.toISOString(),

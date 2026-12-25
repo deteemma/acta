@@ -3,23 +3,25 @@ import {
   applicableTimeoutMinutes,
   type AssistantSettings,
   exceedsDataLimit,
+  parseConclusion,
   parseTurnAnswer,
+  questioningConclusionRequest,
   type QuestioningFailureReason,
   questioningTurnRequest,
   sessionGuideText,
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
-import { directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
+import { type ChatRequest, directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { QUESTIONING_GUIDE } from './questioning-guide.js';
 import { DatabaseQuestioningQueue, type PendingTurn, type QuestioningQueue } from './questioning-queue.service.js';
-import { QuestioningReadingService } from './questioning-reading.service.js';
+import { type QuestioningData, QuestioningReadingService } from './questioning-reading.service.js';
 
 /** Lecture des données avec les droits de l'auteur (AO37). */
 export type QuestioningReader = Pick<QuestioningReadingService, 'read'>;
 
 /**
- * Tours des séances de questionnement (AO36 à AO40, ADR-0035), chacun par un appel
+ * Tours et conclusions des séances de questionnement (AO36 à AO40, AO44, ADR-0035), par appel
  * direct à Ollama, en mode Rapide. AssistantWorker choisit quand un tour passe,
  * dans la file commune avec les demandes ; l'appel dure plusieurs minutes, et le
  * passage du traitement de fond ne l'attend pas.
@@ -77,7 +79,7 @@ export class QuestioningWorker {
       const timeoutMinutes = applicableTimeoutMinutes('quick', settings);
       if (!(await this.queue.markRunning(turn.id, { readAt, timeoutMinutes, guideVersion: QUESTIONING_GUIDE.version }))) return 'ended';
       this.running.add(turn.id);
-      void this.produce(url, turn, { model, contextLength, data: read.text, timeoutMinutes });
+      void this.produce(url, turn, { model, contextLength, read, timeoutMinutes });
       return 'started';
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
@@ -90,27 +92,42 @@ export class QuestioningWorker {
     }
   }
 
-  /** Attend la réponse, revérifie les droits de l'auteur (AO43) et garde les questions. */
+  /**
+   * Attend la réponse, revérifie les droits de l'auteur (AO43) et garde les questions
+   * ou la conclusion. Si l'assistant décide de conclure (AO36), un second appel la
+   * demande aussitôt, à la même place de la file et dans le même délai.
+   */
   private async produce(
     url: string,
     turn: PendingTurn,
-    call: { model: string; contextLength: number | null; data: string; timeoutMinutes: number },
+    call: { model: string; contextLength: number | null; read: QuestioningData; timeoutMinutes: number },
   ): Promise<void> {
-    const { model, contextLength, data } = call;
+    const { model, contextLength, read } = call;
     const signal = AbortSignal.timeout(call.timeoutMinutes * 60_000);
+    const ask = ({ messages, format }: Pick<ChatRequest, 'messages' | 'format'>) =>
+      this.ollama.chat(url, { model, messages, format, contextLength, signal });
     try {
-      const { messages, format } = questioningTurnRequest({
+      const conversation = {
         locale: turn.locale,
         guide: sessionGuideText(QUESTIONING_GUIDE, turn.theme),
         theme: turn.theme,
-        data,
+        data: read.text,
+        notes: read.notes,
         history: turn.history,
-      });
-      const questions = parseTurnAnswer(await this.ollama.chat(url, { model, messages, format, contextLength, signal }));
+      };
+      const questions = turn.kind === 'conclusion' ? 'conclude' : parseTurnAnswer(await ask(questioningTurnRequest(conversation)));
+      const conclusion =
+        questions === 'conclude'
+          ? parseConclusion(
+              await ask(questioningConclusionRequest({ ...conversation, excluded: read.excluded, reading: read.reading })),
+              read.reading,
+            )
+          : null;
       const access = await this.queue.authorAccess(turn.authorId, turn.initiativeId);
       if (access !== 'ok') await this.queue.cancel(turn.id, access);
-      else if (!questions) await this.fail(turn, 'noAnswer', 'réponse inexploitable');
-      else await this.queue.answer(turn.id, questions);
+      else if (conclusion) await this.queue.conclude(turn.id, conclusion, turn.kind === 'conclusion' ? 'author' : 'assistant');
+      else if (questions && questions !== 'conclude') await this.queue.answer(turn.id, questions);
+      else await this.fail(turn, 'noAnswer', 'réponse inexploitable');
     } catch (error) {
       await this.fail(turn, directCallFailure(error, signal), error).catch((e: unknown) =>
         this.logger.error(`tour de séance ${turn.id} : ${describe(e)}`),

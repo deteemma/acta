@@ -3,8 +3,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { AssistantContext } from './assistant-context.js';
+import type { ProposalReading } from './assistant-proposals.js';
 import {
+  concludeSessionSchema,
+  type ConclusionExclusions,
+  parseConclusion,
   parseTurnAnswer,
+  questioningConclusionRequest,
   questioningDataText,
   questioningStep,
   type QuestioningTurnDto,
@@ -198,8 +203,8 @@ describe('ce qui est envoyé à chaque tour (AO38, AO39)', () => {
     { questions: ['Qui décide ?', 'Quel délai ?'], answers: ['La direction', null] },
     { questions: ['Quel budget ?'], answers: ['500 CHF'] },
   ];
-  const request = (turns: typeof history, locale: 'fr' | 'en' = 'fr') =>
-    questioningTurnRequest({ locale, guide: 'GUIDE DU THÈME', theme: 3, data: 'DONNÉES LUES', history: turns });
+  const request = (turns: typeof history, locale: 'fr' | 'en' = 'fr', notes: string[] = []) =>
+    questioningTurnRequest({ locale, guide: 'GUIDE DU THÈME', theme: 3, data: 'DONNÉES LUES', notes, history: turns });
 
   test('premier tour : le guide en instructions, puis les données, les notes et le thème', () => {
     const { messages } = request([]);
@@ -211,6 +216,15 @@ describe('ce qui est envoyé à chaque tour (AO38, AO39)', () => {
     assert.match(user, /Thème de la séance : 3 — Recueillir l’information/);
     assert.match(user, /tour 1/);
     assert.ok(user.indexOf('DONNÉES LUES') < user.indexOf('Notes de vos séances'));
+  });
+
+  test('toutes les notes des séances précédentes, dans l’ordre, avant le thème et l’historique (AO47)', () => {
+    const opening = request(history, 'fr', ['Première note', 'Seconde note\nsur deux lignes']).messages[1]!.content;
+    const order = ['DONNÉES LUES', 'Notes de vos séances précédentes avec ce BA sur cette initiative', 'Première note', 'Seconde note\nsur deux lignes', 'Thème de la séance'];
+    const positions = order.map((text) => opening.indexOf(text));
+    assert.ok(positions[0]! >= 0);
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+    assert.doesNotMatch(opening, /aucune/);
   });
 
   test('tours suivants : l’historique dans l’ordre, puis les dernières réponses', () => {
@@ -235,17 +249,102 @@ describe('ce qui est envoyé à chaque tour (AO38, AO39)', () => {
     assert.match(request(history, 'en').messages.at(-1)!.content, /anglais/);
   });
 
-  test('réponse imposée : de 1 à 3 questions, sans conclusion ni proposition (AO22, AO36)', () => {
+  test('réponse imposée : 3 questions au plus, ou conclure ; aucune proposition (AO22, AO36)', () => {
     assert.deepEqual(request([]).format, {
       type: 'object',
-      properties: { questions: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 3 } },
-      required: ['questions'],
+      properties: { questions: { type: 'array', items: { type: 'string' }, maxItems: 3 }, conclude: { type: 'boolean' } },
+      required: ['questions', 'conclude'],
     });
+  });
+});
+
+const READING: ProposalReading = {
+  taskIds: ['3.1', '4.2'],
+  techniqueIds: ['10.25'],
+  suggestedActions: [{ rule: 'R1', key: 'R1', taskId: '3.1', techniqueId: null }] as unknown as ProposalReading['suggestedActions'],
+  stakeholders: [{ id: 's1', name: 'Hélène Martin' }],
+  needs: [],
+  requirements: [],
+};
+
+describe('ce qui est envoyé pour la conclusion (AO38, AO44)', () => {
+  const history = [{ questions: ['Qui décide ?'], answers: ['La direction'] }];
+  const common = { locale: 'fr', guide: 'GUIDE', theme: 3, data: 'DONNÉES', notes: ['Ma note'], history } as const;
+  const conclusion = (excluded: Partial<ConclusionExclusions> = {}) =>
+    questioningConclusionRequest({
+      ...common,
+      excluded: { advice: [], rejectedInInitiative: [], rejectedByAuthor: [], ...excluded },
+      reading: READING,
+    });
+
+  test('celui d’un tour : même guide, mêmes données, mêmes notes, même historique, puis les dernières réponses', () => {
+    const { messages } = conclusion();
+    assert.deepEqual(messages.slice(0, -1), questioningTurnRequest(common).messages.slice(0, -1));
+    const last = messages.at(-1)!.content;
+    assert.match(last, /Qui décide \?\n\s*Réponse : La direction/);
+    assert.match(last, /Concluez la séance/);
+    assert.doesNotMatch(last, /Posez les questions/);
+  });
+
+  test('puis les propositions de l’avis en cours et leur état, les écartées de l’initiative et celles du BA, à ne pas reproposer', () => {
+    const last = conclusion({
+      advice: [
+        { kind: 'risk', title: 'Amende', choice: 'retained' },
+        { kind: 'need', title: 'Conformité', choice: 'rejected' },
+        { kind: 'action', title: 'Atelier', choice: null },
+      ],
+      rejectedInInitiative: [{ kind: 'need', title: 'Conformité' }],
+      rejectedByAuthor: [
+        { kind: 'question', title: 'Quel budget ?' },
+        { kind: 'question', title: 'quel budget ?' },
+      ],
+    }).messages.at(-1)!.content;
+    assert.match(last, /avis d'orientation en cours : ne les reproposez pas\.\n- Risque : Amende \(retenue\)\n- Besoin : Conformité \(écartée\)\n- Action : Atelier \(en attente\)\n\n/);
+    assert.match(last, /écartées par les membres de l'initiative : ne les reproposez pas\.\n- Besoin : Conformité\n\n/);
+    assert.match(last, /écartées par ce BA dans ses séances : ne les reproposez pas\.\n- Question : Quel budget \?\n\n/);
+  });
+
+  test('sans avis ni proposition écartée, aucune liste', () => {
+    assert.doesNotMatch(conclusion().messages.at(-1)!.content, /reproposez/);
+  });
+
+  test('réponse structurée : synthèse, propositions par sorte et note de séance (ticket 12)', () => {
+    const format = conclusion().format as { required: string[]; properties: { proposals: { items: { anyOf: unknown[] } } } };
+    assert.deepEqual(format.required, ['synthesis', 'proposals', 'session_note']);
+    assert.equal(format.properties.proposals.items.anyOf.length, 6);
+  });
+});
+
+describe('conclusion lue dans la réponse (AO23, AO24, AO44, AO46)', () => {
+  const answer = (change: object = {}) =>
+    JSON.stringify({ synthesis: ' Vous avez précisé qui décide. ', proposals: [], session_note: ' Délai à confirmer. ', ...change });
+
+  test('synthèse, note et propositions nettoyées comme celles d’un avis', () => {
+    const proposals = [
+      { kind: 'action', title: 'Déjà suggérée', text: 'T', justification: 'J', babok_task: '3.1' },
+      { kind: 'question', title: 'Quel délai ?', text: 'T', justification: 'J', questioned_stakeholders: ['hélène martin', 'Inconnu'] },
+      { kind: 'epic', title: 'Hors des six sortes' },
+    ];
+    assert.deepEqual(parseConclusion(answer({ proposals }), READING), {
+      synthesis: 'Vous avez précisé qui décide.',
+      proposals: [{ kind: 'question', title: 'Quel délai ?', text: 'T', justification: 'J', stakeholderIds: ['s1'] }],
+      note: 'Délai à confirmer.',
+    });
+  });
+
+  test('note vide : aucune note à garder', () => {
+    assert.equal(parseConclusion(answer({ session_note: ' ' }), READING)?.note, null);
+  });
+
+  test('sans synthèse, sans liste de propositions, ou d’une autre forme : inexploitable', () => {
+    const unusable = [answer({ synthesis: '' }), answer({ proposals: 'x' }), '{"synthesis": "Coup', '[]', '{"questions": ["A ?"], "conclude": false}'];
+    for (const text of unusable) assert.equal(parseConclusion(text, READING), null, text);
   });
 });
 
 describe('où en est la séance (AO35, AO36)', () => {
   const turn = (number: number, change: Partial<QuestioningTurnDto> = {}): QuestioningTurnDto => ({
+    kind: 'turn',
     number,
     status: 'answered',
     questions: ['Qui décide ?'],
@@ -266,6 +365,13 @@ describe('où en est la séance (AO35, AO36)', () => {
 
   test('au 5e tour, seule la conclusion reste proposée', () => {
     assert.equal(questioningStep([...past(4), turn(5)]), 'concludeOnly');
+  });
+
+  test('conclusion en file : on attend ; reçue : la séance est conclue (AO44) ; échouée : arrêtée là', () => {
+    const conclusion = (change: Partial<QuestioningTurnDto> = {}) => turn(6, { kind: 'conclusion', questions: null, ...change });
+    assert.equal(questioningStep([...past(5), conclusion({ status: 'pending' })]), 'waiting');
+    assert.equal(questioningStep([...past(5), conclusion()]), 'concluded');
+    assert.equal(questioningStep([...past(5), conclusion({ status: 'failed', failureReason: 'timeout' })]), 'stopped');
   });
 
   test('tour échoué ou annulé : la séance est arrêtée là', () => {
@@ -299,6 +405,14 @@ describe('saisies du BA (AO36, décision du 21.12.2026)', () => {
     assert.equal(send(['x'], 5).success, false);
   });
 
+  test('« Conclure maintenant » envoie les réponses en cours, à tout tour, 5e compris (AO36)', () => {
+    const conclude = (answers: unknown[], turn: number) => concludeSessionSchema.safeParse({ turn, answers, locale: 'fr' });
+    assert.deepEqual(conclude([' Oui ', ''], 1).data?.answers, ['Oui', null]);
+    assert.equal(conclude(['x'], 5).success, true);
+    assert.equal(conclude(['x'], 6).success, false);
+    assert.equal(conclude(['x'.repeat(2_001)], 5).success, false);
+  });
+
   test('une séance porte sur un thème de 1 à 8, pas « Hors des thèmes » (AO33)', () => {
     const start = (theme: unknown) => startQuestioningSchema.safeParse({ theme, locale: 'en' }).success;
     assert.deepEqual([start(1), start(8), start(0), start(9), start('outside')], [true, true, false, false, false]);
@@ -307,8 +421,12 @@ describe('saisies du BA (AO36, décision du 21.12.2026)', () => {
 
 describe('questions d’un tour (AO36)', () => {
   test('de 1 à 3 questions, dans l’ordre, sans espaces autour', () => {
-    assert.deepEqual(parseTurnAnswer('{"questions": [" Qui décide ? "]}'), ['Qui décide ?']);
+    assert.deepEqual(parseTurnAnswer('{"questions": [" Qui décide ? "], "conclude": false}'), ['Qui décide ?']);
     assert.deepEqual(parseTurnAnswer('{"questions": ["A ?", "B ?", "C ?"]}'), ['A ?', 'B ?', 'C ?']);
+  });
+
+  test('l’assistant peut conclure plus tôt (AO36)', () => {
+    assert.equal(parseTurnAnswer('{"questions": [], "conclude": true}'), 'conclude');
   });
 
   test('réponse inexploitable : aucune question, plus de 3, ou une autre forme', () => {

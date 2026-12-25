@@ -11,6 +11,7 @@ import type {
   AssistantRequestStatus,
   AssistantUsage,
   BackgroundSnapshot,
+  ConclusionDecider,
   InitiativeRole,
   InstallationSetting,
   LinkKind,
@@ -21,6 +22,8 @@ import type {
   PageDoc,
   PageTemplateOrigin,
   QuestioningFailureReason,
+  QuestioningSessionStatus,
+  QuestioningTurnKind,
   ReadElement,
   ReferenceCategory,
   RequirementSnapshot,
@@ -441,8 +444,42 @@ export interface QuestioningSessionTable {
   author_id: ColumnType<string, string, never>;
   /** Thème du Parcours, de 1 à 8. */
   theme: ColumnType<number, number, never>;
-  status: ColumnType<'open' | 'concluded' | 'abandoned', never, never>;
+  /** Conclue par le traitement de fond (migration 0065, AO44). */
+  status: ColumnType<QuestioningSessionStatus, never, 'concluded'>;
   created_at: ColumnType<Date, never, never>;
+}
+
+/** Note d'une séance conclue (migration 0065, AO46 à AO48) : écrite par le traitement de fond, effacée par son auteur. */
+export interface SessionNoteTable {
+  session_id: ColumnType<string, string, never>;
+  initiative_id: ColumnType<string, string, never>;
+  author_id: ColumnType<string, string, never>;
+  text: ColumnType<string, string, never>;
+  created_at: ColumnType<Date, never, never>;
+}
+
+/** Proposition retenue de la conclusion d'une séance (migration 0065, AO26, AO28) : la marque, vue de l'auteur seul. */
+export interface SessionRetainedProposalTable {
+  session_id: string;
+  proposal_index: number;
+  initiative_id: string;
+  author_id: Generated<string>;
+  kind: ProposalKind;
+  guide_version: string;
+  element_id: string;
+  retained_at: Generated<Date>;
+}
+
+/** Proposition écartée de la conclusion d'une séance (migration 0065, AO28, AO32) : effacée par « Revenir sur ce choix ». */
+export interface SessionRejectedProposalTable {
+  session_id: string;
+  proposal_index: number;
+  initiative_id: string;
+  author_id: Generated<string>;
+  kind: ProposalKind;
+  title: string;
+  guide_version: string;
+  rejected_at: Generated<Date>;
 }
 
 /** Tour d'une séance (migration 0059, AO36) : le traitement de fond le fait avancer, son auteur y répond. */
@@ -453,6 +490,12 @@ export interface QuestioningTurnTable {
   initiative_id: ColumnType<string, string, never>;
   author_id: ColumnType<string, string, never>;
   number: ColumnType<number, number, never>;
+  /** Tour, ou conclusion de la séance (migration 0065, AO44). */
+  kind: ColumnType<QuestioningTurnKind, QuestioningTurnKind | undefined, 'conclusion'>;
+  /** Qui a voulu la conclusion (AO36, AO55) ; null pour un tour. */
+  decided_by: ColumnType<ConclusionDecider | null, 'author' | undefined, ConclusionDecider>;
+  synthesis: ColumnType<string | null, never, string>;
+  proposals: ColumnType<AssistantProposal[] | null, never, string>;
   locale: ColumnType<Locale, Locale, never>;
   status: ColumnType<AssistantRequestStatus, never, AssistantRequestStatus>;
   created_at: ColumnType<Date, never, never>;
@@ -755,6 +798,9 @@ export interface Database {
   owner_designation: OwnerDesignationTable;
   questioning_session: QuestioningSessionTable;
   questioning_turn: QuestioningTurnTable;
+  session_note: SessionNoteTable;
+  session_retained_proposal: SessionRetainedProposalTable;
+  session_rejected_proposal: SessionRejectedProposalTable;
   page: PageTable;
   gherkin_scenario: GherkinScenarioTable;
   gherkin_feature: GherkinFeatureTable;

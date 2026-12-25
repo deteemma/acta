@@ -1,7 +1,6 @@
 // Propositions de l'assistant (spécification « L'assistant qui oriente le BA »,
 // AO21 à AO24 ; ticket 01, point 4) : des éléments à créer, jamais créés par
-// l'assistant. Même forme pour l'avis d'orientation et, plus tard, la conclusion
-// d'une séance.
+// l'assistant. Même forme pour l'avis d'orientation et la conclusion d'une séance.
 import { NEED_NATURES, type NeedNature } from './needs.js';
 import { REQUIREMENT_TYPES, type RequirementType } from './requirements.js';
 import { can, type InitiativeAction, type InitiativeRole } from './roles.js';
@@ -298,7 +297,14 @@ export interface RejectedProposalDto {
   rejectedAt: string;
 }
 
-/** Proposition de la liste des écartées de l'initiative (AO31) : sa sorte et son titre. */
+/** Propositions d'un avis ou d'une conclusion de séance, et les choix déjà faits sur elles (AO26, AO28). */
+export interface ProposalListDto {
+  proposals: AssistantProposal[];
+  retained: RetainedProposalDto[];
+  rejected: RejectedProposalDto[];
+}
+
+/** Proposition d'une liste d'écartées, celle de l'initiative (AO31) ou celle d'un BA (AO32) : sa sorte et son titre. */
 export interface RejectedProposal {
   kind: ProposalKind;
   title: string;

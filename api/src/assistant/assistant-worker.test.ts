@@ -234,7 +234,7 @@ class FakeQuestioning implements QuestioningTurns {
   readonly started: string[] = [];
   abandonedChecks = 0;
   add(id: string, createdAt: Date) {
-    this.waiting.push({ id, initiativeId: 'initiative', authorId: id, theme: 3, locale: 'fr', history: [], createdAt });
+    this.waiting.push({ id, kind: 'turn', initiativeId: 'initiative', authorId: id, theme: 3, locale: 'fr', history: [], createdAt });
   }
   async failAbandoned() {
     this.abandonedChecks += 1;

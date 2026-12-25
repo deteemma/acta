@@ -1,5 +1,30 @@
-import { themeContents } from '@app/shared';
+import { type ProposalReading, themeContents } from '@app/shared';
+import type { BabokService } from '../babok/babok.service.js';
 import type { Tx } from '../db/database.service.js';
+import type { SuggestedActionsService } from '../suggested-actions/suggested-actions.service.js';
+
+/**
+ * Ce que peuvent citer les propositions d'un avis d'orientation ou de la
+ * conclusion d'une séance (AO23, AO24) : les éléments lus par `readThemes`, le
+ * référentiel et les actions suggérées affichées au moment de la lecture.
+ */
+export async function proposalReading(
+  tx: Tx,
+  initiativeId: string,
+  { stakeholders, needs, requirements }: Pick<ProposalReading, 'stakeholders' | 'needs' | 'requirements'>,
+  babokService: Pick<BabokService, 'load'>,
+  suggestedActions: Pick<SuggestedActionsService, 'listIn'>,
+): Promise<ProposalReading> {
+  const babok = await babokService.load(tx);
+  return {
+    taskIds: babok.tasks.map((t) => t.id),
+    techniqueIds: babok.techniques.map((t) => t.id),
+    suggestedActions: await suggestedActions.listIn(tx, initiativeId),
+    stakeholders,
+    needs,
+    requirements,
+  };
+}
 
 /**
  * Éléments de l'initiative rangés dans les huit thèmes (TH1, TH11), selon les droits

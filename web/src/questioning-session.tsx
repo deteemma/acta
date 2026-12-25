@@ -1,9 +1,12 @@
 // Séance de questionnement (spécification « L'assistant qui oriente le BA », AO33
-// à AO40 ; variante B de la maquette) : le bouton de l'écran d'un thème et de
-// l'avis d'orientation, et le panneau latéral par-dessus l'écran du thème. Privée à
-// son auteur. Le panneau fait partie de l'adresse : « Précédent » le referme.
+// à AO48 ; variante B de la maquette) : le bouton de l'écran d'un thème et de
+// l'avis d'orientation, le panneau latéral par-dessus l'écran du thème, avec les
+// tours puis la conclusion, et la liste des séances conclues. Privée à son auteur.
+// Le panneau fait partie de l'adresse : « Précédent » le referme.
 import {
+  type BabokDto,
   can,
+  type ConcludedSessionDto,
   type InitiativeDto,
   isUnread,
   MAX_ANSWER_LENGTH,
@@ -11,39 +14,63 @@ import {
   questioningStep,
   type QuestioningTurnDto,
   resumesSession,
+  type SessionConclusionDto,
   type ThemeNumber,
   themeName,
 } from '@app/shared';
 import { MessagesSquare, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { notifyAssistantWork, onAssistantWork, POLL_MS, refusalError } from './assistant';
+import { ConfirmedButton, notifyAssistantWork, onAssistantWork, POLL_MS, refusalError } from './assistant';
 import { isOrientationOffered } from './auth';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
+import type { InitiativeData } from './initiative-tree';
+import { ProposalCards } from './proposal-card';
 import { useScreens } from './screens';
+import { formatDateTime } from './team-section';
 import { useUnsavedForm } from './unsaved-changes';
 
 export interface QuestioningState {
   /** Undefined tant qu'elle se charge ; null sans séance ouverte, ou sans cette fonction (AO4). */
   session: QuestioningSessionDto | null | undefined;
+  /** Séance vue ouverte par cet écran et terminée depuis : son panneau passe à sa conclusion (AO44). */
+  endedSessionId: string | null;
   error: UiError | null;
   /** Séance rendue par un envoi. */
   update: (session: QuestioningSessionDto | null) => void;
   reload: () => void;
 }
 
+interface LoadedSession {
+  initiativeId: string;
+  session: QuestioningSessionDto | null;
+  endedSessionId: string | null;
+  error: UiError | null;
+}
+
 /** Ma séance ouverte sur l'initiative, relue tant que l'assistant n'a pas répondu. */
 export function useQuestioningSession(initiativeId: string): QuestioningState {
   const offered = isOrientationOffered();
-  const [loaded, setLoaded] = useState<{ initiativeId: string; session: QuestioningSessionDto | null; error: UiError | null } | null>(null);
-  const update = useCallback((session: QuestioningSessionDto | null) => setLoaded({ initiativeId, session, error: null }), [initiativeId]);
+  const [loaded, setLoaded] = useState<LoadedSession | null>(null);
+  const update = useCallback(
+    (session: QuestioningSessionDto | null) =>
+      setLoaded((previous) => {
+        const known = previous?.initiativeId === initiativeId ? previous : null;
+        return { initiativeId, session, endedSessionId: session ? null : (known?.session?.id ?? known?.endedSessionId ?? null), error: null };
+      }),
+    [initiativeId],
+  );
   const reload = useCallback(() => {
     api.getQuestioningSession(initiativeId).then(
       ({ session }) => update(session),
       // Une relecture sans réponse garde la séance affichée.
       (e: unknown) =>
-        setLoaded((previous) => (previous?.initiativeId === initiativeId && previous.session ? previous : { initiativeId, session: null, error: toUiError(e) })),
+        setLoaded((previous) =>
+          previous?.initiativeId === initiativeId && previous.session
+            ? previous
+            : { initiativeId, session: null, endedSessionId: null, error: toUiError(e) },
+        ),
     );
   }, [initiativeId, update]);
 
@@ -61,8 +88,8 @@ export function useQuestioningSession(initiativeId: string): QuestioningState {
     return () => clearInterval(timer);
   }, [waiting, reload]);
 
-  if (!offered) return { session: null, error: null, update, reload };
-  return { session: current?.session, error: current?.error ?? null, update, reload };
+  if (!offered) return { session: null, endedSessionId: null, error: null, update, reload };
+  return { session: current?.session, endedSessionId: current?.endedSessionId ?? null, error: current?.error ?? null, update, reload };
 }
 
 const canConduct = (initiative: InitiativeDto) =>
@@ -113,54 +140,29 @@ export function QuestioningButton({ initiative, theme, state }: { initiative: In
   );
 }
 
-/** Panneau latéral de la séance ; « Fermer » laisse l'écran du thème, sans perdre la séance (AO35). */
-export function QuestioningPanel({ initiative, theme, state }: { initiative: InitiativeDto; theme: ThemeNumber; state: QuestioningState }) {
+interface PanelProps {
+  data: InitiativeData;
+  theme: ThemeNumber;
+  state: QuestioningState;
+  babok: BabokDto | null;
+  myId: string | null;
+}
+
+/**
+ * Panneau latéral de la séance ; « Fermer » laisse l'écran du thème, sans perdre la
+ * séance (AO35). `session` : `true`, la séance ouverte ; sinon l'identifiant d'une
+ * séance terminée, relue avec sa conclusion (AO44).
+ */
+export function QuestioningPanel({ session, ...props }: PanelProps & { session: true | string }) {
   const { t, locale } = useI18n();
-  const { goTo, replaceScreen } = useScreens();
+  const { goTo } = useScreens();
+  const { theme } = props;
+  const initiativeId = props.data.initiative.id;
   const title = useRef<HTMLHeadingElement>(null);
-  const { session, error, update, reload } = state;
-  const initiativeId = initiative.id;
-  const [sendError, setSendError] = useState<UiError | null>(null);
 
   // Le focus suit le panneau à son ouverture.
   useEffect(() => title.current?.focus(), []);
 
-  // Adresse sans séance ouverte, ou celle d'un autre thème : l'écran suit la séance (AO34).
-  const sessionTheme = session?.theme;
-  const gone = session === null && !error;
-  useEffect(() => {
-    if (gone) replaceScreen({ kind: 'theme', initiativeId, theme });
-    else if (sessionTheme !== undefined && sessionTheme !== theme) {
-      replaceScreen({ kind: 'theme', initiativeId, theme: sessionTheme, session: true });
-    }
-  }, [gone, sessionTheme, theme, initiativeId, replaceScreen]);
-
-  // Le tour prêt est sous les yeux de son auteur : il n'est plus non lu (AO40).
-  const sessionId = session?.id;
-  const unread = session?.turns.some(isUnread) ?? false;
-  useEffect(() => {
-    if (!sessionId || !unread) return;
-    // Sans réponse, il reste non lu jusqu'à la prochaine ouverture.
-    api.openQuestioningSession(initiativeId, sessionId).then(notifyAssistantWork, () => undefined);
-  }, [initiativeId, sessionId, unread]);
-
-  async function send(turn: number, answers: string[]): Promise<boolean> {
-    if (!sessionId) return false;
-    try {
-      const { session: next } = await api.sendQuestioningAnswers(initiativeId, sessionId, { turn, answers, locale });
-      setSendError(null);
-      update(next);
-      notifyAssistantWork();
-      return true;
-    } catch (e) {
-      setSendError(refusalError(e, t, null));
-      reload();
-      return false;
-    }
-  }
-
-  const step = session ? questioningStep(session.turns) : null;
-  const current = session?.turns.at(-1);
   return (
     <aside className="questioning-panel" aria-label={t('questioning.title')}>
       <header>
@@ -184,26 +186,229 @@ export function QuestioningPanel({ initiative, theme, state }: { initiative: Ini
       </header>
       <div className="questioning-body">
         <p className="muted">{t('questioning.private')}</p>
-        <ErrorMessage error={error} />
-        {session === undefined && <p>{t('common.loading')}</p>}
-        {session?.turns.filter((turn) => turn.answers).map((turn) => <PastTurn key={turn.number} turn={turn} />)}
-        {step === 'waiting' && (
-          <p className="questioning-waiting" role="status">
-            {t('questioning.waiting')}
-          </p>
-        )}
-        {step === 'stopped' && current && <StoppedTurn turn={current} />}
-        <ErrorMessage error={sendError} />
-        {session && current && (step === 'answering' || step === 'concludeOnly') && (
-          <CurrentTurn
-            key={`${session.id}:${current.number}`}
-            turn={current}
-            writable={canConduct(initiative)}
-            onSend={step === 'answering' ? (answers) => send(current.number, answers) : null}
-          />
-        )}
+        {session === true ? <OpenSession {...props} /> : <EndedSession key={session} {...props} sessionId={session} />}
       </div>
     </aside>
+  );
+}
+
+/** Le tour prêt, ou la conclusion, est sous les yeux de son auteur : il n'est plus non lu (AO40). */
+function useMarkRead(initiativeId: string, session: QuestioningSessionDto | null | undefined) {
+  const sessionId = session?.id;
+  const unread = session?.turns.some(isUnread) ?? false;
+  useEffect(() => {
+    if (!sessionId || !unread) return;
+    // Sans réponse, il reste non lu jusqu'à la prochaine ouverture.
+    api.openQuestioningSession(initiativeId, sessionId).then(notifyAssistantWork, () => undefined);
+  }, [initiativeId, sessionId, unread]);
+}
+
+/** Les tours déjà répondus, du premier au dernier. */
+function PastTurns({ session }: { session: QuestioningSessionDto }) {
+  return session.turns.filter((turn) => turn.answers).map((turn) => <PastTurn key={turn.number} turn={turn} />);
+}
+
+/** La séance ouverte : ses tours, et le tour en cours ou l'attente de l'assistant (AO35, AO36). */
+function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
+  const { t, locale } = useI18n();
+  const { replaceScreen } = useScreens();
+  const { session, endedSessionId, error, update, reload } = state;
+  const initiativeId = initiative.id;
+  const [sendError, setSendError] = useState<UiError | null>(null);
+
+  // La séance vient de se conclure : sa conclusion (AO44). Adresse sans séance ouverte,
+  // ou celle d'un autre thème : l'écran suit la séance (AO34).
+  const sessionTheme = session?.theme;
+  const gone = session === null && !error;
+  useEffect(() => {
+    if (gone) replaceScreen({ kind: 'theme', initiativeId, theme, ...(endedSessionId && { session: endedSessionId }) });
+    else if (sessionTheme !== undefined && sessionTheme !== theme) {
+      replaceScreen({ kind: 'theme', initiativeId, theme: sessionTheme, session: true });
+    }
+  }, [gone, endedSessionId, sessionTheme, theme, initiativeId, replaceScreen]);
+
+  const sessionId = session?.id;
+  useMarkRead(initiativeId, session);
+
+  async function send(call: typeof api.sendQuestioningAnswers, turn: number, answers: string[]): Promise<boolean> {
+    if (!sessionId) return false;
+    try {
+      const { session: next } = await call(initiativeId, sessionId, { turn, answers, locale });
+      setSendError(null);
+      update(next);
+      notifyAssistantWork();
+      return true;
+    } catch (e) {
+      setSendError(refusalError(e, t, null));
+      reload();
+      return false;
+    }
+  }
+
+  const step = session ? questioningStep(session.turns) : null;
+  const current = session?.turns.at(-1);
+  return (
+    <>
+      <ErrorMessage error={error} />
+      {session === undefined && <p>{t('common.loading')}</p>}
+      {session && <PastTurns session={session} />}
+      {step === 'waiting' && (
+        <p className="questioning-waiting" role="status">
+          {t('questioning.waiting')}
+        </p>
+      )}
+      {step === 'stopped' && current && <StoppedTurn turn={current} />}
+      <ErrorMessage error={sendError} />
+      {session && current && (step === 'answering' || step === 'concludeOnly') && (
+        <CurrentTurn
+          key={`${session.id}:${current.number}`}
+          turn={current}
+          writable={canConduct(initiative)}
+          onSend={step === 'answering' ? (answers) => send(api.sendQuestioningAnswers, current.number, answers) : null}
+          onConclude={(answers) => send(api.concludeQuestioningSession, current.number, answers)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Une séance terminée : ses tours, puis sa conclusion ; plus aucun tour (AO44). */
+function EndedSession({ data, theme, babok, myId, sessionId }: PanelProps & { sessionId: string }) {
+  const { t } = useI18n();
+  const { replaceScreen } = useScreens();
+  const { initiative } = data;
+  const initiativeId = initiative.id;
+  const [session, setSession] = useState<QuestioningSessionDto | null | undefined>(undefined);
+  const [error, setError] = useState<UiError | null>(null);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  // Relue aussi quand l'initiative change, comme l'avis : l'élément d'une proposition retenue a pu l'être.
+  useEffect(() => {
+    let current = true;
+    api.getQuestioningSessionById(initiative.id, sessionId).then(
+      (loaded) => {
+        if (!current) return;
+        setSession(loaded.session);
+        setError(null);
+      },
+      (e: unknown) => current && setError(toUiError(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [initiative, sessionId, version]);
+
+  // Séance introuvable : l'écran du thème ; encore ouverte, ou d'un autre thème : l'écran la suit.
+  const gone = session === null;
+  const open = session?.status === 'open';
+  const sessionTheme = session?.theme;
+  useEffect(() => {
+    if (gone) replaceScreen({ kind: 'theme', initiativeId, theme });
+    else if (sessionTheme !== undefined && (open || sessionTheme !== theme)) {
+      replaceScreen({ kind: 'theme', initiativeId, theme: sessionTheme, session: open || sessionId });
+    }
+  }, [gone, open, sessionTheme, theme, initiativeId, sessionId, replaceScreen]);
+  useMarkRead(initiativeId, session);
+
+  return (
+    <>
+      <ErrorMessage error={error} />
+      {((session === undefined && !error) || (session && !babok)) && <p>{t('common.loading')}</p>}
+      {session && <PastTurns session={session} />}
+      {session?.conclusion && babok && (
+        <Conclusion conclusion={session.conclusion} sessionId={sessionId} data={data} babok={babok} myId={myId} onChanged={reload} />
+      )}
+    </>
+  );
+}
+
+/** Conclusion (AO44) : la synthèse, les propositions, puis la note de séance et « Effacer » (AO48). */
+function Conclusion({
+  conclusion,
+  sessionId,
+  data,
+  babok,
+  myId,
+  onChanged,
+}: {
+  conclusion: SessionConclusionDto;
+  sessionId: string;
+  data: InitiativeData;
+  babok: BabokDto;
+  myId: string | null;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Après plusieurs tours, la conclusion serait sous le bas du panneau.
+  useEffect(() => heading.current?.scrollIntoView({ block: 'start' }), []);
+  return (
+    <section className="questioning-conclusion">
+      <h3 ref={heading}>{t('questioning.conclusion')}</h3>
+      <section>
+        <h3>{t('questioning.synthesis')}</h3>
+        <p className="orientation-text">{conclusion.synthesis}</p>
+      </section>
+      <ProposalCards list={conclusion} source={{ sessionId }} data={data} babok={babok} myId={myId} onChanged={onChanged} />
+      {conclusion.note && (
+        <section>
+          <h3>{t('questioning.notes')}</h3>
+          <p className="orientation-text">{conclusion.note}</p>
+          <p className="muted">{t('questioning.notesHint')}</p>
+          <ConfirmedButton
+            id={`note-${sessionId}`}
+            label={t('questioning.eraseNote')}
+            question={t('questioning.eraseNoteConfirm')}
+            onConfirm={async () => {
+              await api.eraseSessionNote(data.initiative.id, sessionId);
+              onChanged();
+            }}
+          />
+        </section>
+      )}
+    </section>
+  );
+}
+
+/**
+ * « Mes séances conclues sur ce thème », repliée, sous les sections du thème (décision
+ * du 25.12.2026) ; absente sans séance conclue. Seul leur auteur les voit.
+ */
+export function ConcludedSessions({ initiativeId, theme, state }: { initiativeId: string; theme: ThemeNumber; state: QuestioningState }) {
+  const { t, locale } = useI18n();
+  const { goTo } = useScreens();
+  const offered = isOrientationOffered();
+  const [loaded, setLoaded] = useState<{ initiativeId: string; sessions: ConcludedSessionDto[] } | null>(null);
+  // Relue quand la séance ouverte se termine.
+  const openSessionId = state.session === undefined ? undefined : (state.session?.id ?? null);
+  useEffect(() => {
+    if (!offered || openSessionId === undefined) return;
+    let current = true;
+    api.listConcludedSessions(initiativeId).then(
+      (sessions) => current && setLoaded({ initiativeId, sessions }),
+      // Liste d'appoint : sans réponse, celle déjà lue reste, et l'écran du thème n'est pas gêné.
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [offered, initiativeId, openSessionId]);
+  const sessions = loaded?.initiativeId === initiativeId ? loaded.sessions.filter((session) => session.theme === theme) : [];
+  if (sessions.length === 0) return null;
+  return (
+    <details className="questioning-concluded">
+      <summary>{t('questioning.concludedSessions', { n: sessions.length })}</summary>
+      <ul>
+        {sessions.map((session) => (
+          <li key={session.id}>
+            <button type="button" className="link" onClick={() => void goTo({ kind: 'theme', initiativeId, theme, session: session.id })}>
+              {t('questioning.concludedOn', { date: formatDateTime(locale, session.concludedAt) })}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -251,33 +456,35 @@ function StoppedTurn({ turn }: { turn: QuestioningTurnDto }) {
 
 /**
  * Tour en cours (AO35, AO36) : une réponse facultative par question. Sans `onSend`,
- * 5e tour : il ne reste que « Conclure maintenant », actif au ticket 19. Sans
- * `writable`, l'auteur n'a plus le droit de répondre : les questions seules.
+ * 5e tour : il ne reste que « Conclure maintenant ». Sans `writable`, l'auteur n'a
+ * plus le droit de répondre : les questions seules.
  */
 function CurrentTurn({
   turn,
   writable,
   onSend,
+  onConclude,
 }: {
   turn: QuestioningTurnDto;
   writable: boolean;
   onSend: ((answers: string[]) => Promise<boolean>) | null;
+  /** « Conclure maintenant », à tout tour : les réponses partent avec la demande. */
+  onConclude: (answers: string[]) => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const questions = turn.questions ?? [];
   const [answers, setAnswers] = useState(() => questions.map(() => ''));
   const [sending, setSending] = useState(false);
-  // Au 5e tour, rien ne s'envoie encore : quitter ne propose pas d'enregistrer (ticket 19).
-  const tracked = onSend ? Object.fromEntries(answers.map((answer, index) => [`answer${index}`, answer])) : {};
-  const submit = useUnsavedForm(tracked, async () => {
-    if (!onSend) return false;
+  async function deliver(to: (answers: string[]) => Promise<boolean>) {
     setSending(true);
     try {
-      return await onSend(answers);
+      return await to(answers);
     } finally {
       setSending(false);
     }
-  });
+  }
+  const tracked = Object.fromEntries(answers.map((answer, index) => [`answer${index}`, answer]));
+  const submit = useUnsavedForm(tracked, () => deliver(onSend ?? onConclude));
   return (
     <form className="questioning-turn" onSubmit={submit}>
       <h3>{t('questioning.round', { n: turn.number })}</h3>
@@ -300,15 +507,14 @@ function CurrentTurn({
       )}
       {writable && (
         <div className="questioning-actions">
+          <button type="submit" className="primary" disabled={sending}>
+            {t(onSend ? 'questioning.sendAnswers' : 'questioning.concludeNow')}
+          </button>
           {onSend && (
-            <button type="submit" className="primary" disabled={sending}>
-              {t('questioning.sendAnswers')}
+            <button type="button" className="ghost" disabled={sending} onClick={() => void deliver(onConclude)}>
+              {t('questioning.concludeNow')}
             </button>
           )}
-          {/* La conclusion arrive au ticket 19. */}
-          <button type="button" className="ghost" disabled>
-            {t('questioning.concludeNow')}
-          </button>
         </div>
       )}
     </form>

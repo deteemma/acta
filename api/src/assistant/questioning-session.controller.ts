@@ -1,5 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import {
+  type ConcludedSessionDto,
+  concludeSessionSchema,
+  type InitiativeRole,
   type OpenQuestioningSessionDto,
   type SendAnswers,
   sendAnswersSchema,
@@ -8,19 +11,21 @@ import {
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { type AuthenticatedUser, CurrentUser } from '../auth/authenticated-user.js';
-import { RequireInitiativeRole } from '../initiatives/initiative-role.guard.js';
+import { CurrentInitiativeRole, RequireInitiativeRole } from '../initiatives/initiative-role.guard.js';
 import { ZodValidationPipe } from '../zod-validation.pipe.js';
 import { QuestioningSessionService } from './questioning-session.service.js';
+import { RejectedProposalsService } from './rejected-proposals.service.js';
 
 /**
- * Séance de questionnement de l'utilisateur sur une initiative (AO33 à AO40, AO57) :
- * la sienne seulement. Sans assistant installé ou sans adresse d'Ollama, ces
+ * Séances de questionnement de l'utilisateur sur une initiative (AO33 à AO40, AO44, AO57) :
+ * les siennes seulement. Sans assistant installé ou sans adresse d'Ollama, ces
  * routes n'existent pas (AO4).
  */
 @Controller('initiatives/:initiativeId/questioning-session')
 export class QuestioningSessionController {
   constructor(
     private readonly sessions: QuestioningSessionService,
+    private readonly rejections: RejectedProposalsService,
     private readonly installation: InstallationSettingsService,
   ) {}
 
@@ -32,6 +37,29 @@ export class QuestioningSessionController {
   ): Promise<OpenQuestioningSessionDto> {
     await this.installation.requireOrientation();
     return { session: await this.sessions.get(user.id, initiativeId) };
+  }
+
+  /** Ses séances conclues sur l'initiative, pour les relire (décision du 25.12.2026). */
+  @Get('concluded')
+  @RequireInitiativeRole('viewQuestioningSession')
+  async listConcluded(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+  ): Promise<ConcludedSessionDto[]> {
+    await this.installation.requireOrientation();
+    return this.sessions.listConcluded(user.id, initiativeId);
+  }
+
+  /** Une de ses séances, terminée comprise ; null si elle n'est pas la sienne ou n'existe plus. */
+  @Get(':sessionId')
+  @RequireInitiativeRole('viewQuestioningSession')
+  async getById(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<OpenQuestioningSessionDto> {
+    await this.installation.requireOrientation();
+    return { session: await this.sessions.getById(user.id, initiativeId, sessionId) };
   }
 
   /** « Être questionné sur ce thème » : rend la séance déjà ouverte s'il y en a une (AO34). */
@@ -56,7 +84,63 @@ export class QuestioningSessionController {
     @Body(new ZodValidationPipe(sendAnswersSchema)) body: SendAnswers,
   ): Promise<OpenQuestioningSessionDto> {
     await this.installation.requireOrientation();
-    return { session: await this.sessions.answer(user.id, initiativeId, sessionId, body) };
+    return { session: await this.sessions.answer(user.id, initiativeId, sessionId, body, 'turn') };
+  }
+
+  /** « Conclure maintenant », avec les réponses en cours (AO36). */
+  @Post(':sessionId/conclusion')
+  @RequireInitiativeRole('conductQuestioningSession')
+  async conclude(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body(new ZodValidationPipe(concludeSessionSchema)) body: SendAnswers,
+  ): Promise<OpenQuestioningSessionDto> {
+    await this.installation.requireOrientation();
+    return { session: await this.sessions.answer(user.id, initiativeId, sessionId, body, 'conclusion') };
+  }
+
+  /** Écarter une proposition de sa conclusion (AO28, AO32). */
+  @Put(':sessionId/proposals/:index/rejection')
+  @HttpCode(204)
+  @RequireInitiativeRole('rejectProposal')
+  async reject(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentInitiativeRole() role: InitiativeRole,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('index', ParseIntPipe) index: number,
+  ): Promise<void> {
+    await this.installation.requireOrientation();
+    await this.rejections.reject(user.id, role, initiativeId, { sessionId, index });
+  }
+
+  /** « Revenir sur ce choix » (AO28, AO32). */
+  @Delete(':sessionId/proposals/:index/rejection')
+  @HttpCode(204)
+  @RequireInitiativeRole('rejectProposal')
+  async undoReject(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentInitiativeRole() role: InitiativeRole,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('index', ParseIntPipe) index: number,
+  ): Promise<void> {
+    await this.installation.requireOrientation();
+    await this.rejections.undoReject(user.id, role, initiativeId, { sessionId, index });
+  }
+
+  /** « Effacer » sous la note de séance (AO48). */
+  @Delete(':sessionId/note')
+  @HttpCode(204)
+  @RequireInitiativeRole('eraseSessionNote')
+  async eraseNote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<void> {
+    await this.installation.requireOrientation();
+    await this.sessions.eraseNote(user.id, initiativeId, sessionId);
   }
 
   /** Panneau ouvert, ce qui marque ses tours comme lus (AO40). */

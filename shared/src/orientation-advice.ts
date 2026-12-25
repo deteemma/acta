@@ -10,11 +10,11 @@ import {
   objectSchema,
   oneOf,
   parseProposals,
+  type ProposalListDto,
   type ProposalReading,
   proposalSchema,
   type RejectedProposal,
   type RejectedProposalDto,
-  type RetainedProposalDto,
   stringSchema,
   textOf,
 } from './assistant-proposals.js';
@@ -98,13 +98,12 @@ export interface OrientationAdviceContent {
 }
 
 /** L'avis d'orientation d'une initiative, tel que l'API le rend à ses membres. */
-export interface OrientationAdviceDto extends OrientationAdviceContent {
-  /** Identifiant de cet avis, renouvelé quand un nouvel avis le remplace : il désigne ses propositions (AO26). */
+export interface OrientationAdviceDto extends OrientationAdviceContent, ProposalListDto {
+  /**
+   * Identifiant de cet avis, renouvelé quand un nouvel avis le remplace : il désigne
+   * ses propositions (AO26), et ses marques « Écartée » disparaissent avec lui (AO30).
+   */
   id: string;
-  /** Propositions retenues de cet avis (AO26). */
-  retained: RetainedProposalDto[];
-  /** Propositions écartées de cet avis (AO28) ; ses marques disparaissent avec lui (AO30). */
-  rejected: RejectedProposalDto[];
   /** Date de lecture des données (ISO, AO11). */
   readAt: string;
   /** L'initiative a changé depuis la lecture (AO19). */
@@ -155,20 +154,24 @@ export const directCallInstructions = (locale: Locale, guide: string): string =>
 ${guide}`;
 
 /**
- * Liste des écartées de l'initiative avec la consigne de ne pas les reproposer
- * (AO13, AO31), en français comme le guide (AO50) ; une proposition écartée dans
- * plusieurs avis n'y figure qu'une fois. Vide sans proposition écartée.
+ * Liste de propositions avec la consigne de ne pas les reproposer (AO13, AO31,
+ * AO38), en français comme le guide (AO50) ; une même proposition n'y figure
+ * qu'une fois. `note` précise une ligne entre parenthèses. Vide sans proposition.
  */
-function rejectedProposalsText(rejected: readonly RejectedProposal[]): string {
+export function excludedProposalsText(heading: string, proposals: readonly (RejectedProposal & { note?: string })[]): string {
   const seen = new Set<string>();
-  const lines = rejected.flatMap(({ kind, title }) => {
+  const lines = proposals.flatMap(({ kind, title, note }) => {
     const key = `${kind}\n${title.toLowerCase()}`;
     if (seen.has(key)) return [];
     seen.add(key);
-    return [`- ${translate('fr', `proposalKind.${kind}`)} : ${title}`];
+    return [`- ${translate('fr', `proposalKind.${kind}`)} : ${title}${note ? ` (${note})` : ''}`];
   });
-  return lines.length === 0 ? '' : `Propositions écartées par les membres de l'initiative : ne les reproposez pas.\n${lines.join('\n')}\n\n`;
+  return lines.length === 0 ? '' : `${heading} : ne les reproposez pas.\n${lines.join('\n')}\n\n`;
 }
+
+/** Forme de `proposals` dans la réponse, commune à l'avis et à la conclusion d'une séance (AO21, AO25) ; `where` : « cet avis », « cette conclusion ». */
+export const proposalsInstruction = (where: string): string =>
+  `« Ce que l'assistant propose », propositions de création ; kind parmi stakeholder (partie prenante), need (besoin), requirement (exigence), question, risk (risque), action ; champs de la sorte seulement ; dans les listes, citez les parties prenantes par leur nom exact, les besoins et les exigences par leur seule référence, et une autre proposition de ${where} par son titre exact`;
 
 /**
  * Ce qui est envoyé au modèle (AO13) : le guide en instructions système, puis les
@@ -195,13 +198,13 @@ export function orientationRequest({
 ${data}
 </donnees>
 
-${rejectedProposalsText(rejected)}Rédigez l'avis d'orientation.
+${excludedProposalsText("Propositions écartées par les membres de l'initiative", rejected)}Rédigez l'avis d'orientation.
 
 Répondez uniquement par un objet JSON de cette forme, rédigé en ${language} :
 - situation : « Où en est l'initiative », 3 à 5 lignes ;
 - theme : le seul thème sur lequel travailler (number de 1 à 8) et sa raison (reason) ;
 - to_do : « Ce qui est à faire » pour ce thème seulement, une entrée par tâche BABOK du thème (babok_task), avec le renvoi éventuel à une action suggérée affichée (suggested_action, par exemple « R12 ») ;
-- proposals : « Ce que l'assistant propose », propositions de création ; kind parmi stakeholder (partie prenante), need (besoin), requirement (exigence), question, risk (risque), action ; champs de la sorte seulement ; dans les listes, citez les parties prenantes par leur nom exact, les besoins et les exigences par leur seule référence, et une autre proposition de cet avis par son titre exact.`;
+- proposals : ${proposalsInstruction('cet avis')}.`;
   return {
     messages: [
       { role: 'system', content: directCallInstructions(locale, guide) },
