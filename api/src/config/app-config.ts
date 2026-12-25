@@ -34,7 +34,7 @@ const envSchema = z.object({
   // Modèle d'Ollama, valeur du fichier d'un Réglage d'installation (ADR-0029) ;
   // compose.yaml donne à l'API la même valeur par défaut qu'à l'assistant.
   OLLAMA_MODEL: z.string().optional(),
-  // Adresse d'Ollama pour les appels directs (ADR-0035) ; vide = pas d'avis d'orientation (AO4).
+  // Adresse d'Ollama pour les appels directs (ADR-0035) ; vide = ni avis d'orientation, ni séance (AO4).
   OLLAMA_URL: z.union([z.literal(''), z.url()]).optional(),
   // Passage de nuit (AO53), valeurs du fichier de Réglages d'installation (ADR-0034) :
   // absentes, vides ou hors bornes, les valeurs de départ de @app/shared.
@@ -69,7 +69,7 @@ export class AppConfig {
    * Réglage d'installation : InstallationSettingsService.assistantConnection().
    */
   readonly assistantApiKey: string | null;
-  /** Adresse d'Ollama pour les appels directs (ADR-0035) ; null : pas d'avis d'orientation (AO4). */
+  /** Adresse d'Ollama pour les appels directs (ADR-0035) ; null : ni avis d'orientation, ni séance (AO4). */
   readonly ollamaUrl: string | null;
   /** Valeurs des Réglages d'installation données par .env (RI4) ; vide si absente. */
   readonly fileSettings: Readonly<Record<InstallationSetting, string>>;
