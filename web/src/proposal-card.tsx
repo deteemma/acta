@@ -7,7 +7,7 @@ import {
   canRetainProposal,
   findBabokElement,
   pendingCitation,
-  type ProposalChoice,
+  proposalChoice,
   type ProposalKind,
   type ProposalListDto,
   type ProposalOrigin,
@@ -86,7 +86,7 @@ function ProposalCard({
   const rejected = list.rejected.find((r) => r.index === index);
   const { initiative } = data;
   const archived = initiative.archivedAt != null;
-  const choice: ProposalChoice = retained ? 'retained' : rejected ? 'rejected' : null;
+  const choice = proposalChoice({ retained: !!retained, rejected: !!rejected });
   const retainable = retainRefusal(choice) === null && canRetainProposal(initiative.myRole, proposal.kind, { archived });
   // Même droit que pour retenir (AO29) ; « Revenir sur ce choix » aussi.
   const rejectable = rejectRefusal(choice) === null && canRejectProposal(initiative.myRole, proposal.kind, { archived });

@@ -124,6 +124,10 @@ if (offered) {
     assert.equal((await read(bruno)).conclusion.note, 'Note de bruno');
     assert.equal((await call(alice, 'PUT', `/initiatives/${csInitiativeId}/archive`)).status, 200);
     assert.equal((await call(bruno, 'PUT', rejection(0))).status, 403);
+    assert.equal((await call(bruno, 'DELETE', rejection(0))).status, 403);
+    assert.equal((await conclude(bruno)).status, 403);
+    const kept = await call(bruno, 'POST', path('tickets'), { type: 'action', title: 'Atelier', proposal: { sessionId: id, index: 2 } });
+    assert.equal(kept.status, 403);
     assert.equal((await erase(bruno)).status, 204);
     const after = await read(bruno);
     assert.deepEqual([after.status, after.conclusion.synthesis, after.conclusion.note], ['concluded', 'Synthèse', null]);
@@ -269,12 +273,35 @@ await check('retenir ou écarter : l’auteur contributeur, une proposition de s
     assert.equal((await as({ user: bruno }, undo, [S])).rowCount, 1);
   }),
 );
+await check('initiative archivée : la conclusion ne se demande pas, et l’on ne revient pas sur une écartée (AO43, AO57)', () =>
+  inTransaction(async (as) => {
+    const archive = (value) => as({ user: alice }, `UPDATE initiative SET archived_at = ${value} WHERE id = $1`, [csInitiativeId]);
+    await archive('now()');
+    await assert.rejects(askConclusion(as), /row-level security/);
+    await archive('NULL');
+    await concluded(as);
+    await as({ user: bruno }, reject, risk());
+    await archive('now()');
+    assert.equal((await as({ user: bruno }, 'DELETE FROM session_rejected_proposal WHERE session_id = $1', [S])).rowCount, 0);
+  }),
+);
+await check('auteur devenu lecteur : il lit sa conclusion et efface sa note, sans rien retenir ni écarter (AO43, AO48)', () =>
+  inTransaction(async (as) => {
+    await concluded(as);
+    await as({ user: alice }, `UPDATE initiative_member SET role = 'reader' WHERE initiative_id = $1 AND user_id = $2`, [csInitiativeId, bruno.sub]);
+    await assert.rejects(as({ user: bruno }, reject, risk()), /row-level security/);
+    await assert.rejects(as({ user: bruno }, retain, [S, 1, csInitiativeId, 'question']), /row-level security/);
+    assert.equal((await as({ user: bruno }, 'DELETE FROM session_note WHERE session_id = $1', [S])).rowCount, 1);
+    assert.equal((await as({ user: bruno }, `SELECT 1 FROM questioning_turn WHERE id = $1`, [C])).rowCount, 1);
+  }),
+);
 await check('initiative archivée : la note s’efface encore, par son auteur seul ; rien ne s’écarte (AO48, AO57)', () =>
   inTransaction(async (as) => {
     await concluded(as);
     await as({ user: alice }, 'UPDATE initiative SET archived_at = now() WHERE id = $1', [csInitiativeId]);
     await assert.rejects(as({ user: bruno }, reject, risk()), /row-level security/);
-    const erase = 'DELETE FROM session_note WHERE session_id = $1';
+    await assert.rejects(as({ user: bruno }, retain, [S, 1, csInitiativeId, 'question']), /row-level security/);
+    const erase ='DELETE FROM session_note WHERE session_id = $1';
     for (const user of [alice, chloe, admin]) assert.equal((await as({ user }, erase, [S])).rowCount, 0);
     assert.equal((await as({ user: bruno }, erase, [S])).rowCount, 1);
   }),

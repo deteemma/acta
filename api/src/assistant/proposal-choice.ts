@@ -3,7 +3,7 @@
 // propositions de l'avis d'orientation et pour celles de la conclusion d'une séance
 // de questionnement (AO44), chacune avec ses tables.
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import type { AssistantProposal, ProposalChoice, ProposalKind, ProposalOrigin, ProposalRefusal } from '@app/shared';
+import { type AssistantProposal, type ProposalChoice, proposalChoice, type ProposalKind, type ProposalOrigin, type ProposalRefusal } from '@app/shared';
 import { sql } from 'kysely';
 import type { Tx } from '../db/database.service.js';
 
@@ -32,13 +32,12 @@ interface ProposalSource {
 }
 
 const sameTitle = (title: string) => sql<boolean>`lower(title) = lower(${title})`;
-const choiceOf = (retained: unknown, rejected: unknown): ProposalChoice => (retained ? 'retained' : rejected ? 'rejected' : null);
 
 /** L'avis d'orientation en vigueur : choix visibles de tous les membres (AO28). */
 const adviceSource = (tx: Tx, initiativeId: string, adviceId: string, index: number): ProposalSource => {
   const row = { advice_id: adviceId, proposal_index: index, initiative_id: initiativeId };
-  const chosen = (table: 'orientation_retained_proposal' | 'orientation_rejected_proposal') =>
-    tx.selectFrom(table).select('proposal_index').where('advice_id', '=', adviceId).where('proposal_index', '=', index).executeTakeFirst();
+  const chosen = async (table: 'orientation_retained_proposal' | 'orientation_rejected_proposal') =>
+    (await tx.selectFrom(table).select('proposal_index').where('advice_id', '=', adviceId).where('proposal_index', '=', index).executeTakeFirst()) !== undefined;
   return {
     offered: async () => {
       const advice = await tx
@@ -49,7 +48,7 @@ const adviceSource = (tx: Tx, initiativeId: string, adviceId: string, index: num
         .executeTakeFirst();
       return advice && { proposals: advice.proposals, guideVersion: advice.guide_version };
     },
-    choice: async () => choiceOf(await chosen('orientation_retained_proposal'), await chosen('orientation_rejected_proposal')),
+    choice: async () => proposalChoice({ retained: await chosen('orientation_retained_proposal'), rejected: await chosen('orientation_rejected_proposal') }),
     keepRetained: ({ kind, guideVersion, elementId }) =>
       tx.insertInto('orientation_retained_proposal').values({ ...row, kind, guide_version: guideVersion, element_id: elementId }).execute(),
     keepRejected: ({ kind, guideVersion, title }) =>
@@ -71,8 +70,8 @@ const adviceSource = (tx: Tx, initiativeId: string, adviceId: string, index: num
 /** La conclusion d'une séance : la RLS n'en montre, ni n'en laisse toucher, que celles de l'utilisateur (AO28, AO32). */
 const sessionSource = (tx: Tx, initiativeId: string, sessionId: string, index: number): ProposalSource => {
   const row = { session_id: sessionId, proposal_index: index, initiative_id: initiativeId };
-  const chosen = (table: 'session_retained_proposal' | 'session_rejected_proposal') =>
-    tx.selectFrom(table).select('proposal_index').where('session_id', '=', sessionId).where('proposal_index', '=', index).executeTakeFirst();
+  const chosen = async (table: 'session_retained_proposal' | 'session_rejected_proposal') =>
+    (await tx.selectFrom(table).select('proposal_index').where('session_id', '=', sessionId).where('proposal_index', '=', index).executeTakeFirst()) !== undefined;
   return {
     offered: async () => {
       const conclusion = await tx
@@ -88,7 +87,7 @@ const sessionSource = (tx: Tx, initiativeId: string, sessionId: string, index: n
         ? { proposals: conclusion.proposals, guideVersion: conclusion.guide_version }
         : undefined;
     },
-    choice: async () => choiceOf(await chosen('session_retained_proposal'), await chosen('session_rejected_proposal')),
+    choice: async () => proposalChoice({ retained: await chosen('session_retained_proposal'), rejected: await chosen('session_rejected_proposal') }),
     keepRetained: ({ kind, guideVersion, elementId }) =>
       tx.insertInto('session_retained_proposal').values({ ...row, kind, guide_version: guideVersion, element_id: elementId }).execute(),
     keepRejected: ({ kind, guideVersion, title }) =>

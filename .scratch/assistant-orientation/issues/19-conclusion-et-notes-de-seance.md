@@ -37,6 +37,8 @@ Reportées dans la spécification (AO44, AO48).
 - « Revenir sur ce choix » retire la proposition (même sorte, même titre) de toute la liste des écartées de ce BA sur l'initiative, comme au ticket 17 pour l'avis.
 - Si l'assistant ne rédige pas de note, la rubrique « Notes de séance » n'apparaît pas.
 - La liste des séances conclues donne aussi l'heure, pour distinguer deux séances du même jour.
+- Quand l'assistant décide lui-même de conclure, le tour et la conclusion se partagent un seul délai maximal ; une conclusion demandée par le BA a le délai entier (AO6).
+- Les notes et les listes d'écartées envoyées ne comptent pas dans la taille maximale des données lues, comme déjà l'historique de la séance.
 - Textes nouveaux : « Cite une autre proposition de cette conclusion : retenez-la d'abord pour que le lien soit prérempli. », « Séance conclue le {date} ».
 
 **Pour le ticket 20**

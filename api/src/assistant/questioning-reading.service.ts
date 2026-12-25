@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   type ConclusionExclusions,
   type Locale,
-  type ProposalChoice,
+  proposalChoice,
   type ProposalReading,
   questioningDataText,
   type ThemeNumber,
@@ -88,6 +88,5 @@ async function adviceProposals(tx: Tx, initiativeId: string): Promise<Conclusion
   };
   const retained = await chosen('orientation_retained_proposal');
   const rejected = await chosen('orientation_rejected_proposal');
-  const choiceOf = (index: number): ProposalChoice => (retained.has(index) ? 'retained' : rejected.has(index) ? 'rejected' : null);
-  return advice.proposals.map(({ kind, title }, index) => ({ kind, title, choice: choiceOf(index) }));
+  return advice.proposals.map(({ kind, title }, index) => ({ kind, title, choice: proposalChoice({ retained: retained.has(index), rejected: rejected.has(index) }) }));
 }

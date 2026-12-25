@@ -314,9 +314,9 @@ function EndedSession({ data, theme, babok, myId, sessionId }: PanelProps & { se
   return (
     <>
       <ErrorMessage error={error} />
-      {((session === undefined && !error) || (session && !babok)) && <p>{t('common.loading')}</p>}
+      {session === undefined && !error && <p>{t('common.loading')}</p>}
       {session && <PastTurns session={session} />}
-      {session?.conclusion && babok && (
+      {session?.conclusion && (
         <Conclusion conclusion={session.conclusion} sessionId={sessionId} data={data} babok={babok} myId={myId} onChanged={reload} />
       )}
     </>
@@ -335,7 +335,7 @@ function Conclusion({
   conclusion: SessionConclusionDto;
   sessionId: string;
   data: InitiativeData;
-  babok: BabokDto;
+  babok: BabokDto | null;
   myId: string | null;
   onChanged: () => void;
 }) {
@@ -350,7 +350,8 @@ function Conclusion({
         <h3>{t('questioning.synthesis')}</h3>
         <p className="orientation-text">{conclusion.synthesis}</p>
       </section>
-      <ProposalCards list={conclusion} source={{ sessionId }} data={data} babok={babok} myId={myId} onChanged={onChanged} />
+      {/* Seules les cartes ont besoin du référentiel. */}
+      {babok && <ProposalCards list={conclusion} source={{ sessionId }} data={data} babok={babok} myId={myId} onChanged={onChanged} />}
       {conclusion.note && (
         <section>
           <h3>{t('questioning.notes')}</h3>

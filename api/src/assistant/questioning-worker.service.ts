@@ -115,9 +115,9 @@ export class QuestioningWorker {
         notes: read.notes,
         history: turn.history,
       };
-      const questions = turn.kind === 'conclusion' ? 'conclude' : parseTurnAnswer(await ask(questioningTurnRequest(conversation)));
+      const outcome = turn.kind === 'conclusion' ? 'conclude' : parseTurnAnswer(await ask(questioningTurnRequest(conversation)));
       const conclusion =
-        questions === 'conclude'
+        outcome === 'conclude'
           ? parseConclusion(
               await ask(questioningConclusionRequest({ ...conversation, excluded: read.excluded, reading: read.reading })),
               read.reading,
@@ -126,7 +126,7 @@ export class QuestioningWorker {
       const access = await this.queue.authorAccess(turn.authorId, turn.initiativeId);
       if (access !== 'ok') await this.queue.cancel(turn.id, access);
       else if (conclusion) await this.queue.conclude(turn.id, conclusion, turn.kind === 'conclusion' ? 'author' : 'assistant');
-      else if (questions && questions !== 'conclude') await this.queue.answer(turn.id, questions);
+      else if (outcome && outcome !== 'conclude') await this.queue.answer(turn.id, outcome);
       else await this.fail(turn, 'noAnswer', 'réponse inexploitable');
     } catch (error) {
       await this.fail(turn, directCallFailure(error, signal), error).catch((e: unknown) =>

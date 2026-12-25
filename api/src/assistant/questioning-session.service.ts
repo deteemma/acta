@@ -190,8 +190,7 @@ async function readSession(
     .select(['id', 'theme', 'status'])
     .where('initiative_id', '=', initiativeId)
     .where('author_id', '=', userId)
-    .$if(which === 'open', (query) => query.where('status', '=', 'open'))
-    .$if(which !== 'open', (query) => query.where('id', '=', (which as { sessionId: string }).sessionId))
+    .where((eb) => (which === 'open' ? eb('status', '=', 'open') : eb('id', '=', which.sessionId)))
     .executeTakeFirst();
   // Thème toujours de 1 à 8 (contrainte de la migration 0059).
   if (!session || !isThemeNumber(session.theme)) return null;
