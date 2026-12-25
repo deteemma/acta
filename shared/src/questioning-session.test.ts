@@ -14,6 +14,7 @@ import {
   questioningStep,
   type QuestioningTurnDto,
   questioningTurnRequest,
+  resendTurnSchema,
   resumesSession,
   sendAnswersSchema,
   startQuestioningSchema,
@@ -352,6 +353,7 @@ describe('où en est la séance (AO35, AO36)', () => {
     failureReason: null,
     cancellationReason: null,
     openedAt: null,
+    assistantUnavailable: false,
     ...change,
   });
   const past = (count: number) => Array.from({ length: count }, (_, i) => turn(i + 1, { answers: [null] }));
@@ -377,6 +379,12 @@ describe('où en est la séance (AO35, AO36)', () => {
   test('tour échoué ou annulé : la séance est arrêtée là', () => {
     assert.equal(questioningStep([turn(1, { status: 'failed', questions: null, failureReason: 'timeout' })]), 'stopped');
     assert.equal(questioningStep([...past(1), turn(2, { status: 'cancelled', questions: null })]), 'stopped');
+  });
+
+  test('« Renvoyer » : le tour échoué est remplacé par un tour de même numéro, qui ne compte qu’une fois (AO42)', () => {
+    const failed = turn(5, { status: 'failed', questions: null, failureReason: 'timeout' });
+    assert.equal(questioningStep([...past(4), failed, turn(5, { status: 'pending', questions: null })]), 'waiting');
+    assert.equal(questioningStep([...past(4), failed, turn(5)]), 'concludeOnly');
   });
 
   test('« Reprendre la séance » sur le thème de la séance ouverte seulement (AO34)', () => {
@@ -411,6 +419,12 @@ describe('saisies du BA (AO36, décision du 21.12.2026)', () => {
     assert.equal(conclude(['x'], 5).success, true);
     assert.equal(conclude(['x'], 6).success, false);
     assert.equal(conclude(['x'.repeat(2_001)], 5).success, false);
+  });
+
+  test('« Renvoyer » ne porte que la langue de l’auteur à ce moment (AO39, AO42)', () => {
+    assert.deepEqual(resendTurnSchema.parse({ locale: 'en' }), { locale: 'en' });
+    assert.equal(resendTurnSchema.safeParse({ locale: 'de' }).success, false);
+    assert.equal(resendTurnSchema.safeParse({}).success, false);
   });
 
   test('une séance porte sur un thème de 1 à 8, pas « Hors des thèmes » (AO33)', () => {

@@ -113,6 +113,16 @@ export const INITIATIVE_PERMISSIONS = {
   viewQuestioningSession: 'reader',
   /** Effacer la note d'une de ses séances (AO48, AO57) : son auteur, encore membre, initiative archivée comprise (migration 0065). */
   eraseSessionNote: 'reader',
+  /**
+   * Abandonner sa séance ouverte (AO41, AO43, AO57) : son auteur, encore membre, même
+   * devenu lecteur, initiative archivée comprise (migration 0066).
+   */
+  abandonQuestioningSession: 'reader',
+  /**
+   * Effacer définitivement une de ses séances, avec sa conclusion et sa note (AO43,
+   * AO45, AO57) : son auteur, encore membre, initiative archivée comprise (migration 0066).
+   */
+  eraseQuestioningSession: 'reader',
 } as const satisfies Record<string, InitiativeRole>;
 
 export type InitiativeAction = keyof typeof INITIATIVE_PERMISSIONS;
@@ -134,9 +144,11 @@ const ALLOWED_WHEN_ARCHIVED: readonly InitiativeAction[] = [
   'openAssistantAdvice',
   // L'avis d'orientation reste lisible (AO16).
   'viewOrientationAdvice',
-  // Sa propre séance reste lisible (AO43).
+  // Sa propre séance reste lisible, et peut être abandonnée ou effacée (AO43).
   'viewQuestioningSession',
   'eraseSessionNote',
+  'abandonQuestioningSession',
+  'eraseQuestioningSession',
 ];
 
 export function can(

@@ -179,6 +179,19 @@ test('assistant : tout membre ouvre ses avis, lecteur et initiative archivée co
   assert.equal(can(null, 'openAssistantAdvice'), false);
 });
 
+test('séance de questionnement : son auteur, même devenu lecteur ou sur une initiative archivée, la lit, l’abandonne et l’efface, sans la poursuivre (AO43, AO57)', () => {
+  for (const action of ['viewQuestioningSession', 'abandonQuestioningSession', 'eraseQuestioningSession'] as const) {
+    for (const role of ['owner', 'contributor', 'reader'] as const) {
+      assert.equal(can(role, action), true);
+      assert.equal(can(role, action, { archived: true }), true);
+    }
+    assert.equal(can(null, action), false);
+  }
+  assert.equal(can('contributor', 'conductQuestioningSession'), true);
+  assert.equal(can('reader', 'conductQuestioningSession'), false);
+  assert.equal(can('owner', 'conductQuestioningSession', { archived: true }), false);
+});
+
 test('propriétaires et contributeurs écrivent les scénarios, tout membre les lit ; archivée : lecture seule (phase 3, D17)', () => {
   assert.equal(can('owner', 'editScenarios'), true);
   assert.equal(can('contributor', 'editScenarios'), true);

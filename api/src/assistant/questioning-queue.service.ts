@@ -50,6 +50,8 @@ export interface QuestioningQueue {
   cancel(turnId: string, reason: AssistantCancellationReason): Promise<boolean>;
   /** Tours En cours que personne ne suit plus, ACTA ayant été arrêté : échec « assistant indisponible » (AO5). */
   failAbandoned(followedTurnIds: readonly string[]): Promise<void>;
+  /** Tours En attente que rien n'enverra plus, l'adresse d'Ollama ayant été retirée : même échec (décision du 25.12.2026). */
+  failPending(): Promise<void>;
   /** Droits de l'auteur, lus sous son identité (AO43). */
   authorAccess(authorId: string, initiativeId: string): Promise<AuthorAccess>;
 }
@@ -127,6 +129,15 @@ export class DatabaseQuestioningQueue implements QuestioningQueue {
 
   conclude(turnId: string, { synthesis, proposals, note }: SessionConclusion, decidedBy: ConclusionDecider): Promise<boolean> {
     return this.database.asAssistantWorker(async (tx) => {
+      // La séance d'abord, comme un abandon ou un effacement au même moment : l'un attend l'autre, sans interblocage.
+      const open = await tx
+        .selectFrom('questioning_session')
+        .select('id')
+        .where('id', '=', (eb) => eb.selectFrom('questioning_turn').select('session_id').where('id', '=', turnId))
+        .where('status', '=', 'open')
+        .forUpdate()
+        .executeTakeFirst();
+      if (!open) return false;
       const turn = await tx
         .updateTable('questioning_turn')
         .set({ status: 'answered', kind: 'conclusion', decided_by: decidedBy, synthesis, proposals: JSON.stringify(proposals) })
@@ -173,6 +184,12 @@ export class DatabaseQuestioningQueue implements QuestioningQueue {
         .where('status', '=', 'running')
         .$if(followedTurnIds.length > 0, (query) => query.where('id', 'not in', [...followedTurnIds]))
         .execute(),
+    );
+  }
+
+  async failPending(): Promise<void> {
+    await this.database.asAssistantWorker((tx) =>
+      tx.updateTable('questioning_turn').set({ status: 'failed', failure_reason: 'unavailable' }).where('status', '=', 'pending').execute(),
     );
   }
 

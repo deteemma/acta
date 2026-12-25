@@ -1,15 +1,16 @@
 // Séance de questionnement (spécification « L'assistant qui oriente le BA », AO33
 // à AO48 ; variante B de la maquette) : le bouton de l'écran d'un thème et de
 // l'avis d'orientation, le panneau latéral par-dessus l'écran du thème, avec les
-// tours puis la conclusion, et la liste des séances conclues. Privée à son auteur.
+// tours puis la conclusion ou l'abandon, et la liste de mes séances. Privée à son auteur.
 // Le panneau fait partie de l'adresse : « Précédent » le referme.
 import {
   type BabokDto,
   can,
-  type ConcludedSessionDto,
+  type EndedSessionDto,
   type InitiativeDto,
   isUnread,
   MAX_ANSWER_LENGTH,
+  type OpenQuestioningSessionDto,
   type QuestioningSessionDto,
   questioningStep,
   type QuestioningTurnDto,
@@ -18,7 +19,7 @@ import {
   type ThemeNumber,
   themeName,
 } from '@app/shared';
-import { MessagesSquare, Sparkles, X } from 'lucide-react';
+import { MessagesSquare, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { ConfirmedButton, notifyAssistantWork, onAssistantWork, POLL_MS, refusalError } from './assistant';
@@ -203,9 +204,51 @@ function useMarkRead(initiativeId: string, session: QuestioningSessionDto | null
   }, [initiativeId, sessionId, unread]);
 }
 
-/** Les tours déjà répondus, du premier au dernier. */
+/**
+ * Les tours déjà répondus, du premier au dernier ; dans une séance terminée, aussi
+ * celui dont les questions sont restées sans réponse à l'abandon (AO41).
+ */
 function PastTurns({ session }: { session: QuestioningSessionDto }) {
-  return session.turns.filter((turn) => turn.answers).map((turn) => <PastTurn key={turn.number} turn={turn} />);
+  return session.turns
+    .filter((turn) => (session.status === 'open' ? turn.answers : turn.questions))
+    .map((turn) => <PastTurn key={turn.number} turn={turn} />);
+}
+
+/** « Effacer la séance », après confirmation, à tout moment (AO45) : on reste sur l'écran du thème. */
+function EraseSession({ initiativeId, theme, sessionId, onErased }: { initiativeId: string; theme: ThemeNumber; sessionId: string; onErased?: () => void }) {
+  const { t } = useI18n();
+  const { replaceScreen } = useScreens();
+  return (
+    <ConfirmedButton
+      id={`erase-session-${sessionId}`}
+      label={t('questioning.erase')}
+      icon={<Trash2 aria-hidden="true" />}
+      question={t('questioning.eraseConfirm')}
+      onConfirm={async () => {
+        await api.eraseQuestioningSession(initiativeId, sessionId);
+        replaceScreen({ kind: 'theme', initiativeId, theme });
+        onErased?.();
+        notifyAssistantWork();
+      }}
+    />
+  );
+}
+
+/** « Abandonner la séance », après confirmation (AO41) : le panneau reste ouvert sur la séance abandonnée. */
+function AbandonSession({ initiativeId, sessionId, onAbandoned }: { initiativeId: string; sessionId: string; onAbandoned: () => void }) {
+  const { t } = useI18n();
+  return (
+    <ConfirmedButton
+      id={`abandon-session-${sessionId}`}
+      label={t('questioning.abandon')}
+      question={t('questioning.abandonConfirm')}
+      onConfirm={async () => {
+        await api.abandonQuestioningSession(initiativeId, sessionId);
+        onAbandoned();
+        notifyAssistantWork();
+      }}
+    />
+  );
 }
 
 /** La séance ouverte : ses tours, et le tour en cours ou l'attente de l'assistant (AO35, AO36). */
@@ -216,7 +259,7 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
   const initiativeId = initiative.id;
   const [sendError, setSendError] = useState<UiError | null>(null);
 
-  // La séance vient de se conclure : sa conclusion (AO44). Adresse sans séance ouverte,
+  // La séance vient de se conclure, ou d'être abandonnée : la voici terminée (AO41, AO44). Adresse sans séance ouverte,
   // ou celle d'un autre thème : l'écran suit la séance (AO34).
   const sessionTheme = session?.theme;
   const gone = session === null && !error;
@@ -230,10 +273,10 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
   const sessionId = session?.id;
   useMarkRead(initiativeId, session);
 
-  async function send(call: typeof api.sendQuestioningAnswers, turn: number, answers: string[]): Promise<boolean> {
+  async function send(call: (sessionId: string) => Promise<OpenQuestioningSessionDto>): Promise<boolean> {
     if (!sessionId) return false;
     try {
-      const { session: next } = await call(initiativeId, sessionId, { turn, answers, locale });
+      const { session: next } = await call(sessionId);
       setSendError(null);
       update(next);
       notifyAssistantWork();
@@ -247,32 +290,51 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
 
   const step = session ? questioningStep(session.turns) : null;
   const current = session?.turns.at(-1);
+  // Initiative archivée, ou auteur devenu lecteur (AO43).
+  const writable = canConduct(initiative);
   return (
     <>
       <ErrorMessage error={error} />
       {session === undefined && <p>{t('common.loading')}</p>}
+      {session && !writable && <p className="assistant-warning">{t('questioning.readOnly')}</p>}
       {session && <PastTurns session={session} />}
       {step === 'waiting' && (
         <p className="questioning-waiting" role="status">
           {t('questioning.waiting')}
         </p>
       )}
-      {step === 'stopped' && current && <StoppedTurn turn={current} />}
+      {current?.assistantUnavailable && <p className="assistant-warning">{t('assistant.unavailable')}</p>}
+      {step === 'stopped' && current && (
+        <StoppedTurn
+          turn={current}
+          onResend={writable ? () => send((id) => api.resendQuestioningTurn(initiativeId, id, { locale })) : null}
+        />
+      )}
       <ErrorMessage error={sendError} />
       {session && current && (step === 'answering' || step === 'concludeOnly') && (
         <CurrentTurn
           key={`${session.id}:${current.number}`}
           turn={current}
-          writable={canConduct(initiative)}
-          onSend={step === 'answering' ? (answers) => send(api.sendQuestioningAnswers, current.number, answers) : null}
-          onConclude={(answers) => send(api.concludeQuestioningSession, current.number, answers)}
+          writable={writable}
+          onSend={
+            step === 'answering'
+              ? (answers) => send((id) => api.sendQuestioningAnswers(initiativeId, id, { turn: current.number, answers, locale }))
+              : null
+          }
+          onConclude={(answers) => send((id) => api.concludeQuestioningSession(initiativeId, id, { turn: current.number, answers, locale }))}
         />
+      )}
+      {session && (
+        <div className="questioning-actions">
+          <AbandonSession initiativeId={initiativeId} sessionId={session.id} onAbandoned={() => update(null)} />
+          <EraseSession initiativeId={initiativeId} theme={theme} sessionId={session.id} onErased={() => update(null)} />
+        </div>
       )}
     </>
   );
 }
 
-/** Une séance terminée : ses tours, puis sa conclusion ; plus aucun tour (AO44). */
+/** Une séance terminée : ses tours, puis sa conclusion, ou son abandon ; plus aucun tour (AO41, AO44). */
 function EndedSession({ data, theme, babok, myId, sessionId }: PanelProps & { sessionId: string }) {
   const { t } = useI18n();
   const { replaceScreen } = useScreens();
@@ -318,6 +380,12 @@ function EndedSession({ data, theme, babok, myId, sessionId }: PanelProps & { se
       {session && <PastTurns session={session} />}
       {session?.conclusion && (
         <Conclusion conclusion={session.conclusion} sessionId={sessionId} data={data} babok={babok} myId={myId} onChanged={reload} />
+      )}
+      {session?.status === 'abandoned' && <p>{t('questioning.abandoned')}</p>}
+      {session && !open && (
+        <div className="questioning-actions">
+          <EraseSession initiativeId={initiativeId} theme={theme} sessionId={sessionId} />
+        </div>
       )}
     </>
   );
@@ -373,20 +441,26 @@ function Conclusion({
 }
 
 /**
- * « Mes séances conclues sur ce thème », repliée, sous les sections du thème (décision
- * du 25.12.2026) ; absente sans séance conclue. Seul leur auteur les voit.
+ * « Mes séances sur ce thème », repliée, sous les sections du thème : les séances
+ * conclues et abandonnées, et la séance ouverte quand elle est en lecture seule, que
+ * plus aucun bouton n'ouvre alors (AO43, décisions du 25.12.2026) ; absente sans
+ * séance. Seul leur auteur les voit.
  */
-export function ConcludedSessions({ initiativeId, theme, state }: { initiativeId: string; theme: ThemeNumber; state: QuestioningState }) {
+export function MySessions({ initiative, theme, state }: { initiative: InitiativeDto; theme: ThemeNumber; state: QuestioningState }) {
   const { t, locale } = useI18n();
   const { goTo } = useScreens();
+  const initiativeId = initiative.id;
   const offered = isOrientationOffered();
-  const [loaded, setLoaded] = useState<{ initiativeId: string; sessions: ConcludedSessionDto[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ initiativeId: string; sessions: EndedSessionDto[] } | null>(null);
+  // Relue aussi quand une séance est effacée.
+  const [version, setVersion] = useState(0);
+  useEffect(() => onAssistantWork(() => setVersion((v) => v + 1)), []);
   // Relue quand la séance ouverte se termine.
   const openSessionId = state.session === undefined ? undefined : (state.session?.id ?? null);
   useEffect(() => {
     if (!offered || openSessionId === undefined) return;
     let current = true;
-    api.listConcludedSessions(initiativeId).then(
+    api.listEndedSessions(initiativeId).then(
       (sessions) => current && setLoaded({ initiativeId, sessions }),
       // Liste d'appoint : sans réponse, celle déjà lue reste, et l'écran du thème n'est pas gêné.
       () => undefined,
@@ -394,20 +468,24 @@ export function ConcludedSessions({ initiativeId, theme, state }: { initiativeId
     return () => {
       current = false;
     };
-  }, [offered, initiativeId, openSessionId]);
-  const sessions = loaded?.initiativeId === initiativeId ? loaded.sessions.filter((session) => session.theme === theme) : [];
-  if (sessions.length === 0) return null;
+  }, [offered, initiativeId, openSessionId, version]);
+  const readOnly = !canConduct(initiative) && state.session?.theme === theme;
+  const ended = loaded?.initiativeId === initiativeId ? loaded.sessions.filter((session) => session.theme === theme) : [];
+  const count = ended.length + (readOnly ? 1 : 0);
+  if (count === 0) return null;
+  const line = (session: true | string, label: string) => (
+    <li key={String(session)}>
+      <button type="button" className="link" onClick={() => void goTo({ kind: 'theme', initiativeId, theme, session })}>
+        {label}
+      </button>
+    </li>
+  );
   return (
-    <details className="questioning-concluded">
-      <summary>{t('questioning.concludedSessions', { n: sessions.length })}</summary>
+    <details className="questioning-sessions">
+      <summary>{t('questioning.mySessions', { n: count })}</summary>
       <ul>
-        {sessions.map((session) => (
-          <li key={session.id}>
-            <button type="button" className="link" onClick={() => void goTo({ kind: 'theme', initiativeId, theme, session: session.id })}>
-              {t('questioning.concludedOn', { date: formatDateTime(locale, session.concludedAt) })}
-            </button>
-          </li>
-        ))}
+        {readOnly && line(true, t('questioning.openReadOnly'))}
+        {ended.map((session) => line(session.id, t(`questioning.endedOn.${session.status}`, { date: formatDateTime(locale, session.endedAt) })))}
       </ul>
     </details>
   );
@@ -442,17 +520,43 @@ function PastTurn({ turn }: { turn: QuestioningTurnDto }) {
   );
 }
 
-/** Tour échoué ou annulé, avec sa raison ; « Renvoyer » arrive au ticket 20 (AO42). */
-function StoppedTurn({ turn }: { turn: QuestioningTurnDto }) {
+/**
+ * Tour ou conclusion qui n'a pas abouti, avec sa raison, et « Renvoyer » (AO42). Un tour
+ * annulé, ses droits perdus, le dit une fois la séance redevenue utilisable ; sans
+ * `onResend`, elle est en lecture seule et le panneau l'explique déjà (AO43).
+ */
+function StoppedTurn({ turn, onResend }: { turn: QuestioningTurnDto; onResend: (() => Promise<boolean>) | null }) {
   const { t } = useI18n();
-  const reason = turn.failureReason
-    ? t(`assistantFailure.${turn.failureReason}`)
-    : turn.cancellationReason && t(`assistantCancellation.${turn.cancellationReason}`);
-  return reason ? (
-    <p className="error" role="alert">
-      {t('questioning.turnFailed', { reason })}
-    </p>
-  ) : null;
+  const [sending, setSending] = useState(false);
+  const message = turn.failureReason
+    ? t('questioning.turnFailed', { reason: t(`assistantFailure.${turn.failureReason}`) })
+    : turn.cancellationReason === 'accessLost'
+      ? onResend && t('questioning.turnCancelled')
+      : turn.cancellationReason && t('questioning.turnFailed', { reason: t(`assistantCancellation.${turn.cancellationReason}`) });
+  return (
+    <>
+      {message && (
+        <p className="error" role="alert">
+          {message}
+        </p>
+      )}
+      {onResend && (
+        <div className="questioning-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={sending}
+            onClick={() => {
+              setSending(true);
+              void onResend().finally(() => setSending(false));
+            }}
+          >
+            {t('questioning.resend')}
+          </button>
+        </div>
+      )}
+    </>
+  );
 }
 
 /**

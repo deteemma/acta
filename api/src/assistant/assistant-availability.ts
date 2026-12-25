@@ -22,3 +22,7 @@ export class AssistantAvailability {
     this.unreachable = true;
   }
 }
+
+/** La même chose pour Ollama, que les tours de séance appellent sans Hermes (AO5, ADR-0035). */
+@Injectable()
+export class OllamaAvailability extends AssistantAvailability {}

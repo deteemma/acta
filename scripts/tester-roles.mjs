@@ -54,6 +54,7 @@ const SECTIONS = [
   '44-retenir-une-proposition',
   '45-ecarter-une-proposition',
   '46-conclusion-et-notes-de-seance',
+  '47-abandon-et-effacement-d-une-seance',
 ];
 const run = {};
 for (const section of SECTIONS) run[section] = await import(`./roles/${section}.mjs`);
@@ -94,8 +95,12 @@ const { sqInitiativeId, sqOtherInitiativeId } = run['43-seance-de-questionnement
 const { rpInitiativeId } = run['44-retenir-une-proposition'];
 const { epInitiativeId } = run['45-ecarter-une-proposition'];
 const { csInitiativeId } = run['46-conclusion-et-notes-de-seance'];
+const { abInitiativeId } = run['47-abandon-et-effacement-d-une-seance'];
 
 console.log('\nNettoyage');
+await check('alice supprime l’initiative des séances abandonnées, avec les séances des autres membres : 204', async () => {
+  assert.equal((await call(alice, 'DELETE', `/initiatives/${abInitiativeId}`)).status, 204);
+});
 await check('alice supprime l’initiative des conclusions de séance, avec ses séances et leurs notes : 204', async () => {
   assert.equal((await call(alice, 'DELETE', `/initiatives/${csInitiativeId}`)).status, 204);
 });

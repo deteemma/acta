@@ -41,7 +41,7 @@ import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
 import { DesignatedThemeReminder, useOrientationAdvice } from './orientation-advice';
 import { canEditPages } from './page-screen';
-import { canBeQuestioned, ConcludedSessions, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
+import { canBeQuestioned, MySessions, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
 import { canEditRequirements } from './requirement-screen';
 import { useOpenNode } from './references';
 import { StatusLabel } from './requirement-statuses';
@@ -224,7 +224,7 @@ export function ThemeScreen({
           </ThemeSection>
         );
       })}
-      {!outside && <ConcludedSessions initiativeId={initiativeId} theme={place} state={questioning} />}
+      {!outside && <MySessions initiative={initiative} theme={place} state={questioning} />}
       {!outside && <ThemeNeighbors theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
       {session && !outside && (
         <QuestioningPanel session={session} data={data} theme={place} state={questioning} babok={babok} myId={myId} />
