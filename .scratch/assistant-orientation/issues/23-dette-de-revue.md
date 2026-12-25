@@ -30,6 +30,10 @@ Tri confié à Claude par la responsable fonctionnelle (« trie et implémente �
 | `shared/src/i18n.ts`, `questioning-session.ts`, `assistant-guide.ts` | « Tour {n} sur 5 » recopie `MAX_QUESTIONING_TURNS` ; les bornes 1 à 8 des thèmes sont récrites malgré `isThemeNumber`. | 22 | Corriger |
 | `shared/src/assistant-context.ts`, `orientation-advice.ts`, `questioning-session.ts` | Le séparateur « : » selon la langue est récrit trois fois. | 22 | Corriger |
 | `web/src/styles.css`, `orientation-advice.tsx`, `proposal-card.tsx` | La classe `questioning-actions` range aussi les boutons de l'avis et des propositions : nom trompeur. `margin-top: 0.2em` écrit en dur sur l'icône d'une question (ADR-0018). | 22 | Corriger |
+| `api/src/assistant/questioning-session.service.ts` (`resend`) | « Renvoyer » ne dit pas quel tour il vise : avec deux onglets, l'un resté sur un tour échoué, l'autre ayant demandé une conclusion elle aussi échouée, « Renvoyer » dans le premier redemande la conclusion. Rare, sans perte de données. | 23 | À trier |
+| `scripts/rejeu-guides/appeler.mjs` | La lecture de `num_ctx` recopie celle d'`OllamaClient.contextLength`. | 23 | À trier |
+| `web/src/questioning-session.tsx` | Les réponses saisies sont suivies à deux endroits (`typedTurn` et `useUnsavedForm`). | 23 | À trier |
+| `scripts/roles/commun.mjs` | `inDbTransaction` pourrait s'appuyer sur `inRolledBackTransaction`. | 23 | À trier |
 
 Les remarques gardées en dette restent dans ce ticket : une revue qui les retrouve ne les rapporte pas de nouveau.
 

@@ -429,7 +429,7 @@ describe('saisies du BA (AO36, décision du 21.12.2026)', () => {
     assert.equal(conclude(['x'.repeat(2_001)], 5).success, false);
   });
 
-  test('« Renvoyer » ne porte que la langue de l’auteur à ce moment (AO39, AO42)', () => {
+  test('« Renvoyer » demande une langue d’ACTA, celle de l’auteur à ce moment (AO39, AO42)', () => {
     assert.equal(resendTurnSchema.safeParse({ locale: 'de' }).success, false);
     assert.equal(resendTurnSchema.safeParse({}).success, false);
   });
