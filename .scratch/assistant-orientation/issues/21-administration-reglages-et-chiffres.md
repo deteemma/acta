@@ -4,7 +4,7 @@
 
 **Blocked by:** 15 — Tentatives, indisponibilité et échecs de l'avis d'orientation ; 20 — Séance : abandon, échecs, droits et effacement
 
-**Status:** ready-for-human (réalisé le 25.12.2026, en attente de validation sur acta.localhost)
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026, sur acta.localhost)
 
 Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58 ; ADR-0034, points 6 et 7 ; ADR-0029 ; ADR-0025 (modèle de la fonction d'agrégats).
 
@@ -15,7 +15,7 @@ Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58
 - [x] Fonction `SECURITY DEFINER` qui commence par `require_admin()` et ne livre que des agrégats ; synthèse dans `@app/shared` ; une séance effacée n'y compte plus (AO56, ADR-0034).
 - [x] Section de `scripts/roles/` : seul l'administrateur obtient les chiffres, sans auteur ni initiative ; il ne lit aucun avis, séance ni note (AO58).
 - [x] Textes en français et en anglais (AO59).
-- [ ] Validation à la main : heure modifiée puis retour à la valeur du fichier, chiffres après un passage et une séance.
+- [x] Validation à la main : heure modifiée puis retour à la valeur du fichier, chiffres après un passage et une séance.
 
 ## Compte rendu (25.12.2026)
 
@@ -37,7 +37,7 @@ Règles : [spécification](../spec.md) AO53 à AO56, AO57 (administrateur), AO58
 - Un avis en retard d'un passage précédent (Ollama arrêté une journée, par exemple) reste compté dans son passage d'origine ; une ligne « Avis encore en attente » compte les avis pas encore terminés, de tous les passages.
 - Une séance compte sous la version de son dernier tour abouti ou de sa conclusion ; un tour échoué ou annulé ne compte pas.
 
-**Points d'interprétation, à confirmer à la validation**
+**Points d'interprétation, confirmés par la responsable fonctionnelle le 25.12.2026** (reportés dans la spécification : AO53 à AO55)
 - La durée moyenne d'un avis porte sur les avis produits, de la lecture de l'initiative à la fin.
 - Les 30 derniers jours se comptent depuis la mise en file de l'avis.
 - « Encore ouvertes » compte les séances ouvertes en ce moment, pas toutes celles qui l'ont été.
