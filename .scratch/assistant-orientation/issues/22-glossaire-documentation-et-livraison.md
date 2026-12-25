@@ -4,7 +4,7 @@
 
 **Blocked by:** 13 — Première version des deux guides et des deux initiatives fictives ; 21 — Administration : réglages de nuit et chiffres
 
-**Status:** ready-for-human (réalisé le 25.12.2026 ; attend la relecture des textes anglais, la validation et l'accord de déploiement)
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026)
 
 Règles : [spécification](../spec.md), « Mises à jour de la documentation », « Cas limites » (procédures existantes), AO59.
 
@@ -12,7 +12,7 @@ Règles : [spécification](../spec.md), « Mises à jour de la documentation »,
 - [x] `INSTALL.md`, « Assistant » : brancher l'API au réseau `assistant-modele`, `OLLAMA_URL` donnée à l'API ; `.env.example` : les trois variables de nuit et le rôle d'`OLLAMA_URL` ; commentaire « Hermes ↔ Ollama » de `compose.yaml` corrigé.
 - [x] Spécification des thèmes : TH17 renvoie à AO20 pour le dernier avis.
 - [x] Guides validés au ticket 13 mis en service, version notée (avis 1.1, questionnement 1.2).
-- [ ] Relecture d'ensemble des textes anglais par la responsable.
+- [x] Relecture d'ensemble des textes anglais par la responsable : quatre corrections acceptées et appliquées (25.12.2026).
 - [x] Revue de code du chantier ; remarques non corrigées dans un ticket de dette ([23](23-dette-de-revue.md)).
 - [ ] Version 1.9.0 déployée (`./deployer.sh`), sans APK ; en production : réseau vers Ollama vérifié, premier passage de nuit contrôlé le lendemain, Caddy et sites vérifiés depuis le PC.
 
@@ -22,7 +22,7 @@ Règles : [spécification](../spec.md), « Mises à jour de la documentation »,
 
 **Documentation** : la plus grande partie d'`INSTALL.md`, de `.env.example` et de `compose.yaml` avait été faite aux tickets 14 à 21. Ajouté : le cas d'une installation déjà en service (rien à brancher à la main, l'API rejoint le réseau au déploiement). Glossaire : les cinq entrées prévues, et « Avis non lu », étendue aux tours et aux conclusions (AO40).
 
-**Textes anglais** : les 115 textes nouveaux sont dans [`textes-22/textes-anglais.md`](../textes-22/textes-anglais.md), avec quatre corrections proposées, à décider par la responsable.
+**Textes anglais** : les 115 textes nouveaux sont dans [`textes-22/textes-anglais.md`](../textes-22/textes-anglais.md), avec quatre corrections, acceptées par la responsable et appliquées le 25.12.2026.
 
 **Revue d'ensemble du chantier** (depuis la 1.8.0), un défaut corrigé : le nom d'une personne qui avait écarté une proposition puis quitté l'initiative pouvait être remplacé par son identifiant de compte dans « Écartée par… » (AO28). Migration 0069, contrôlée dans la section 45. Aucun défaut trouvé dans les permissions, le passage de nuit, les relances, les limites ni les chiffres. Deux questions de règle et les remarques de code sont dans le [ticket 23](23-dette-de-revue.md).
 

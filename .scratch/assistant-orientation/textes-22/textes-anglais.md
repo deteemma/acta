@@ -4,7 +4,7 @@ Tous les textes ajoutés ou modifiés depuis la version 1.8.0, relevés dans `sh
 
 ## Corrections proposées
 
-En anglais, *advice* ne se compte pas : « an advice », « per advice » sont des fautes. Rien n'est changé dans l'application tant que la responsable fonctionnelle n'a pas décidé.
+En anglais, *advice* ne se compte pas : « an advice », « per advice » sont des fautes. Corrections acceptées par la responsable fonctionnelle et appliquées le 25.12.2026 ; la liste ci-dessous montre les textes d'avant.
 
 | Clé | Anglais actuel | Anglais proposé |
 |---|---|---|
