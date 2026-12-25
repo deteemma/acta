@@ -4,18 +4,18 @@
 
 **Blocked by:** 16 — Retenir une proposition
 
-**Status:** ready-for-agent
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026, sur acta.localhost)
 
 Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un changement), AO13 (liste transmise), AO57, AO58 ; [ticket 01](01-contenu-propose-par-l-assistant.md), point 12. Aspect et textes : ticket 07, point 7.
 
-- [ ] « Écarter » : carte grisée, « Écartée par vous, aujourd'hui » pour soi, « Écartée par {nom}, le {date} » pour les autres ; « Revenir sur ce choix » (AO28).
-- [ ] Même droit que pour retenir ; lecteur et initiative archivée : ni « Écarter » ni « Revenir sur ce choix » (AO29).
-- [ ] Liste des écartées de l'initiative (sorte et titre), sans limite ; « Revenir sur ce choix » en retire la proposition (AO31).
-- [ ] Liste envoyée à chaque nouvel avis avec la consigne de ne pas les reproposer (AO13, AO31) ; marques disparues avec l'avis remplacé, liste gardée (AO30).
-- [ ] Écarter ou revenir sur ce choix ne déclenche pas de nouvel avis (AO8).
-- [ ] RLS et `shared/src/roles.ts` ; section de `scripts/roles/` (AO57, AO58).
-- [ ] Textes en français et en anglais.
-- [ ] Validation à la main : écarter, revenir sur ce choix, vue d'un autre membre, liste présente dans les données de l'avis suivant.
+- [x] « Écarter » : carte grisée, « Écartée par vous, aujourd'hui » pour soi, « Écartée par {nom}, le {date} » pour les autres ; « Revenir sur ce choix » (AO28).
+- [x] Même droit que pour retenir ; lecteur et initiative archivée : ni « Écarter » ni « Revenir sur ce choix » (AO29).
+- [x] Liste des écartées de l'initiative (sorte et titre), sans limite ; « Revenir sur ce choix » en retire la proposition (AO31).
+- [x] Liste envoyée à chaque nouvel avis avec la consigne de ne pas les reproposer (AO13, AO31) ; marques disparues avec l'avis remplacé, liste gardée (AO30).
+- [x] Écarter ou revenir sur ce choix ne déclenche pas de nouvel avis (AO8).
+- [x] RLS et `shared/src/roles.ts` ; section de `scripts/roles/` (AO57, AO58).
+- [x] Textes en français et en anglais.
+- [x] Validation à la main : écarter, revenir sur ce choix, vue d'un autre membre, liste présente dans les données de l'avis suivant.
 
 ## Commentaires
 
@@ -39,3 +39,11 @@ Règles : [spécification](../spec.md) AO28 à AO31, AO8 (écarter n'est pas un 
 - Corrigé : la règle « retenir et écarter s'excluent » (point 1) est écrite une seule fois dans `shared` (`retainRefusal`, `rejectRefusal`), utilisée par l'API et l'écran ; remise au glossaire une fois confirmée.
 - Corrigé : anglais « Dismissed by you, today », comme dans la maquette ; noms harmonisés (`undoReject`, `undoRejectProposal`) ; verrou et refus communs aux deux services dans `proposal-choice.ts`.
 - Laissé tel quel : le mot anglais « Dismiss » est aussi celui d'« Écarter une suggestion » ; il vient de la maquette (AO59).
+
+## Compte rendu (25.12.2026)
+
+**Points d'interprétation** : les quatre confirmés le 24.12.2026, reportés dans la spécification (AO28) et le glossaire.
+
+**Essai local**, avec le modèle du serveur par le tunnel (`OLLAMA_URL` ajoutée puis retirée) : avis de NAV611 relancé à la main (travail de la nuit remis en file). Premier avis : partie prenante « Sponsor », Action « Établir le cadre de gouvernance », Risque « Risque de clôture précipitée ». La responsable a écarté le Risque, est revenue sur ce choix, a regardé la carte avec un autre membre. Avis relancé : données lues après le choix, deux propositions seulement (« Sponsor », « Définir le cadre de gouvernance ») ; le Risque n'est pas reproposé ; la marque a disparu avec l'avis remplacé, le Risque reste dans la liste des écartées.
+
+**Non vu** : le message envoyé au modèle n'est pas enregistré ; la place de la liste dans ce message est vérifiée par les tests unitaires et le test du traitement de fond.
