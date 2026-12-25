@@ -33,8 +33,9 @@ export class OrientationWorker {
   private readonly running = new Set<string>();
 
   constructor(
-    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'ollamaUrl' | 'nightlyTime' | 'attemptPolicy'>,
-    @Inject(InstallationSettingsService) private readonly address: Pick<InstallationSettingsService, 'assistantModel'>,
+    @Inject(AppConfig) private readonly config: Pick<AppConfig, 'ollamaUrl'>,
+    @Inject(InstallationSettingsService)
+    private readonly settings: Pick<InstallationSettingsService, 'assistantModel' | 'nightlyTime' | 'attemptPolicy'>,
     @Inject(DatabaseOrientationQueue) private readonly queue: OrientationQueue,
     @Inject(OrientationReadingService) private readonly data: OrientationReader,
     @Inject(OllamaClient) private readonly ollama: OllamaPort,
@@ -51,10 +52,11 @@ export class OrientationWorker {
     if (!url) return;
     // ACTA arrêté pendant un avis : tentative échouée, « assistant indisponible » (AO5).
     for (const job of await this.queue.abandoned([...this.running])) await this.fail(job, 'unavailable', 'ACTA arrêté pendant l’avis', now);
-    const night = nightToRun(now(), this.config.nightlyTime, await this.queue.lastNight());
+    // Réglages relus à chaque fois : une modification vaut dès le passage suivant, sans redémarrage (AO53).
+    const night = nightToRun(now(), await this.settings.nightlyTime(), await this.queue.lastNight());
     if (night) {
       // Les tentatives du début du passage valent pour ses relances (AO53) ; à 0, aucun avis (AO10).
-      const policy = this.config.attemptPolicy;
+      const policy = await this.settings.attemptPolicy();
       await this.queue.startNight(night, orientationAdviceEnabled(policy.attempts) ? await this.data.changedInitiatives() : [], policy);
     }
     for (let next = await this.queue.next(this.inProgress, now()); next; next = await this.queue.next(this.inProgress, now())) {
@@ -65,7 +67,7 @@ export class OrientationWorker {
   /** Lit l'initiative et envoie l'appel ; faux si Ollama est injoignable : l'avis reste en file, sans consommer de tentative (AO5). */
   private async start(url: string, job: OrientationJob, limits: OrientationLimits, now: () => Date): Promise<boolean> {
     try {
-      const model = await this.address.assistantModel();
+      const model = await this.settings.assistantModel();
       const contextLength = await this.ollama.contextLength(url, model);
       const readAt = now();
       const read = await this.data.read(job.initiativeId);

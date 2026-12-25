@@ -3,7 +3,8 @@
 // (assistant-admin.ts), et les chiffres globaux, jamais une demande ni par
 // personne ni par initiative. Montré dès que la clé de Hermes est dans .env : en
 // tête, l'adresse de l'assistant, Réglage d'installation (ADR-0029) ; paramètres
-// et chiffres seulement une fois l'assistant installé (AS25).
+// et chiffres seulement une fois l'assistant installé (AS25). Réglages du passage
+// de nuit et chiffres des avis d'orientation seulement s'ils sont proposés (AO4, AO53).
 import {
   ASSISTANT_FAILURE_REASONS,
   ASSISTANT_MODES,
@@ -23,10 +24,12 @@ import {
 } from '@app/shared';
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { InstallationSettingForm, InstallationSettingHistory } from './admin-installation-settings';
+import { OrientationStatistics } from './admin-orientation-statistics';
 import { api } from './api';
 import { setAssistantInstalled } from './auth';
 import { ErrorMessage, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
+import { formatNumber, useDuration } from './statistics-format';
 import { useUnsavedForm } from './unsaved-changes';
 
 type SettingsForm = Record<AssistantSettingField, string>;
@@ -74,12 +77,7 @@ export function AssistantAdminSection() {
       ) : (
         <>
           {installation.settings.map((setting) => (
-            // Valeur enregistrée : le champ repart de la valeur effective.
-            <InstallationSettingForm
-              key={`${setting.setting}:${setting.value}:${setting.replaced?.at ?? ''}`}
-              setting={setting}
-              onChanged={loadInstallation}
-            />
+            <InstallationSettingForm key={setting.setting} setting={setting} onChanged={loadInstallation} />
           ))}
           <InstallationSettingHistory history={installation.history} />
         </>
@@ -92,6 +90,7 @@ export function AssistantAdminSection() {
             <small>{t('admin.assistant.notInstalled')}</small>
           </p>
         ))}
+      {installation?.orientation && <OrientationStatistics />}
     </section>
   );
 }
@@ -215,26 +214,7 @@ function SettingsFormView({
   );
 }
 
-/** Nombre écrit selon la langue d'ACTA. */
-const formatNumber = (locale: string, value: number) => new Intl.NumberFormat(locale).format(value);
-
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** Durée lisible : « 1 h 05 min », « 3 min 12 s », « 45 s » ; « — » sans demande mesurée. */
-function useDuration() {
-  const { t } = useI18n();
-  return (seconds: number | null): string => {
-    if (seconds === null) return t('admin.assistant.noMeasure');
-    if (seconds >= 3600) {
-      const h = Math.floor(seconds / 3600);
-      return t('admin.assistant.duration.hours', { h, m: String(Math.floor((seconds % 3600) / 60)).padStart(2, '0') });
-    }
-    if (seconds >= 60) {
-      return t('admin.assistant.duration.minutes', { m: Math.floor(seconds / 60), s: String(seconds % 60).padStart(2, '0') });
-    }
-    return t('admin.assistant.duration.seconds', { s: seconds });
-  };
-}
 
 /** Un tableau : une ligne par chiffre, une colonne par période (AS33). */
 function StatisticsView({ statistics }: { statistics: AssistantStatisticsDto }) {

@@ -65,6 +65,7 @@ import type {
   MeDto,
   OrphanInitiativeDto,
   OrientationAdviceResponse,
+  OrientationStatisticsDto,
   ProposalOrigin,
   EndedSessionDto,
   OpenQuestioningSessionDto,
@@ -301,6 +302,8 @@ export const api = {
   setAssistantSettings: (input: AssistantSettings) =>
     request<AssistantSettings>('/admin/assistant/settings', { method: 'PUT', body: JSON.stringify(input) }),
   getAssistantStatistics: () => request<AssistantStatisticsDto>('/admin/assistant/statistics'),
+  /** Chiffres de l'avis d'orientation et des guides (AO54, AO55) ; 404 s'ils ne sont pas proposés (AO4). */
+  getOrientationStatistics: () => request<OrientationStatisticsDto>('/admin/assistant/orientation-statistics'),
   /** Réglages d'installation de l'onglet « Assistant » (ADR-0029) ; 404 sans clé de Hermes. */
   getAssistantInstallation: () => request<AssistantInstallationDto>('/admin/installation-settings/assistant'),
   /** Réglages d'installation de l'onglet « Connexions » : secrets jamais renvoyés (RI12). */

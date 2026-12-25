@@ -12,7 +12,14 @@ import {
   type InstallationSetting,
   type InstallationSettingRefusal,
   isInstallationSetting,
+  isNightlyRunSetting,
   isSecretSetting,
+  NIGHTLY_RUN_SETTINGS,
+  type NightlyRunSetting,
+  nightlyTime,
+  type OrientationAttemptPolicy,
+  orientationAttempts,
+  orientationRetryDelayMinutes,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { AppConfig } from '../config/app-config.js';
@@ -20,7 +27,7 @@ import { DatabaseService, type Tx } from '../db/database.service.js';
 
 /**
  * Réglages d'installation (ADR-0029, reglages-installation tickets 02 à 04) :
- * la valeur d'un administrateur, gardée en base (migrations 0053 à 0055),
+ * la valeur d'un administrateur, gardée en base (migrations 0053 à 0055 et 0067),
  * l'emporte sur celle de .env (RI4). Lue à chaque usage, sans mémoire dans
  * l'API : une modification s'applique dès la demande suivante, sans
  * redémarrage (RI5). Les identifiants des fournisseurs passent par
@@ -35,7 +42,7 @@ export class InstallationSettingsService {
   ) {}
 
   /** Valeur effective d'un réglage de l'assistant, hors de toute requête d'administrateur. */
-  async effective(setting: (typeof ASSISTANT_INSTALLATION_SETTINGS)[number]): Promise<string> {
+  async effective(setting: (typeof ASSISTANT_INSTALLATION_SETTINGS)[number] | NightlyRunSetting): Promise<string> {
     const stored = await this.database.asSystem(async (tx) => {
       const { rows } = await sql<{ value: string | null }>`SELECT installation_setting_value(${setting}) AS value`.execute(tx);
       return rows[0]?.value ?? null;
@@ -73,6 +80,19 @@ export class InstallationSettingsService {
     return this.effective('assistantModel');
   }
 
+  /** Heure effective du passage de nuit, HH:MM, à l'heure du serveur (AO7, AO53). */
+  async nightlyTime(): Promise<string> {
+    return nightlyTime(await this.effective('orientationNightlyTime'));
+  }
+
+  /** Tentatives effectives d'un avis d'orientation et délai entre deux (AO10, AO53). */
+  async attemptPolicy(): Promise<OrientationAttemptPolicy> {
+    return {
+      attempts: orientationAttempts(await this.effective('orientationAttempts')),
+      retryDelayMinutes: orientationRetryDelayMinutes(await this.effective('orientationRetryDelayMinutes')),
+    };
+  }
+
   /** Routes de l'assistant : elles n'existent pas sans assistant installé (AS25). */
   async requireAssistantInstalled(): Promise<void> {
     if (!(await this.assistantConnection())) throw new NotFoundException();
@@ -91,13 +111,16 @@ export class InstallationSettingsService {
   /**
    * Onglet « Assistant » (RI7, RI9, RI10) : ouvert dès que la clé de Hermes est
    * dans .env, même sans adresse, pour que l'administrateur puisse la saisir
-   * (décision de la responsable fonctionnelle du 02.12.2026).
+   * (décision de la responsable fonctionnelle du 02.12.2026). Les réglages du
+   * passage de nuit, historique compris, seulement si les avis sont proposés (AO4, AO53).
    */
   async assistantTab(adminId: string): Promise<AssistantInstallationDto> {
     this.requireAssistantKey();
-    const tab = await this.tab(adminId, ASSISTANT_INSTALLATION_SETTINGS);
+    const orientation = await this.hasOrientation();
+    const tab = await this.tab(adminId, [...ASSISTANT_INSTALLATION_SETTINGS, ...(orientation ? NIGHTLY_RUN_SETTINGS : [])]);
     return {
       installed: assistantConnection(tab.settings.find((s) => s.setting === 'assistantUrl')?.value, this.config.assistantApiKey ?? undefined) !== null,
+      orientation,
       ...tab,
     };
   }
@@ -151,13 +174,13 @@ export class InstallationSettingsService {
     };
   }
 
-  /** Remplacement de l'adresse ou du modèle de l'assistant, tracé dans l'historique (RI4, RI10, RI13, RI14). */
+  /** Remplacement d'un réglage de l'onglet « Assistant », tracé dans l'historique (RI4, RI10, RI13, RI14). */
   async set(adminId: string, setting: InstallationSetting, value: string): Promise<void> {
     const checked = checkedValue(setting, value);
     await this.database.asAdmin(adminId, (tx) => this.writeIn(tx, setting, checked));
   }
 
-  /** « Revenir à la valeur du fichier » pour l'adresse ou le modèle de l'assistant (RI6), tracé (RI10). */
+  /** « Revenir à la valeur du fichier » pour un réglage de l'onglet « Assistant » (RI6), tracé (RI10). */
   async revert(adminId: string, setting: InstallationSetting): Promise<void> {
     const refused = checkRevertToFile(setting, this.config.fileSettings[setting] !== '', false);
     if (refused) throw installationSettingRefusal(refused);
@@ -174,10 +197,11 @@ export class InstallationSettingsService {
     await sql`SELECT admin_revert_installation_setting(${setting}, ${this.config.fileSettings[setting]})`.execute(tx);
   }
 
-  /** Réglage connu et montré : ceux de l'assistant n'existent pas sans sa clé (AS25). */
-  known(setting: string): InstallationSetting {
+  /** Réglage connu et montré : ceux de l'assistant n'existent pas sans sa clé (AS25), ceux du passage de nuit sans avis proposés (AO4). */
+  async known(setting: string): Promise<InstallationSetting> {
     if (!isInstallationSetting(setting)) throw new NotFoundException();
     if (ASSISTANT_INSTALLATION_SETTINGS.some((s) => s === setting)) this.requireAssistantKey();
+    if (isNightlyRunSetting(setting)) await this.requireOrientation();
     return setting;
   }
 
@@ -195,7 +219,7 @@ export function checkedValue(setting: InstallationSetting, value: string): strin
 
 /** Réponse HTTP d'un refus : saisie invalide (400) ou retour impossible (409). */
 export function installationSettingRefusal(reason: InstallationSettingRefusal) {
-  return reason === 'empty' || reason === 'invalidUrl'
-    ? new BadRequestException({ statusCode: 400, refusal: reason })
-    : new ConflictException({ statusCode: 409, refusal: reason });
+  return reason.endsWith('MissingFromFile')
+    ? new ConflictException({ statusCode: 409, refusal: reason })
+    : new BadRequestException({ statusCode: 400, refusal: reason });
 }

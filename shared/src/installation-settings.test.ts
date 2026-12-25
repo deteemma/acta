@@ -6,9 +6,11 @@ import {
   checkSettingValue,
   effectiveSettingValue,
   fileSettingValue,
+  installationSettingRefusalParams,
   isProviderConfigured,
   isSecretSetting,
   needsReplaceConfirmation,
+  NIGHTLY_RUN_SETTINGS,
   settingProvider,
 } from './installation-settings.js';
 
@@ -102,6 +104,51 @@ test('le modèle de l’assistant est un réglage de l’onglet « Assistant »,
   assert.equal(settingProvider('assistantModel'), null);
   assert.equal(needsReplaceConfirmation('assistantModel', true), false);
   assert.equal(checkRevertToFile('assistantModel', true, false), null);
+});
+
+// Réglages du passage de nuit (AO53, ADR-0034).
+
+test('réglages du passage de nuit : les bornes sont incluses, la valeur s’enregistre sans espaces ni zéro inutile', () => {
+  for (const [setting, value, saved] of [
+    ['orientationNightlyTime', '00:00', '00:00'],
+    ['orientationNightlyTime', ' 23:59 ', '23:59'],
+    ['orientationAttempts', '0', '0'],
+    ['orientationAttempts', '03', '3'],
+    ['orientationRetryDelayMinutes', '5', '5'],
+    ['orientationRetryDelayMinutes', '180', '180'],
+  ] as const) {
+    assert.deepEqual(checkSettingValue(setting, value), { value: saved });
+  }
+});
+
+test('réglages du passage de nuit : hors bornes, le refus donne les bornes ; vide, il est refusé comme vide', () => {
+  for (const value of ['24:00', '12:60', '2:00', '2 h']) {
+    assert.deepEqual(checkSettingValue('orientationNightlyTime', value), { refusal: 'nightlyTimeOutOfBounds' }, value);
+  }
+  for (const value of ['4', '-1', '1.5']) {
+    assert.deepEqual(checkSettingValue('orientationAttempts', value), { refusal: 'orientationAttemptsOutOfBounds' }, value);
+  }
+  for (const value of ['4', '181', '30 min']) {
+    assert.deepEqual(checkSettingValue('orientationRetryDelayMinutes', value), { refusal: 'orientationRetryDelayOutOfBounds' }, value);
+  }
+  assert.deepEqual(checkSettingValue('orientationAttempts', ' '), { refusal: 'empty' });
+  const bounds = (refusal: Parameters<typeof installationSettingRefusalParams>[0]) => {
+    const { min, max } = installationSettingRefusalParams(refusal);
+    return [min, max];
+  };
+  assert.deepEqual(bounds('nightlyTimeOutOfBounds'), ['00:00', '23:59']);
+  assert.deepEqual(bounds('orientationAttemptsOutOfBounds'), [0, 3]);
+  assert.deepEqual(bounds('orientationRetryDelayOutOfBounds'), [5, 180]);
+  assert.deepEqual(installationSettingRefusalParams('empty'), {});
+});
+
+test('variable de nuit absente, vide ou hors bornes dans le fichier : sa valeur de départ, vers laquelle on peut revenir (AO53)', () => {
+  const start = { orientationNightlyTime: '02:00', orientationAttempts: '1', orientationRetryDelayMinutes: '30' };
+  for (const setting of NIGHTLY_RUN_SETTINGS) {
+    for (const raw of [undefined, '', '999']) assert.equal(fileSettingValue(setting, raw), start[setting]);
+    assert.equal(checkRevertToFile(setting, true, false), null);
+  }
+  assert.equal(fileSettingValue('orientationNightlyTime', ' 03:30 '), '03:30');
 });
 
 test('revenir à la valeur du fichier est refusé si le fichier ne donne pas de modèle (décision du 04.12.2026)', () => {

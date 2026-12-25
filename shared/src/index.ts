@@ -29,6 +29,7 @@ export * from './mobile-release.js';
 export * from './offline-copy.js';
 export * from './offline-session.js';
 export * from './orientation-advice.js';
+export * from './orientation-statistics.js';
 export * from './pending-sends.js';
 export * from './proposal-origin.js';
 export * from './questioning-session.js';

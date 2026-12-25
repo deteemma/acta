@@ -83,9 +83,8 @@ export function ConnectionsSection() {
                 {installation.settings
                   .filter((s) => settingProvider(s.setting) === provider.alias)
                   .map((setting) => (
-                    // Valeur enregistrée : le champ repart de la valeur effective.
                     <InstallationSettingForm
-                      key={`${setting.setting}:${setting.value}:${setting.replaced?.at ?? ''}`}
+                      key={setting.setting}
                       setting={setting}
                       providerEnabled={provider.enabled}
                       onChanged={load}

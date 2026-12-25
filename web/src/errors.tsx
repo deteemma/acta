@@ -2,6 +2,8 @@ import {
   AGILE_TECHNIQUES_IN_USE,
   type AgileTechniquesInUseBody,
   type AdminRefusal,
+  type InstallationSettingRefusal,
+  installationSettingRefusalParams,
   isActionRefusal,
   isAdminRefusal,
   isAssistantRefusal,
@@ -55,7 +57,7 @@ export function toUiError(error: unknown): UiError {
     if (isRequirementRefusal(error.refusal)) return { key: `requirement.refusal.${error.refusal}` };
     if (isScenarioRefusal(error.refusal)) return { key: `scenario.refusal.${error.refusal}` };
     if (isRequirementStatusRefusal(error.refusal)) return { key: `requirementStatus.refusal.${error.refusal}` };
-    if (isInstallationSettingRefusal(error.refusal)) return { key: `installationSetting.refusal.${error.refusal}` };
+    if (isInstallationSettingRefusal(error.refusal)) return installationSettingRefusalError(error.refusal);
     return error.status === 409 ? { key: 'initiatives.codeTaken' } : { key: 'error.http', params: { status: error.status } };
   }
   return { raw: String(error) };
@@ -66,6 +68,12 @@ export const teamRefusalError = (refusal: TeamRefusal): UiError => ({ key: `team
 
 /** Refus de l'administration des comptes (règles de @app/shared). */
 export const adminRefusalError = (refusal: AdminRefusal): UiError => ({ key: `admin.refusal.${refusal}` });
+
+/** Refus d'un Réglage d'installation, avec ses bornes s'il en a (AO53). */
+export const installationSettingRefusalError = (refusal: InstallationSettingRefusal): UiError => ({
+  key: `installationSetting.refusal.${refusal}`,
+  params: installationSettingRefusalParams(refusal),
+});
 
 export function ErrorMessage({ error }: { error: UiError | null }) {
   const { t } = useI18n();

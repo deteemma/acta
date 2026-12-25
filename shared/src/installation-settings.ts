@@ -4,8 +4,15 @@
 // et le web ; la base garde la valeur et l'historique (migration 0053).
 import { z } from 'zod';
 import type { IdentityProvider } from './access-requests.js';
+import {
+  integerWithin,
+  NIGHTLY_TIME_BOUNDS,
+  nightlyTimeWithin,
+  ORIENTATION_ATTEMPTS_BOUNDS,
+  ORIENTATION_RETRY_DELAY_BOUNDS,
+} from './orientation-advice.js';
 
-/** Réglages d'installation, et eux seuls (RI2). */
+/** Réglages d'installation, et eux seuls (RI2 ; ceux du passage de nuit : ADR-0034, point 7). */
 export const INSTALLATION_SETTINGS = [
   'assistantUrl',
   'assistantModel',
@@ -13,6 +20,9 @@ export const INSTALLATION_SETTINGS = [
   'googleClientSecret',
   'microsoftClientId',
   'microsoftClientSecret',
+  'orientationNightlyTime',
+  'orientationAttempts',
+  'orientationRetryDelayMinutes',
 ] as const;
 export type InstallationSetting = (typeof INSTALLATION_SETTINGS)[number];
 
@@ -21,6 +31,47 @@ export const isInstallationSetting = (value: unknown): value is InstallationSett
 
 /** Réglages montrés par l'onglet « Assistant » de l'Administration (RI9). */
 export const ASSISTANT_INSTALLATION_SETTINGS = ['assistantUrl', 'assistantModel'] as const satisfies readonly InstallationSetting[];
+
+/** Réglages du passage de nuit (AO53), dans le même onglet, seulement si les avis d'orientation sont proposés (AO4). */
+export const NIGHTLY_RUN_SETTINGS = [
+  'orientationNightlyTime',
+  'orientationAttempts',
+  'orientationRetryDelayMinutes',
+] as const satisfies readonly InstallationSetting[];
+export type NightlyRunSetting = (typeof NIGHTLY_RUN_SETTINGS)[number];
+
+export const isNightlyRunSetting = (setting: InstallationSetting): setting is NightlyRunSetting => NIGHTLY_RUN_SETTINGS.some((s) => s === setting);
+
+interface NightlyRunRule {
+  bounds: { start: string | number; min: string | number; max: string | number };
+  /** Valeur sous la forme où elle s'applique ; null hors bornes. */
+  parse: (raw: string | undefined) => string | number | null;
+  refusal: InstallationSettingRefusal;
+}
+const NIGHTLY_RUN_RULES: Record<NightlyRunSetting, NightlyRunRule> = {
+  orientationNightlyTime: { bounds: NIGHTLY_TIME_BOUNDS, parse: nightlyTimeWithin, refusal: 'nightlyTimeOutOfBounds' },
+  orientationAttempts: {
+    bounds: ORIENTATION_ATTEMPTS_BOUNDS,
+    parse: (raw) => integerWithin(raw, ORIENTATION_ATTEMPTS_BOUNDS),
+    refusal: 'orientationAttemptsOutOfBounds',
+  },
+  orientationRetryDelayMinutes: {
+    bounds: ORIENTATION_RETRY_DELAY_BOUNDS,
+    parse: (raw) => integerWithin(raw, ORIENTATION_RETRY_DELAY_BOUNDS),
+    refusal: 'orientationRetryDelayOutOfBounds',
+  },
+};
+
+/** Bornes et valeur de départ d'un réglage du passage de nuit, pour ses textes. */
+export const nightlyRunBounds = (setting: NightlyRunSetting): { start: string | number; min: string | number; max: string | number } => ({
+  ...NIGHTLY_RUN_RULES[setting].bounds,
+});
+
+/** Bornes citées par le message d'un refus hors bornes ; aucune pour les autres refus. */
+export function installationSettingRefusalParams(refusal: InstallationSettingRefusal): Record<string, string | number> {
+  const setting = NIGHTLY_RUN_SETTINGS.find((s) => NIGHTLY_RUN_RULES[s].refusal === refusal);
+  return setting ? nightlyRunBounds(setting) : {};
+}
 
 /** Identifiant et secret de chaque Fournisseur de connexion (`GOOGLE_CLIENT_ID`…). */
 export const PROVIDER_CREDENTIAL_SETTINGS = {
@@ -55,8 +106,13 @@ export function settingProvider(setting: InstallationSetting): IdentityProvider 
 /**
  * Valeur du fichier `.env`, sous la forme où elle s'applique : sans espaces
  * autour, et sans « / » final pour l'adresse de l'assistant ; vide si absente.
+ * Un réglage du passage de nuit absent, vide ou hors bornes vaut sa valeur de départ (AO53).
  */
 export function fileSettingValue(setting: InstallationSetting, raw: string | undefined): string {
+  if (isNightlyRunSetting(setting)) {
+    const { parse, bounds } = NIGHTLY_RUN_RULES[setting];
+    return String(parse(raw) ?? bounds.start);
+  }
   const value = raw?.trim() ?? '';
   return setting === 'assistantUrl' ? value.replace(/\/+$/, '') : value;
 }
@@ -80,6 +136,9 @@ export const INSTALLATION_SETTING_REFUSALS = [
   'assistantUrlMissingFromFile',
   'assistantModelMissingFromFile',
   'providerEnabledValueMissingFromFile',
+  'nightlyTimeOutOfBounds',
+  'orientationAttemptsOutOfBounds',
+  'orientationRetryDelayOutOfBounds',
 ] as const;
 export type InstallationSettingRefusal = (typeof INSTALLATION_SETTING_REFUSALS)[number];
 
@@ -89,7 +148,8 @@ export const isInstallationSettingRefusal = (value: unknown): value is Installat
 /**
  * Contrôle de forme d'une valeur saisie (RI13), sans essai de connexion : champ
  * non vide, adresse de l'assistant en `http://` ou `https://`. La valeur
- * s'enregistre sans les espaces qui l'entourent ni « / » final.
+ * s'enregistre sans les espaces qui l'entourent ni « / » final. Un réglage du
+ * passage de nuit hors bornes est refusé avec ses bornes (AO53).
  */
 export function checkSettingValue(
   setting: InstallationSetting,
@@ -98,6 +158,7 @@ export function checkSettingValue(
   const trimmed = value.trim();
   if (trimmed === '') return { refusal: 'empty' };
   if (setting === 'assistantUrl' && !isHttpUrl(trimmed)) return { refusal: 'invalidUrl' };
+  if (isNightlyRunSetting(setting) && NIGHTLY_RUN_RULES[setting].parse(trimmed) === null) return { refusal: NIGHTLY_RUN_RULES[setting].refusal };
   return { value: fileSettingValue(setting, trimmed) };
 }
 
@@ -169,6 +230,8 @@ export interface InstallationSettingChangeDto {
 export interface AssistantInstallationDto {
   /** Adresse effective et clé présentes : l'assistant est là (AS25). */
   installed: boolean;
+  /** Avis d'orientation et séances proposés (AO4) : réglages du passage de nuit et chiffres montrés. */
+  orientation: boolean;
   settings: InstallationSettingDto[];
   history: InstallationSettingChangeDto[];
 }

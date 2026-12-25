@@ -11,13 +11,15 @@ import {
   type InstallationSetting,
   type InstallationSettingChangeDto,
   type InstallationSettingDto,
+  isNightlyRunSetting,
   isSecretSetting,
   needsReplaceConfirmation,
+  nightlyRunBounds,
   settingProvider,
 } from '@app/shared';
-import { useState } from 'react';
+import { type InputHTMLAttributes, useState } from 'react';
 import { api } from './api';
-import { ErrorMessage, toUiError, type UiError } from './errors';
+import { ErrorMessage, installationSettingRefusalError, toUiError, type UiError } from './errors';
 import { useI18n } from './i18n';
 import { formatDateTime } from './team-section';
 import { useUnsavedForm } from './unsaved-changes';
@@ -29,6 +31,9 @@ const LABELS = {
   googleClientSecret: 'installationSetting.googleClientSecret',
   microsoftClientId: 'installationSetting.microsoftClientId',
   microsoftClientSecret: 'installationSetting.microsoftClientSecret',
+  orientationNightlyTime: 'installationSetting.orientationNightlyTime',
+  orientationAttempts: 'installationSetting.orientationAttempts',
+  orientationRetryDelayMinutes: 'installationSetting.orientationRetryDelayMinutes',
 } as const satisfies Record<InstallationSetting, string>;
 const HINTS = {
   assistantUrl: 'installationSetting.assistantUrlHint',
@@ -37,31 +42,57 @@ const HINTS = {
   googleClientSecret: 'installationSetting.clientSecretHint',
   microsoftClientId: 'installationSetting.clientIdHint',
   microsoftClientSecret: 'installationSetting.clientSecretHint',
+  orientationNightlyTime: 'installationSetting.orientationNightlyTimeHint',
+  orientationAttempts: 'installationSetting.orientationAttemptsHint',
+  orientationRetryDelayMinutes: 'installationSetting.orientationRetryDelayMinutesHint',
 } as const satisfies Record<InstallationSetting, string>;
+
+/** Champ de saisie d'un réglage ; un nombre est borné comme dans @app/shared (AO53). */
+function inputProps(setting: InstallationSetting): InputHTMLAttributes<HTMLInputElement> {
+  if (isSecretSetting(setting)) return { type: 'password' };
+  if (setting === 'assistantUrl') return { type: 'url' };
+  if (!isNightlyRunSetting(setting)) return { type: 'text' };
+  if (setting === 'orientationNightlyTime') return { type: 'time' };
+  const { min, max } = nightlyRunBounds(setting);
+  return { type: 'number', inputMode: 'numeric', step: 1, min, max };
+}
+
+interface InstallationSettingFormProps {
+  setting: InstallationSettingDto;
+  providerEnabled?: boolean;
+  onChanged: () => Promise<void>;
+}
+type Outcome = 'saved' | 'reverted';
 
 /**
  * Un réglage ; `onChanged` relit l'onglet après un enregistrement ou un retour
  * au fichier. `providerEnabled` : fournisseur du réglage activé (RI17, RI18).
+ * La valeur enregistrée recrée le champ, qui repart de la valeur effective ; le
+ * résultat est gardé ici pour rester affiché ensuite.
  */
-export function InstallationSettingForm({
+export function InstallationSettingForm(props: InstallationSettingFormProps) {
+  const [done, setDone] = useState<Outcome | null>(null);
+  const { value, replaced } = props.setting;
+  return <SettingFields key={`${value}:${replaced?.at ?? ''}`} {...props} done={done} setDone={setDone} />;
+}
+
+function SettingFields({
   setting,
   providerEnabled = false,
   onChanged,
-}: {
-  setting: InstallationSettingDto;
-  providerEnabled?: boolean;
-  onChanged: () => Promise<void>;
-}) {
+  done,
+  setDone,
+}: InstallationSettingFormProps & { done: Outcome | null; setDone: (done: Outcome | null) => void }) {
   const { t, locale } = useI18n();
   const secret = isSecretSetting(setting.setting);
   // Un secret n'est jamais renvoyé : son champ part vide (RI12).
   const [value, setValue] = useState(setting.value);
   const [error, setError] = useState<UiError | null>(null);
-  const [done, setDone] = useState<'saved' | 'reverted' | null>(null);
   // Valeur contrôlée en attente de la confirmation de remplacement (RI18).
   const [pending, setPending] = useState<string | null>(null);
   const unchanged = secret ? value.trim() === '' : value.trim() === setting.value;
   const provider = settingProvider(setting.setting);
+  const nightlyRun = isNightlyRunSetting(setting.setting) ? setting.setting : null;
 
   async function persist(checked: string): Promise<boolean> {
     try {
@@ -82,7 +113,7 @@ export function InstallationSettingForm({
     setDone(null);
     const checked = checkSettingValue(setting.setting, value);
     if ('refusal' in checked) {
-      setError({ key: `installationSetting.refusal.${checked.refusal}` });
+      setError(installationSettingRefusalError(checked.refusal));
       return false;
     }
     if (needsReplaceConfirmation(setting.setting, providerEnabled)) {
@@ -97,7 +128,7 @@ export function InstallationSettingForm({
     setDone(null);
     const refusal = checkRevertToFile(setting.setting, setting.fileHasValue, providerEnabled);
     if (refusal) {
-      setError({ key: `installationSetting.refusal.${refusal}` });
+      setError(installationSettingRefusalError(refusal));
       return;
     }
     try {
@@ -119,13 +150,17 @@ export function InstallationSettingForm({
       <label htmlFor={id}>{t(LABELS[setting.setting])}</label>
       <input
         id={id}
-        type={secret ? 'password' : setting.setting === 'assistantUrl' ? 'url' : 'text'}
+        {...inputProps(setting.setting)}
         value={value}
         autoComplete={secret ? 'new-password' : 'off'}
         placeholder={secret && setting.hasValue ? '••••••••' : undefined}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError(null);
+          setDone(null);
+        }}
       />
-      <small>{t(HINTS[setting.setting])}</small>
+      <small>{t(HINTS[setting.setting], nightlyRun ? nightlyRunBounds(nightlyRun) : undefined)}</small>
       <small className="badge">
         {setting.replaced
           ? t('installationSetting.replaced', { date: formatDateTime(locale, setting.replaced.at), name: setting.replaced.byName })
@@ -133,7 +168,7 @@ export function InstallationSettingForm({
         {secret && <> · {t(setting.hasValue ? 'installationSetting.secretSet' : 'installationSetting.secretMissing')}</>}
       </small>
       <ErrorMessage error={error} />
-      {done && <p className="notice">{t(done === 'saved' ? 'installationSetting.saved' : 'installationSetting.reverted')}</p>}
+      {done && <p className="notice">{t(`installationSetting.${done}${nightlyRun ? 'ForNextNight' : ''}`)}</p>}
       {pending !== null ? (
         <span role="alertdialog" aria-labelledby={confirmId} className="confirm team-controls">
           <span id={confirmId}>{t('installationSetting.replaceConfirm', { provider: providerName })}</span>

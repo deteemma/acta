@@ -4,10 +4,6 @@ import {
   fileSettingValue,
   INSTALLATION_SETTINGS,
   type InstallationSetting,
-  nightlyTime,
-  type OrientationAttemptPolicy,
-  orientationAttempts,
-  orientationRetryDelayMinutes,
 } from '@app/shared';
 import { z } from 'zod';
 
@@ -40,9 +36,9 @@ const envSchema = z.object({
   OLLAMA_MODEL: z.string().optional(),
   // Adresse d'Ollama pour les appels directs (ADR-0035) ; vide = pas d'avis d'orientation (AO4).
   OLLAMA_URL: z.union([z.literal(''), z.url()]).optional(),
-  // Heure du passage de nuit, HH:MM ; toute autre valeur vaut 02:00 (AO53).
+  // Passage de nuit (AO53), valeurs du fichier de Réglages d'installation (ADR-0034) :
+  // absentes, vides ou hors bornes, les valeurs de départ de @app/shared.
   ORIENTATION_NIGHTLY_TIME: z.string().optional(),
-  // Tentatives d'un avis (0 à 3) et délai entre deux (5 à 180 min) ; toute autre valeur : 1 et 30 (AO53).
   ORIENTATION_ATTEMPTS: z.string().optional(),
   ORIENTATION_RETRY_DELAY_MINUTES: z.string().optional(),
 });
@@ -75,10 +71,6 @@ export class AppConfig {
   readonly assistantApiKey: string | null;
   /** Adresse d'Ollama pour les appels directs (ADR-0035) ; null : pas d'avis d'orientation (AO4). */
   readonly ollamaUrl: string | null;
-  /** Heure du passage de nuit, HH:MM, à l'heure du serveur (AO7, AO53). */
-  readonly nightlyTime: string;
-  /** Tentatives d'un avis d'orientation et délai entre deux (AO10, AO53). */
-  readonly attemptPolicy: OrientationAttemptPolicy;
   /** Valeurs des Réglages d'installation données par .env (RI4) ; vide si absente. */
   readonly fileSettings: Readonly<Record<InstallationSetting, string>>;
 
@@ -98,11 +90,6 @@ export class AppConfig {
       : null;
     this.assistantApiKey = assistantApiKey(parsed.HERMES_API_KEY);
     this.ollamaUrl = parsed.OLLAMA_URL || null;
-    this.nightlyTime = nightlyTime(parsed.ORIENTATION_NIGHTLY_TIME);
-    this.attemptPolicy = {
-      attempts: orientationAttempts(parsed.ORIENTATION_ATTEMPTS),
-      retryDelayMinutes: orientationRetryDelayMinutes(parsed.ORIENTATION_RETRY_DELAY_MINUTES),
-    };
     const raw = {
       assistantUrl: parsed.HERMES_URL,
       assistantModel: parsed.OLLAMA_MODEL,
@@ -110,6 +97,9 @@ export class AppConfig {
       googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
       microsoftClientId: parsed.MICROSOFT_CLIENT_ID,
       microsoftClientSecret: parsed.MICROSOFT_CLIENT_SECRET,
+      orientationNightlyTime: parsed.ORIENTATION_NIGHTLY_TIME,
+      orientationAttempts: parsed.ORIENTATION_ATTEMPTS,
+      orientationRetryDelayMinutes: parsed.ORIENTATION_RETRY_DELAY_MINUTES,
     } satisfies Record<InstallationSetting, string | undefined>;
     this.fileSettings = Object.fromEntries(
       INSTALLATION_SETTINGS.map((setting) => [setting, fileSettingValue(setting, raw[setting])]),

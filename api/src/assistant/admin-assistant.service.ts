@@ -8,6 +8,9 @@ import {
   type AssistantStatisticsDto,
   type AssistantUsage,
   assistantStatistics,
+  type OrientationAggregates,
+  type OrientationStatisticsDto,
+  orientationStatistics,
 } from '@app/shared';
 import { sql } from 'kysely';
 import { DatabaseService } from '../db/database.service.js';
@@ -70,6 +73,19 @@ export class AdminAssistantService {
           waitingSeconds: row.waiting_seconds,
         })),
       );
+    });
+  }
+
+  /**
+   * Chiffres de l'avis d'orientation et des guides (AO54 à AO56, ADR-0034) : la base
+   * ne livre que des agrégats (admin_orientation_statistics, migration 0067), sur la
+   * même période récente que les demandes.
+   */
+  orientationStatistics(adminId: string): Promise<OrientationStatisticsDto> {
+    return this.database.asAdmin(adminId, async (tx) => {
+      const { rows } = await sql<{ aggregates: OrientationAggregates }>`
+        SELECT admin_orientation_statistics(${ASSISTANT_STATISTICS_RECENT_DAYS}::integer) AS aggregates`.execute(tx);
+      return orientationStatistics(rows[0]!.aggregates);
     });
   }
 }
