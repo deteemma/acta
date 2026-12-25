@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (corrections réalisées, à valider sur acta.localhost)
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026)
 
 ## Règles tranchées par la responsable fonctionnelle
 
