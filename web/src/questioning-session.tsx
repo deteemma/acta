@@ -16,6 +16,7 @@ import {
   type QuestioningTurnDto,
   resumesSession,
   type SessionConclusionDto,
+  type SessionPanel,
   type ThemeNumber,
   themeName,
 } from '@app/shared';
@@ -154,7 +155,7 @@ interface PanelProps {
  * séance (AO35). `session` : `true`, la séance ouverte ; sinon l'identifiant d'une
  * séance terminée, relue avec sa conclusion (AO44).
  */
-export function QuestioningPanel({ session, ...props }: PanelProps & { session: true | string }) {
+export function QuestioningPanel({ session, ...props }: PanelProps & { session: SessionPanel }) {
   const { t, locale } = useI18n();
   const { goTo } = useScreens();
   const { theme } = props;
@@ -290,8 +291,8 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
 
   const step = session ? questioningStep(session.turns) : null;
   const current = session?.turns.at(-1);
-  // Initiative archivée, ou auteur devenu lecteur (AO43).
-  const writable = canConduct(initiative);
+  // Droits lus avec la séance : une initiative archivée ailleurs, panneau ouvert, se voit à la relecture suivante (AO43).
+  const writable = canConduct(initiative) && (session?.writable ?? true);
   return (
     <>
       <ErrorMessage error={error} />
@@ -303,14 +304,16 @@ function OpenSession({ data: { initiative }, theme, state }: PanelProps) {
           {t('questioning.waiting')}
         </p>
       )}
-      {current?.assistantUnavailable && <p className="assistant-warning">{t('assistant.unavailable')}</p>}
+      {writable && current?.assistantUnavailable && <p className="assistant-warning">{t('assistant.unavailable')}</p>}
       {step === 'stopped' && current && (
         <StoppedTurn
           turn={current}
-          onResend={writable ? () => send((id) => api.resendQuestioningTurn(initiativeId, id, { locale })) : null}
+          writable={writable}
+          onResend={() => send((id) => api.resendQuestioningTurn(initiativeId, id, { locale }))}
         />
       )}
-      <ErrorMessage error={sendError} />
+      {/* Refusé faute de droits : le texte de lecture seule l'explique déjà. */}
+      {writable && <ErrorMessage error={sendError} />}
       {session && current && (step === 'answering' || step === 'concludeOnly') && (
         <CurrentTurn
           key={`${session.id}:${current.number}`}
@@ -473,7 +476,7 @@ export function MySessions({ initiative, theme, state }: { initiative: Initiativ
   const ended = loaded?.initiativeId === initiativeId ? loaded.sessions.filter((session) => session.theme === theme) : [];
   const count = ended.length + (readOnly ? 1 : 0);
   if (count === 0) return null;
-  const line = (session: true | string, label: string) => (
+  const line = (session: SessionPanel, label: string) => (
     <li key={String(session)}>
       <button type="button" className="link" onClick={() => void goTo({ kind: 'theme', initiativeId, theme, session })}>
         {label}
@@ -522,25 +525,24 @@ function PastTurn({ turn }: { turn: QuestioningTurnDto }) {
 
 /**
  * Tour ou conclusion qui n'a pas abouti, avec sa raison, et « Renvoyer » (AO42). Un tour
- * annulé, ses droits perdus, le dit une fois la séance redevenue utilisable ; sans
- * `onResend`, elle est en lecture seule et le panneau l'explique déjà (AO43).
+ * annulé, ses droits perdus, le dit une fois la séance redevenue utilisable ; en
+ * lecture seule (`writable` faux), le panneau l'explique déjà (AO43).
  */
-function StoppedTurn({ turn, onResend }: { turn: QuestioningTurnDto; onResend: (() => Promise<boolean>) | null }) {
+function StoppedTurn({ turn, writable, onResend }: { turn: QuestioningTurnDto; writable: boolean; onResend: () => Promise<boolean> }) {
   const { t } = useI18n();
   const [sending, setSending] = useState(false);
-  const message = turn.failureReason
-    ? t('questioning.turnFailed', { reason: t(`assistantFailure.${turn.failureReason}`) })
-    : turn.cancellationReason === 'accessLost'
-      ? onResend && t('questioning.turnCancelled')
-      : turn.cancellationReason && t('questioning.turnFailed', { reason: t(`assistantCancellation.${turn.cancellationReason}`) });
+  const accessLost = turn.cancellationReason === 'accessLost';
+  const reason = turn.failureReason
+    ? t(`assistantFailure.${turn.failureReason}`)
+    : turn.cancellationReason && t(`assistantCancellation.${turn.cancellationReason}`);
   return (
     <>
-      {message && (
+      {(writable || !accessLost) && (
         <p className="error" role="alert">
-          {message}
+          {accessLost ? t('questioning.turnCancelled') : t('questioning.turnFailed', { reason: reason ?? '' })}
         </p>
       )}
-      {onResend && (
+      {writable && (
         <div className="questioning-actions">
           <button
             type="button"

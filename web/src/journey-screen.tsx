@@ -13,6 +13,7 @@ import {
   OUTSIDE_THEMES,
   type PageTemplateDto,
   type Screen,
+  type SessionPanel,
   suggestedPageTemplates,
   type ThemeContent,
   themeAddition,
@@ -136,7 +137,7 @@ export function ThemeScreen({
   data: InitiativeData;
   place: ThemePlace;
   /** Panneau de la séance de questionnement par-dessus (AO35) : `true`, la séance ouverte ; sinon l'identifiant d'une séance terminée (AO44). */
-  session: true | string | undefined;
+  session: SessionPanel | undefined;
   babok: BabokDto | null;
   /** Pour la marque « Écartée par vous » de la conclusion (AO28). */
   myId: string | null;

@@ -106,7 +106,7 @@ if (offered) {
     await start();
     await failPending();
     await archive(true);
-    assert.equal((await read()).status, 'open');
+    assert.deepEqual([(await read()).status, (await read()).writable], ['open', false]);
     assert.equal((await act(bruno, 'resend')).status, 403);
     assert.equal((await call(bruno, 'DELETE', session(`/${abandoned}`))).status, 204);
     assert.equal(await leftovers(abandoned), 0);
@@ -121,13 +121,22 @@ if (offered) {
     await start();
     await finishPending(`status = 'cancelled', cancellation_reason = 'accessLost'`);
     await setBrunoRole('reader');
-    assert.equal((await read()).status, 'open');
+    assert.deepEqual([(await read()).status, (await read()).writable], ['open', false]);
     assert.equal((await act(bruno, 'resend')).status, 403);
     await setBrunoRole('contributor');
     assert.equal((await act(bruno, 'resend')).status, 201, 'un tour annulé faute de droits se renvoie');
     await setBrunoRole('reader');
     assert.equal((await act(bruno, 'abandon')).status, 204);
     await setBrunoRole('contributor');
+  });
+  await check('devenu lecteur, il efface sa séance, même avec un tour en file (AO43, AO45)', async () => {
+    const abandoned = id;
+    await start();
+    await setBrunoRole('reader');
+    assert.equal((await erase(bruno)).status, 204);
+    assert.equal(await leftovers(id), 0);
+    await setBrunoRole('contributor');
+    id = abandoned;
   });
   await check('parti, il ne voit plus rien ; de retour, sa séance réapparaît (AO43, AO45)', async () => {
     assert.equal((await call(alice, 'DELETE', path(`members/${bruno.sub}`))).status, 204);
@@ -255,7 +264,15 @@ await check('l’auteur ne fait qu’annuler son tour, et n’abandonne que vers
     assert.equal((await as(null, `UPDATE questioning_session SET status = 'concluded' WHERE id = $1`, [S])).rowCount, 0);
   }),
 );
-await check('devenu lecteur sur une initiative archivée : lecture, abandon et effacement ; parti : rien (AO43)', () =>
+await check('devenu lecteur sur une initiative archivée, l’auteur efface sa séance (AO43, AO45)', () =>
+  inTransaction(async (as) => {
+    await as(alice, `UPDATE initiative_member SET role = 'reader' WHERE initiative_id = $1 AND user_id = $2`, [abInitiativeId, bruno.sub]);
+    await as(alice, 'UPDATE initiative SET archived_at = now() WHERE id = $1', [abInitiativeId]);
+    await as(bruno, cancelTurn, [T]);
+    assert.equal((await as(bruno, eraseSession, [S])).rowCount, 1);
+  }),
+);
+await check('devenu lecteur sur une initiative archivée : lecture et abandon ; parti : rien (AO43)', () =>
   inTransaction(async (as) => {
     await as(alice, `UPDATE initiative_member SET role = 'reader' WHERE initiative_id = $1 AND user_id = $2`, [abInitiativeId, bruno.sub]);
     await as(alice, 'UPDATE initiative SET archived_at = now() WHERE id = $1', [abInitiativeId]);

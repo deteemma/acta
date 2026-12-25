@@ -18,6 +18,7 @@ import { sql } from 'kysely';
 import { DatabaseService, type Tx } from '../db/database.service.js';
 import { isConstraintViolation, isUniqueViolation } from '../db/pg-errors.js';
 import { OllamaAvailability } from './assistant-availability.js';
+import { authorAccess } from './assistant-context.service.js';
 import { refuseIfUnfinished, unfinishedRefusal } from './assistant-requests.service.js';
 import { QuestioningWorker } from './questioning-worker.service.js';
 import { rejectedInSession } from './rejected-proposals.service.js';
@@ -57,7 +58,7 @@ export class QuestioningSessionService {
           .returning('id')
           .executeTakeFirstOrThrow();
         // Refusé, il emporte la séance : la transaction est annulée.
-        return this.queueTurn(tx, userId, initiativeId, id, { number: 1, kind: 'turn', locale });
+        return this.queueTurn(tx, { userId, initiativeId, sessionId: id }, { number: 1, kind: 'turn', locale });
       });
     } catch (error) {
       // Lancée au même moment dans un autre onglet : c'est elle qui s'ouvre.
@@ -95,8 +96,9 @@ export class QuestioningSessionService {
    * conclusion vient peut-être d'arriver.
    */
   async abandon(userId: string, initiativeId: string, sessionId: string): Promise<void> {
+    const key = { userId, initiativeId, sessionId };
     const cancelled = await this.database.asUser(userId, async (tx) => {
-      if (!(await lockOpen(tx, userId, initiativeId, sessionId))) {
+      if (!(await lockOpen(tx, key))) {
         if (!(await this.read(tx, userId, initiativeId, { sessionId }))) throw new NotFoundException();
         return [];
       }
@@ -113,13 +115,12 @@ export class QuestioningSessionService {
    * annulé. Les éléments retenus restent.
    */
   async erase(userId: string, initiativeId: string, sessionId: string): Promise<void> {
+    const key = { userId, initiativeId, sessionId };
     const cancelled = await this.database.asUser(userId, async (tx) => {
-      const turnIds = (await lockOpen(tx, userId, initiativeId, sessionId)) ? await cancelUnfinished(tx, sessionId) : [];
+      const turnIds = (await lockOpen(tx, key)) ? await cancelUnfinished(tx, sessionId) : [];
       const erased = await tx
         .deleteFrom('questioning_session')
-        .where('id', '=', sessionId)
-        .where('initiative_id', '=', initiativeId)
-        .where('author_id', '=', userId)
+        .where((eb) => eb.and(ownSession(key)))
         .executeTakeFirst();
       if (erased.numDeletedRows === 0n) throw new NotFoundException();
       return turnIds;
@@ -133,12 +134,13 @@ export class QuestioningSessionService {
    * conclusion est redemandée. Il garde son numéro : l'échec ne compte pas dans les 5 tours.
    */
   async resend(userId: string, initiativeId: string, sessionId: string, { locale }: ResendTurn): Promise<QuestioningSessionDto> {
+    const key = { userId, initiativeId, sessionId };
     try {
       return await this.database.asUser(userId, async (tx) => {
-        const { turns } = await this.requireOpen(tx, userId, initiativeId, sessionId);
+        const { turns } = await this.requireOpen(tx, key);
         const stopped = turns.at(-1);
         if (!stopped || questioningStep(turns) !== 'stopped') throw notCurrentTurn();
-        return this.queueTurn(tx, userId, initiativeId, sessionId, { number: stopped.number, kind: stopped.kind, locale });
+        return this.queueTurn(tx, key, { number: stopped.number, kind: stopped.kind, locale });
       });
     } catch (error) {
       throw await this.explain(userId, error);
@@ -169,9 +171,10 @@ export class QuestioningSessionService {
     { turn, answers, locale }: SendAnswers,
     next: QuestioningTurnKind,
   ): Promise<QuestioningSessionDto> {
+    const key = { userId, initiativeId, sessionId };
     try {
       return await this.database.asUser(userId, async (tx) => {
-        const { turns } = await this.requireOpen(tx, userId, initiativeId, sessionId);
+        const { turns } = await this.requireOpen(tx, key);
         const current = turns.at(-1);
         if (current?.number !== turn || current.status !== 'answered' || current.answers) throw notCurrentTurn();
         if (answers.length !== current.questions?.length) throw new BadRequestException();
@@ -185,7 +188,7 @@ export class QuestioningSessionService {
           .executeTakeFirst();
         // Envoyées au même moment dans un autre onglet.
         if (answered.numUpdatedRows === 0n) throw notCurrentTurn();
-        return this.queueTurn(tx, userId, initiativeId, sessionId, { number: turn + 1, kind: next, locale });
+        return this.queueTurn(tx, key, { number: turn + 1, kind: next, locale });
       });
     } catch (error) {
       throw await this.explain(userId, error);
@@ -193,8 +196,8 @@ export class QuestioningSessionService {
   }
 
   /** Sa séance ouverte, verrouillée : un abandon ou un effacement au même moment attend, ou est déjà fait. */
-  private async requireOpen(tx: Tx, userId: string, initiativeId: string, sessionId: string): Promise<QuestioningSessionDto> {
-    const open = (await lockOpen(tx, userId, initiativeId, sessionId)) ? await this.openSession(tx, userId, initiativeId) : null;
+  private async requireOpen(tx: Tx, key: SessionKey): Promise<QuestioningSessionDto> {
+    const open = (await lockOpen(tx, key)) ? await this.openSession(tx, key.userId, key.initiativeId) : null;
     if (!open) throw new NotFoundException();
     return open;
   }
@@ -202,25 +205,23 @@ export class QuestioningSessionService {
   /** Met en file un tour ou la conclusion demandée par le BA ; refusé avec une demande non terminée ailleurs (AO40). */
   private async queueTurn(
     tx: Tx,
-    userId: string,
-    initiativeId: string,
-    sessionId: string,
+    key: SessionKey,
     { number, kind, locale }: { number: number; kind: QuestioningTurnKind; locale: Locale },
   ): Promise<QuestioningSessionDto> {
     await refuseIfUnfinished(tx);
     await tx
       .insertInto('questioning_turn')
       .values({
-        session_id: sessionId,
-        initiative_id: initiativeId,
-        author_id: userId,
+        session_id: key.sessionId,
+        initiative_id: key.initiativeId,
+        author_id: key.userId,
         number,
         locale,
         kind,
         ...(kind === 'conclusion' && { decided_by: 'author' }),
       })
       .execute();
-    return (await this.openSession(tx, userId, initiativeId))!;
+    return (await this.openSession(tx, key.userId, key.initiativeId))!;
   }
 
   private openSession(tx: Tx, userId: string, initiativeId: string): Promise<QuestioningSessionDto | null> {
@@ -259,16 +260,24 @@ async function sessionNote(tx: Tx, sessionId: string): Promise<string | null> {
   return note?.text ?? null;
 }
 
+/** Une séance d'un utilisateur, sur une initiative. */
+interface SessionKey {
+  userId: string;
+  initiativeId: string;
+  sessionId: string;
+}
+
+/** Les colonnes de cette séance : la condition redit la RLS (ADR-0006). */
+const ownSession = ({ userId, initiativeId, sessionId }: SessionKey) => ({ id: sessionId, initiative_id: initiativeId, author_id: userId });
+
 const notCurrentTurn = () => new ConflictException({ statusCode: 409, refusal: NOT_CURRENT_TURN });
 
 /** Verrouille sa séance ouverte jusqu'à la fin de la transaction ; faux si elle n'est pas ouverte, ou pas la sienne. */
-async function lockOpen(tx: Tx, userId: string, initiativeId: string, sessionId: string): Promise<boolean> {
+async function lockOpen(tx: Tx, key: SessionKey): Promise<boolean> {
   const open = await tx
     .selectFrom('questioning_session')
     .select('id')
-    .where('id', '=', sessionId)
-    .where('initiative_id', '=', initiativeId)
-    .where('author_id', '=', userId)
+    .where((eb) => eb.and(ownSession(key)))
     .where('status', '=', 'open')
     .forUpdate()
     .executeTakeFirst();
@@ -318,6 +327,7 @@ async function readSession(
     initiativeId,
     theme: session.theme,
     status: session.status,
+    writable: (await authorAccess(tx, initiativeId, 'conductQuestioningSession')) === 'ok',
     conclusion:
       concluding?.synthesis != null && concluding.proposals
         ? {

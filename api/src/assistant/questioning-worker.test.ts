@@ -31,6 +31,7 @@ interface StoredTurn extends PendingTurn {
 class MemoryQueue implements QuestioningQueue {
   readonly turns: StoredTurn[] = [];
   access: AuthorAccess = 'ok';
+  readonly accessOf = new Map<string, AuthorAccess>();
 
   add(id: string, change: Partial<PendingTurn> = {}): void {
     this.turns.push({
@@ -70,14 +71,17 @@ class MemoryQueue implements QuestioningQueue {
   async cancel(id: string, reason: string) {
     return this.move(id, ['pending', 'running'], { status: 'cancelled', reason });
   }
-  async failAbandoned(followed: readonly string[]) {
+  async failOrphaned(followed: readonly string[]) {
     for (const turn of this.turns) if (turn.status === 'running' && !followed.includes(turn.id)) await this.fail(turn.id, 'unavailable');
   }
   async failPending() {
     for (const turn of this.turns) if (turn.status === 'pending') await this.fail(turn.id, 'unavailable');
   }
-  async authorAccess() {
-    return this.access;
+  async pendingAuthors() {
+    return this.turns.filter((t) => t.status === 'pending');
+  }
+  async authorAccess(authorId: string) {
+    return this.accessOf.get(authorId) ?? this.access;
   }
   get states() {
     return this.turns.map((t) => `${t.id} : ${t.status}${t.reason ? ` (${t.reason})` : ''}`);
@@ -315,11 +319,11 @@ describe('échecs (AO5, AO6)', () => {
   test('ACTA redémarre pendant un tour : assistant indisponible', async () => {
     queue.add('t1');
     await start();
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : running']);
 
     worker = newWorker();
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
   });
 
@@ -355,13 +359,22 @@ describe('échecs (AO5, AO6)', () => {
     assert.equal(availability.isUnreachable, false);
   });
 
+  test('droits perdus : chaque tour en file est annulé, Ollama injoignable ou file pleine compris (AO43)', async () => {
+    queue.add('t1');
+    queue.add('t2', { authorId: 'parti' });
+    ollama.reachable = false;
+    queue.accessOf.set('parti', 'accessLost');
+    await worker.cancelAccessLost();
+    assert.deepEqual(queue.states, ['t1 : pending', 't2 : cancelled (accessLost)']);
+  });
+
   test('adresse d’Ollama retirée : le tour en attente échoue et ne bloque plus son auteur (décision du 25.12.2026)', async () => {
     queue.add('t1');
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : pending']);
 
     worker = newWorker(null);
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
   });
 });

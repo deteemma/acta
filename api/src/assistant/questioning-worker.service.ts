@@ -51,9 +51,21 @@ export class QuestioningWorker {
    * Tours laissés En cours par un arrêt d'ACTA (AO5) ; sans adresse d'Ollama, ceux En
    * attente aussi : ils bloqueraient les demandes de leur auteur (décision du 25.12.2026).
    */
-  async failAbandoned(): Promise<void> {
-    await this.queue.failAbandoned([...this.running.keys()]);
+  async failOrphaned(): Promise<void> {
+    await this.queue.failOrphaned([...this.running.keys()]);
     if (!this.config.ollamaUrl) await this.queue.failPending();
+  }
+
+  /**
+   * Annule les tours En attente dont l'auteur a perdu ses droits (AO43), à chaque
+   * passage : sinon, derrière une file pleine ou Ollama injoignable, ils resteraient
+   * et bloqueraient ses autres demandes (AO40).
+   */
+  async cancelAccessLost(): Promise<void> {
+    for (const turn of await this.queue.pendingAuthors()) {
+      const access = await this.queue.authorAccess(turn.authorId, turn.initiativeId);
+      if (access !== 'ok') await this.queue.cancel(turn.id, access);
+    }
   }
 
   /** Arrête l'appel de tours que leur auteur vient d'annuler, déjà enregistrés comme tels (AO41, AO45) : le modèle est libéré. */

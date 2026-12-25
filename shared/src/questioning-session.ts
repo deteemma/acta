@@ -158,6 +158,8 @@ export interface QuestioningSessionDto {
   initiativeId: string;
   theme: ThemeNumber;
   status: QuestioningSessionStatus;
+  /** Faux : l'initiative est archivée ou l'auteur n'en est plus contributeur ; lecture, abandon et effacement seulement (AO43). */
+  writable: boolean;
   /** Du premier au dernier ; la conclusion, demandée ou reçue, est la dernière. */
   turns: QuestioningTurnDto[];
   /** Null tant que la séance n'est pas conclue. */
