@@ -203,6 +203,27 @@ await check('écartée dans un avis remplacé : dans la liste ; retirée par un 
   });
   await inOwnerTransaction([`DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1`, [epInitiativeId]]);
 });
+await check('qui a écarté puis quitté l’initiative : son nom reste lisible des membres, d’eux seuls (AO28)', async () => {
+  // Un compte qui n'apparaît nulle part ailleurs : aucune autre règle ne le rend lisible.
+  const departed = `parti-${epInitiativeId}`;
+  await inOwnerTransaction([`INSERT INTO app_user (id, email, display_name) VALUES ($1, $2, 'Dora Partie')`, [departed, `${departed}@exemple.test`]]);
+  try {
+    await inOwnerTransaction([
+      `INSERT INTO orientation_rejected_proposal (advice_id, proposal_index, initiative_id, kind, title, guide_version, rejected_by)
+       VALUES ($1, 0, $2, 'risk', 'Amende', 'test-17', $3)`,
+      [adviceId, epInitiativeId, departed],
+    ]);
+    if (offered) assert.equal((await advice()).rejected[0].rejectedBy.displayName, 'Dora Partie');
+    await inTransaction(async (as) => {
+      const name = 'SELECT display_name FROM app_user WHERE id = $1';
+      assert.deepEqual((await as(chloe, name, [departed])).rows, [{ display_name: 'Dora Partie' }]);
+      assert.equal((await as(admin, name, [departed])).rowCount, 0);
+    });
+  } finally {
+    await inOwnerTransaction([`DELETE FROM orientation_rejected_proposal WHERE initiative_id = $1`, [epInitiativeId]]);
+    await inOwnerTransaction([`DELETE FROM app_user WHERE id = $1`, [departed]]);
+  }
+});
 await check('initiative archivée : rien ne s’écarte en base (AO57)', () =>
   inTransaction(async (as) => {
     await as(alice, 'UPDATE initiative SET archived_at = now() WHERE id = $1', [epInitiativeId]);

@@ -1,7 +1,8 @@
 // Rejeu des guides (AO52) : séance de questionnement rejouée, la responsable fonctionnelle
 // jouant le BA. Le message suit AO38 : la partie commune du guide et celle du thème en
 // instructions système, puis les données, puis l'historique des tours, puis les dernières
-// réponses. La forme d'un tour (questions, conclure) est celle de ce rejeu : le ticket 18 la fixera.
+// réponses. La forme d'un tour est celle de ce rejeu, antérieure à celle d'ACTA
+// (questioningTurnRequest, questioningConclusionRequest) : à aligner avant le prochain rejeu (ticket 23).
 // Usage :
 //   node seance.mjs tour <nom> <thème>      requête du tour suivant (sortie/seance/requete.json)
 //   node seance.mjs reponse <nom> <thème>   lit sortie/seance/reponse.json et l'ajoute à l'état

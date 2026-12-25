@@ -15,7 +15,6 @@ import {
   hasChangeSignal,
   showsAssistantUnavailable,
   type AssistantRequestDto,
-
   type AssistantSettings,
   type AssistantUsage,
   type CreateAssistantRequest,

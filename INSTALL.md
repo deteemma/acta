@@ -203,8 +203,8 @@ Ce que l'installation garantit :
   rejoint pas le réseau `socle`. Il est sur deux réseaux internes :
   - `monappli_assistant` : l'API et Hermes, rien d'autre ;
   - `monappli-assistant-modele` : Hermes, Ollama et l'API, qui demande
-    directement à Ollama les avis d'orientation, les tours et les conclusions des séances de
-    questionnement (ADR-0035).
+    directement à Ollama les avis d'orientation, les tours et les conclusions
+    des séances de questionnement (ADR-0035).
 - Sa configuration est `hermes/config.yaml` : aucun outil, ni mémoire, ni skill
   écrit par Hermes, ni révision automatique, ni titre de session ; journaux
   limités aux avertissements. `deployer.sh` la déploie avec la version.
@@ -257,8 +257,9 @@ préparé et les avis existants restent affichés. Une valeur absente, vide ou h
 bornes vaut la valeur de départ (02:00, 1 tentative, 30 minutes). Un administrateur
 peut remplacer ces trois valeurs dans *Administration › Assistant* (§ 8), sans
 redémarrage : la nouvelle valeur vaut dès le prochain passage de nuit.
-Sans `OLLAMA_URL`, il n'y a ni avis, ni passage de nuit, ni séance de questionnement ; le reste de l'assistant
-fonctionne. Après un changement : `docker compose up -d api`.
+Sans `OLLAMA_URL`, il n'y a ni avis, ni passage de nuit, ni séance de
+questionnement ; le reste de l'assistant fonctionne. Après un changement :
+`docker compose up -d api`.
 
 `APP_TIMEZONE` fixe aussi la date du jour dont dépendent les retards d'échéance
 et les actions suggérées.
@@ -296,6 +297,11 @@ docker compose exec api wget -qO- http://ollama:11434/api/version               
 Le branchement d'Ollama se garde après un redémarrage du serveur. Il est à
 refaire seulement si le réseau `monappli-assistant-modele` a été supprimé (par
 exemple après un `docker compose down`).
+
+L'API, elle, rejoint ce réseau d'elle-même au déploiement (`compose.yaml`). Sur
+une installation d'avant la 1.9.0 où l'assistant est déjà en service, il suffit
+donc de vérifier que `OLLAMA_URL` est remplie dans `.env`, de déployer, puis de
+lancer la dernière des vérifications ci-dessus.
 
 ### 7.3 Retirer l'assistant
 

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  adviceGuideText,
   exceedsDataLimit,
   nightToRun,
   type OrientationAdviceContent,
@@ -11,8 +12,8 @@ import {
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
+import { ORIENTATION_GUIDE } from './assistant-guides.js';
 import { directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
-import { ORIENTATION_GUIDE } from './orientation-guide.js';
 import { DatabaseOrientationQueue, type OrientationJob, type OrientationLimits, type OrientationQueue } from './orientation-queue.service.js';
 import { type OrientationReading, OrientationReadingService } from './orientation-reading.service.js';
 
@@ -107,7 +108,7 @@ export class OrientationWorker {
     try {
       const { messages, format } = orientationRequest({
         locale: read.locale,
-        guide: ORIENTATION_GUIDE.text,
+        guide: adviceGuideText(ORIENTATION_GUIDE),
         data: read.text,
         reading: read.reading,
         rejected: read.rejected,

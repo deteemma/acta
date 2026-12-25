@@ -172,7 +172,7 @@ Maquette de référence : branche jetable `prototype/assistant-orientation` (com
   | Séance abandonnée | Séance abandonnée, sans conclusion. | Session abandoned, without a conclusion. |
   | Confirmation d'effacement de la séance | Effacer définitivement cette séance, ses tours, sa conclusion et sa note ? Les éléments retenus restent. | Permanently erase this session, its rounds, conclusion and note? Kept items remain. |
   | Confirmation d'abandon | Abandonner la séance ? Elle restera lisible, sans conclusion. | Abandon the session? It will remain readable, without a conclusion. |
-  | Réglages (titres) | Heure du passage de nuit · Nombre de tentatives d'un avis d'orientation · Délai entre deux tentatives | Nightly run time · Attempts per guidance advice · Delay between attempts |
+  | Réglages (titres) | Heure du passage de nuit · Nombre de tentatives d'un avis d'orientation · Délai entre deux tentatives | Nightly run time · Attempts to prepare guidance advice · Delay between attempts |
   | Chiffres (titres) | Avis d'orientation · Séances de questionnement | Guidance advice · Questioning sessions |
 
 ## Cas limites (`docs/agents/cas-limites-du-cadrage.md`)
