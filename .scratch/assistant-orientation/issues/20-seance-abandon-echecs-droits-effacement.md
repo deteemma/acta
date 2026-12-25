@@ -4,7 +4,7 @@
 
 **Blocked by:** 19 — Conclusion et notes de séance
 
-**Status:** ready-for-human (réalisé le 25.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 25.12.2026, sur acta.localhost)
 
 Règles : [spécification](../spec.md) AO5 et AO6 (pour les tours), AO41 à AO43, AO45, AO48 ; textes d'AO59 (abandon, échec, lecture seule, confirmations).
 
@@ -15,7 +15,7 @@ Règles : [spécification](../spec.md) AO5 et AO6 (pour les tours), AO41 à AO43
 - [x] « Effacer la séance », avec sa confirmation : séance, tours, conclusion, note et écartées de cette séance effacées définitivement ; un tour en file est annulé d'abord ; les éléments retenus restent (AO32, AO45, AO48).
 - [x] Section de `scripts/roles/` : lecture seule pour un auteur devenu lecteur, rien de visible après départ.
 - [x] Textes en français et en anglais.
-- [ ] Validation à la main : abandon, échec provoqué (Ollama arrêté), initiative archivée en cours de séance, effacement.
+- [x] Validation à la main : abandon, échec provoqué (Ollama arrêté), initiative archivée en cours de séance, effacement.
 
 ## Compte rendu (25.12.2026)
 
@@ -35,7 +35,7 @@ Règles : [spécification](../spec.md) AO5 et AO6 (pour les tours), AO41 à AO43
 - L'effacement par un auteur devenu lecteur est contrôlé sur les deux barrières (section 47).
 - Code : nom de méthode trompeur, paramètres regroupés, type du panneau nommé.
 
-**Points d'interprétation, à confirmer**
+**Points d'interprétation, confirmés par la responsable fonctionnelle le 25.12.2026** (reportés dans la spécification : AO41, AO42, AO45)
 - « Effacer la séance » est proposé aussi sur une séance ouverte, sans l'abandonner d'abord.
 - Un tour annulé pour droits perdus se renvoie aussi, une fois les droits retrouvés ; AO42 ne parle que d'un tour échoué.
 - Abandonner ou effacer coupe l'appel en cours à Ollama.
