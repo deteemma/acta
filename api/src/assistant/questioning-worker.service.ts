@@ -13,8 +13,8 @@ import {
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
 import { OllamaAvailability } from './assistant-availability.js';
+import { QUESTIONING_GUIDE } from './assistant-guides.js';
 import { type ChatRequest, directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
-import { QUESTIONING_GUIDE } from './questioning-guide.js';
 import { DatabaseQuestioningQueue, type PendingTurn, type QuestioningQueue } from './questioning-queue.service.js';
 import { type QuestioningData, QuestioningReadingService } from './questioning-reading.service.js';
 

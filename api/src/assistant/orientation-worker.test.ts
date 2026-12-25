@@ -172,7 +172,7 @@ describe('passage de nuit (AO7)', () => {
     assert.deepEqual(advice.readAt, at('02:00'));
     assert.deepEqual(advice.elements, ELEMENTS);
     assert.equal(advice.locale, 'fr');
-    assert.ok(advice.guideVersion);
+    assert.match(advice.guideVersion, /^\d+\.\d+$/);
     assert.deepEqual(queue.states, ['A : succeeded']);
   });
 
@@ -255,7 +255,9 @@ describe('appel du modèle (AO1 à AO3, AO13, AO14)', () => {
     assert.equal(url, 'http://ollama:11434');
     assert.equal(request.model, 'batiai/gemma4-26b:iq4');
     assert.equal(request.contextLength, 131_072);
-    assert.match(request.messages[0]!.content, /Les huit thèmes du Parcours/);
+    // Le guide versé au dépôt, entier (AO49).
+    assert.match(request.messages[0]!.content, /## Partie commune/);
+    for (let theme = 1; theme <= 8; theme++) assert.match(request.messages[0]!.content, new RegExp(`## Thème ${theme} — `));
     assert.match(request.messages[1]!.content, /Données de A/);
     assert.match(request.messages[1]!.content, /anglais/);
   });
