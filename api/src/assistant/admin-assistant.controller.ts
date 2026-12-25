@@ -4,6 +4,7 @@ import {
   type AssistantSettings,
   type AssistantStatisticsDto,
   assistantSettingsInputSchema,
+  type OrientationStatisticsDto,
 } from '@app/shared';
 import { type AuthenticatedUser, CurrentUser, RequireAppRole } from '../auth/authenticated-user.js';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
@@ -42,5 +43,12 @@ export class AdminAssistantController {
   async statistics(@CurrentUser() user: AuthenticatedUser): Promise<AssistantStatisticsDto> {
     await this.installation.requireAssistantInstalled();
     return this.assistant.statistics(user.id);
+  }
+
+  /** Avis d'orientation et guides (AO54, AO55) ; la route n'existe pas sans eux (AO4). */
+  @Get('orientation-statistics')
+  async orientationStatistics(@CurrentUser() user: AuthenticatedUser): Promise<OrientationStatisticsDto> {
+    await this.installation.requireOrientation();
+    return this.assistant.orientationStatistics(user.id);
   }
 }

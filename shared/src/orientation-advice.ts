@@ -24,28 +24,35 @@ import { memberName } from './schemas.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { isThemeNumber, JOURNEY_THEMES, type ThemeContent, themeCountsLabel, themeDefinition, themeName, type ThemeNumber } from './themes.js';
 
-/** Heure du passage de nuit sans valeur utilisable dans le fichier (AO53). */
-export const DEFAULT_NIGHTLY_TIME = '02:00';
+/** Bornes, incluses, et valeur de départ des trois réglages du passage de nuit (AO53). */
+export const NIGHTLY_TIME_BOUNDS = { start: '02:00', min: '00:00', max: '23:59' } as const;
+export const ORIENTATION_ATTEMPTS_BOUNDS = { start: 1, min: 0, max: 3 } as const;
+export const ORIENTATION_RETRY_DELAY_BOUNDS = { start: 30, min: 5, max: 180 } as const;
+
+/** Heure HH:MM dans ses bornes ; null sinon. */
+export function nightlyTimeWithin(raw: string | undefined): string | null {
+  const time = raw?.trim() ?? '';
+  return /^\d\d:[0-5]\d$/.test(time) && time >= NIGHTLY_TIME_BOUNDS.min && time <= NIGHTLY_TIME_BOUNDS.max ? time : null;
+}
+
+/** Nombre entier dans ses bornes ; null s'il est absent, vide, non entier ou hors bornes. */
+export function integerWithin(raw: string | undefined, { min, max }: { min: number; max: number }): number | null {
+  const text = raw?.trim() ?? '';
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  return value >= min && value <= max ? value : null;
+}
 
 /** `ORIENTATION_NIGHTLY_TIME`, HH:MM de 00:00 à 23:59 ; absente, vide ou hors bornes : 02:00 (AO53). */
-export function nightlyTime(raw: string | undefined): string {
-  const time = raw?.trim() ?? '';
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : DEFAULT_NIGHTLY_TIME;
-}
-
-/** Entier du fichier dans ses bornes ; absent, vide, non entier ou hors bornes : la valeur de départ (AO53). */
-function fileInteger(raw: string | undefined, { start, min, max }: { start: number; min: number; max: number }): number {
-  const text = raw?.trim() ?? '';
-  if (!/^\d+$/.test(text)) return start;
-  const value = Number(text);
-  return value >= min && value <= max ? value : start;
-}
+export const nightlyTime = (raw: string | undefined): string => nightlyTimeWithin(raw) ?? NIGHTLY_TIME_BOUNDS.start;
 
 /** `ORIENTATION_ATTEMPTS`, de 0 à 3 ; 1 par défaut ; 0 : aucun avis (AO10, AO53). */
-export const orientationAttempts = (raw: string | undefined): number => fileInteger(raw, { start: 1, min: 0, max: 3 });
+export const orientationAttempts = (raw: string | undefined): number =>
+  integerWithin(raw, ORIENTATION_ATTEMPTS_BOUNDS) ?? ORIENTATION_ATTEMPTS_BOUNDS.start;
 
 /** `ORIENTATION_RETRY_DELAY_MINUTES`, de 5 à 180 ; 30 par défaut (AO53). */
-export const orientationRetryDelayMinutes = (raw: string | undefined): number => fileInteger(raw, { start: 30, min: 5, max: 180 });
+export const orientationRetryDelayMinutes = (raw: string | undefined): number =>
+  integerWithin(raw, ORIENTATION_RETRY_DELAY_BOUNDS) ?? ORIENTATION_RETRY_DELAY_BOUNDS.start;
 
 /** Tentatives d'un avis, fixées au début du passage : ses relances les gardent (AO53). */
 export interface OrientationAttemptPolicy {

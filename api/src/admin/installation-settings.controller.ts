@@ -42,12 +42,12 @@ export class InstallationSettingsController {
 
   @Put(':setting')
   @HttpCode(204)
-  set(
+  async set(
     @CurrentUser() user: AuthenticatedUser,
     @Param('setting') param: string,
     @Body(new ZodValidationPipe(installationSettingInputSchema)) body: InstallationSettingInput,
   ): Promise<void> {
-    const setting = this.settings.known(param);
+    const setting = await this.settings.known(param);
     return settingProvider(setting)
       ? this.providers.setCredential(user.id, setting, body.value)
       : this.settings.set(user.id, setting, body.value);
@@ -56,8 +56,8 @@ export class InstallationSettingsController {
   /** « Revenir à la valeur du fichier » (RI6). */
   @Delete(':setting')
   @HttpCode(204)
-  revert(@CurrentUser() user: AuthenticatedUser, @Param('setting') param: string): Promise<void> {
-    const setting = this.settings.known(param);
+  async revert(@CurrentUser() user: AuthenticatedUser, @Param('setting') param: string): Promise<void> {
+    const setting = await this.settings.known(param);
     return settingProvider(setting) ? this.providers.revertCredential(user.id, setting) : this.settings.revert(user.id, setting);
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { isThemeNumber, type OrientationAdviceDto, orientationAdviceRenewable } from '@app/shared';
-import { AppConfig } from '../config/app-config.js';
+import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { DatabaseService } from '../db/database.service.js';
 import { OrientationReadingService } from './orientation-reading.service.js';
 import { rejectedInAdvice } from './rejected-proposals.service.js';
@@ -12,11 +12,13 @@ export class OrientationAdviceService {
   constructor(
     private readonly database: DatabaseService,
     private readonly reading: OrientationReadingService,
-    private readonly config: AppConfig,
+    private readonly settings: InstallationSettingsService,
   ) {}
 
   /** Null tant qu'aucun avis n'a réussi (AO20). */
-  get(userId: string, initiativeId: string): Promise<OrientationAdviceDto | null> {
+  async get(userId: string, initiativeId: string): Promise<OrientationAdviceDto | null> {
+    // Tentatives en vigueur aujourd'hui (AO53) : à 0, aucun nouvel avis n'est annoncé (AO19).
+    const { attempts } = await this.settings.attemptPolicy();
     return this.database.asUser(userId, async (tx) => {
       const row = await tx
         .selectFrom('orientation_advice as a')
@@ -33,8 +35,7 @@ export class OrientationAdviceService {
         rejected: await rejectedInAdvice(tx, row.id),
         readAt: row.read_at.toISOString(),
         changed: await this.reading.changedIn(tx, initiativeId, row),
-        // Tentatives du fichier aujourd'hui ; réglables par l'administrateur au ticket 21 (AO53).
-        renewable: orientationAdviceRenewable({ archived: row.archived_at !== null, attempts: this.config.attemptPolicy.attempts }),
+        renewable: orientationAdviceRenewable({ archived: row.archived_at !== null, attempts }),
         situation: row.situation,
         theme: row.theme,
         themeReason: row.theme_reason,

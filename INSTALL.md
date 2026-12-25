@@ -254,7 +254,9 @@ reste des tentatives (`ORIENTATION_ATTEMPTS`) ; toutes échouées, le précéden
 reste et l'initiative est reprise la nuit suivante. Ollama injoignable ne consomme
 pas de tentative : l'avis attend son retour. À 0 tentative, aucun avis n'est
 préparé et les avis existants restent affichés. Une valeur absente, vide ou hors
-bornes vaut la valeur de départ (1 tentative, 30 minutes).
+bornes vaut la valeur de départ (02:00, 1 tentative, 30 minutes). Un administrateur
+peut remplacer ces trois valeurs dans *Administration › Assistant* (§ 8), sans
+redémarrage : la nouvelle valeur vaut dès le prochain passage de nuit.
 Sans `OLLAMA_URL`, il n'y a ni avis, ni passage de nuit, ni séance de questionnement ; le reste de l'assistant
 fonctionne. Après un changement : `docker compose up -d api`.
 
@@ -362,6 +364,7 @@ d'installation** :
 |---|---|
 | `HERMES_URL` (adresse de l'assistant) | « Assistant » |
 | `OLLAMA_MODEL` (modèle de l'assistant) | « Assistant » |
+| `ORIENTATION_NIGHTLY_TIME`, `ORIENTATION_ATTEMPTS`, `ORIENTATION_RETRY_DELAY_MINUTES` (passage de nuit des avis d'orientation) | « Assistant », seulement si l'assistant est installé (adresse et `HERMES_API_KEY`) et `OLLAMA_URL` donnée |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | « Connexions » |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | « Connexions » |
 
@@ -391,7 +394,10 @@ que dans `.env`, sur le serveur.
   est vide : le retour au fichier revient alors à ce modèle.
 - Une modification dans l'Administration s'applique immédiatement, sans
   redéploiement ni redémarrage ; une demande à l'assistant déjà en cours se
-  termine avec l'ancienne valeur. À l'inverse, une modification de `.env` n'est
+  termine avec l'ancienne valeur. De même, un passage de nuit déjà commencé garde
+  ses valeurs, et le passage a lieu une fois par jour : une nouvelle heure vaut
+  pour le lendemain si celui du jour a déjà eu lieu ; sinon, une heure déjà passée
+  le lance aussitôt. À l'inverse, une modification de `.env` n'est
   vue qu'après la recréation de l'API (`docker compose up -d api`).
 - Chaque modification et chaque retour à la valeur du fichier sont tracés dans
   l'historique de l'onglet (réglage, ancienne et nouvelle valeur,

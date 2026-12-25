@@ -131,8 +131,16 @@ let reader: FakeReader;
 let ollama: FakeOllama;
 let model: string;
 let worker: OrientationWorker;
-const newWorker = (ollamaUrl: string | null = 'http://ollama:11434', attemptPolicy = { attempts: 1, retryDelayMinutes: 30 }) =>
-  new OrientationWorker({ ollamaUrl, nightlyTime: '02:00', attemptPolicy }, { assistantModel: async () => model }, queue, reader, ollama);
+/** Réglages du passage de nuit en vigueur (AO53) ; un test les change comme le ferait un administrateur. */
+let nightly: { time: string; policy: OrientationAttemptPolicy };
+const newWorker = (ollamaUrl: string | null = 'http://ollama:11434') =>
+  new OrientationWorker(
+    { ollamaUrl },
+    { assistantModel: async () => model, nightlyTime: async () => nightly.time, attemptPolicy: async () => nightly.policy },
+    queue,
+    reader,
+    ollama,
+  );
 const tick = (time: string, day?: number) => worker.tick(() => at(time, day));
 /** Laisse l'avis en cours recevoir sa réponse et s'enregistrer. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -146,6 +154,7 @@ beforeEach(() => {
   reader = new FakeReader();
   ollama = new FakeOllama();
   model = 'batiai/gemma4-26b:iq4';
+  nightly = { time: '02:00', policy: { attempts: 1, retryDelayMinutes: 30 } };
   worker = newWorker();
 });
 
@@ -336,7 +345,7 @@ describe('tentatives (AO10, AO53)', () => {
   const twoAttempts = { attempts: 2, retryDelayMinutes: 30 };
 
   test('2 tentatives : relance après le délai, puis échec définitif ; reprise la nuit suivante', async () => {
-    worker = newWorker(undefined, twoAttempts);
+    nightly.policy = twoAttempts;
     await tick('02:00');
     await answer('vide');
     assert.deepEqual(queue.states, ['A : pending, relance à 02:30']);
@@ -358,7 +367,7 @@ describe('tentatives (AO10, AO53)', () => {
   });
 
   test('la relance attend son tour : derrière les demandes des BA et les avis en file avant elle', async () => {
-    worker = newWorker(undefined, twoAttempts);
+    nightly.policy = twoAttempts;
     reader.changed = ['A', 'B'];
     await tick('02:00');
     await answer('vide');
@@ -372,7 +381,7 @@ describe('tentatives (AO10, AO53)', () => {
   });
 
   test('Ollama injoignable avant l’envoi : aucune tentative consommée (AO5)', async () => {
-    worker = newWorker(undefined, twoAttempts);
+    nightly.policy = twoAttempts;
     ollama.reachable = false;
     await tick('02:00');
     await tick('02:10');
@@ -383,26 +392,41 @@ describe('tentatives (AO10, AO53)', () => {
   });
 
   test('ACTA redémarre pendant un avis : tentative échouée, relance prévue', async () => {
-    worker = newWorker(undefined, twoAttempts);
+    nightly.policy = twoAttempts;
     await tick('02:00');
-    worker = newWorker(undefined, twoAttempts);
+    worker = newWorker();
     await tick('02:05');
     assert.deepEqual(queue.states, ['A : pending, relance à 02:35']);
   });
 
   test('les valeurs du début du passage valent pour ses relances, même changées entre-temps', async () => {
-    worker = newWorker(undefined, twoAttempts);
+    nightly.policy = twoAttempts;
     await tick('02:00');
     await answer('vide');
-    worker = newWorker(undefined, { attempts: 1, retryDelayMinutes: 5 });
+    nightly.policy = { attempts: 1, retryDelayMinutes: 5 };
     await tick('02:10');
     assert.deepEqual(queue.states, ['A : pending, relance à 02:30']);
     await tick('02:30');
     assert.deepEqual(queue.states, ['A : running']);
   });
 
+  test('heure et tentatives changées par l’administrateur : prises en compte au passage suivant, sans redémarrage (AO53)', async () => {
+    await tick('02:00');
+    await answer();
+    nightly = { time: '22:30', policy: twoAttempts };
+    await tick('22:30');
+    assert.deepEqual(queue.nights, ['2026-12-20'], 'un seul passage par jour');
+
+    await tick('02:00', 21);
+    assert.deepEqual(queue.nights, ['2026-12-20']);
+    await tick('22:30', 21);
+    await answer('vide');
+    assert.deepEqual(queue.nights, ['2026-12-20', '2026-12-21']);
+    assert.deepEqual(queue.states, ['A : succeeded', 'A : pending, relance à 23:00']);
+  });
+
   test('0 tentative : le passage a lieu sans aucun avis', async () => {
-    worker = newWorker(undefined, { attempts: 0, retryDelayMinutes: 30 });
+    nightly.policy = { attempts: 0, retryDelayMinutes: 30 };
     await tick('02:00');
     assert.deepEqual(queue.nights, ['2026-12-20']);
     assert.deepEqual(queue.states, []);

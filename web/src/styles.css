@@ -1566,6 +1566,19 @@ form.invite h4 {
   width: 9rem;
   font-variant-numeric: tabular-nums;
 }
+/* Chiffres des guides de l'assistant : une ligne par thème, ou par thème et par sorte. */
+.guide-statistics {
+  max-width: 60rem;
+  margin-bottom: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.guide-statistics tbody th {
+  width: 14rem;
+}
+/* En-têtes étroits : retour à la ligne entre les mots, jamais dedans. */
+.guide-statistics thead th {
+  overflow-wrap: normal;
+}
 .change-before {
   color: var(--muted);
   text-decoration: line-through;

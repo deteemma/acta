@@ -392,6 +392,8 @@ export interface OrientationRetainedProposalTable {
   initiative_id: string;
   kind: ProposalKind;
   guide_version: string;
+  /** Thème désigné par l'avis, inscrit par la base (migration 0067, AO55) ; null : avis remplacé avant elle. */
+  theme: ColumnType<number | null, never, never>;
   element_id: string;
   retained_by: Generated<string>;
   retained_at: Generated<Date>;
@@ -408,6 +410,8 @@ export interface OrientationRejectedProposalTable {
   kind: ProposalKind;
   title: string;
   guide_version: string;
+  /** Comme pour une proposition retenue (migration 0067, AO55). */
+  theme: ColumnType<number | null, never, never>;
   rejected_by: Generated<string>;
   rejected_at: Generated<Date>;
 }
