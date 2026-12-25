@@ -12,6 +12,7 @@ import {
   type SessionConclusion,
   type ThemeNumber,
 } from '@app/shared';
+import { OllamaAvailability } from './assistant-availability.js';
 import type { AuthorAccess } from './assistant-context.service.js';
 import { type ChatRequest, type OllamaPort, OllamaRefusedError, OllamaUnreachableError } from './ollama-client.service.js';
 import type { PendingTurn, QuestioningQueue, TurnStart } from './questioning-queue.service.js';
@@ -30,6 +31,7 @@ interface StoredTurn extends PendingTurn {
 class MemoryQueue implements QuestioningQueue {
   readonly turns: StoredTurn[] = [];
   access: AuthorAccess = 'ok';
+  readonly accessOf = new Map<string, AuthorAccess>();
 
   add(id: string, change: Partial<PendingTurn> = {}): void {
     this.turns.push({
@@ -69,11 +71,17 @@ class MemoryQueue implements QuestioningQueue {
   async cancel(id: string, reason: string) {
     return this.move(id, ['pending', 'running'], { status: 'cancelled', reason });
   }
-  async failAbandoned(followed: readonly string[]) {
+  async failOrphaned(followed: readonly string[]) {
     for (const turn of this.turns) if (turn.status === 'running' && !followed.includes(turn.id)) await this.fail(turn.id, 'unavailable');
   }
-  async authorAccess() {
-    return this.access;
+  async failPending() {
+    for (const turn of this.turns) if (turn.status === 'pending') await this.fail(turn.id, 'unavailable');
+  }
+  async pendingAuthors() {
+    return this.turns.filter((t) => t.status === 'pending');
+  }
+  async authorAccess(authorId: string) {
+    return this.accessOf.get(authorId) ?? this.access;
   }
   get states() {
     return this.turns.map((t) => `${t.id} : ${t.status}${t.reason ? ` (${t.reason})` : ''}`);
@@ -127,9 +135,10 @@ const ANSWER = '{"questions": ["Qui décide ?", "Quel délai ?"]}';
 let queue: MemoryQueue;
 let reader: FakeReader;
 let ollama: FakeOllama;
+let availability: OllamaAvailability;
 let worker: QuestioningWorker;
 const newWorker = (ollamaUrl: string | null = 'http://ollama:11434') =>
-  new QuestioningWorker({ ollamaUrl }, { assistantModel: async () => 'batiai/gemma4-26b:iq4' }, queue, reader, ollama);
+  new QuestioningWorker({ ollamaUrl }, { assistantModel: async () => 'batiai/gemma4-26b:iq4' }, queue, reader, ollama, availability);
 
 /** Lance le premier tour en file, comme le fait le traitement de fond quand une place est libre. */
 const start = async (settings = SETTINGS) => worker.start((await worker.pending(1))[0]!, settings, () => at('10:00'));
@@ -143,6 +152,7 @@ beforeEach(() => {
   queue = new MemoryQueue();
   reader = new FakeReader();
   ollama = new FakeOllama();
+  availability = new OllamaAvailability();
   worker = newWorker();
 });
 
@@ -248,6 +258,14 @@ describe('droits revérifiés (AO43)', () => {
     assert.equal(ollama.calls.length, 0);
   });
 
+  test('perdus alors qu’Ollama est injoignable : tour annulé sans attendre son retour', async () => {
+    reader.result = { outcome: 'accessLost' };
+    ollama.reachable = false;
+    queue.add('t1');
+    assert.equal(await start(), 'ended');
+    assert.deepEqual(queue.states, ['t1 : cancelled (accessLost)']);
+  });
+
   test('perdus pendant la réponse : les questions ne sont pas gardées', async () => {
     queue.add('t1');
     await start();
@@ -301,11 +319,11 @@ describe('échecs (AO5, AO6)', () => {
   test('ACTA redémarre pendant un tour : assistant indisponible', async () => {
     queue.add('t1');
     await start();
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : running']);
 
     worker = newWorker();
-    await worker.failAbandoned();
+    await worker.failOrphaned();
     assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
   });
 
@@ -315,5 +333,48 @@ describe('échecs (AO5, AO6)', () => {
     await queue.cancel('t1', 'byAuthor');
     await answer();
     assert.deepEqual(queue.states, ['t1 : cancelled (byAuthor)']);
+  });
+
+  test('séance abandonnée ou effacée pendant la réponse : l’appel s’arrête et libère sa place (AO41)', async () => {
+    queue.add('t1');
+    queue.add('t2');
+    await start();
+    await start();
+    await queue.cancel('t1', 'byAuthor');
+    worker.stop(['t1']);
+    await settle();
+    assert.equal(ollama.calls[0]!.request.signal.aborted, true);
+    assert.equal(ollama.calls[1]!.request.signal.aborted, false);
+    assert.equal(worker.inProgress, 1);
+    assert.deepEqual(queue.states, ['t1 : cancelled (byAuthor)', 't2 : running']);
+  });
+
+  test('Ollama injoignable, puis de retour : l’auteur d’un tour en attente en est prévenu, puis ne l’est plus (AO5)', async () => {
+    queue.add('t1');
+    ollama.reachable = false;
+    await start();
+    assert.equal(availability.isUnreachable, true);
+    ollama.reachable = true;
+    await start();
+    assert.equal(availability.isUnreachable, false);
+  });
+
+  test('droits perdus : chaque tour en file est annulé, Ollama injoignable ou file pleine compris (AO43)', async () => {
+    queue.add('t1');
+    queue.add('t2', { authorId: 'parti' });
+    ollama.reachable = false;
+    queue.accessOf.set('parti', 'accessLost');
+    await worker.cancelAccessLost();
+    assert.deepEqual(queue.states, ['t1 : pending', 't2 : cancelled (accessLost)']);
+  });
+
+  test('adresse d’Ollama retirée : le tour en attente échoue et ne bloque plus son auteur (décision du 25.12.2026)', async () => {
+    queue.add('t1');
+    await worker.failOrphaned();
+    assert.deepEqual(queue.states, ['t1 : pending']);
+
+    worker = newWorker(null);
+    await worker.failOrphaned();
+    assert.deepEqual(queue.states, ['t1 : failed (unavailable)']);
   });
 });

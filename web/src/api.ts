@@ -65,9 +65,10 @@ import type {
   MeDto,
   OrphanInitiativeDto,
   OrientationAdviceResponse,
-  ConcludedSessionDto,
   ProposalOrigin,
+  EndedSessionDto,
   OpenQuestioningSessionDto,
+  ResendTurn,
   SendAnswersInput,
   StartQuestioningInput,
   OwnerDesignationDto,
@@ -366,8 +367,17 @@ export const api = {
   /** Une de mes séances, conclue comprise ; null si elle n'est pas la mienne ou n'existe plus. */
   getQuestioningSessionById: (id: string, sessionId: string) =>
     request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}`),
-  /** Mes séances conclues sur l'initiative, de la plus récente à la plus ancienne (AO44). */
-  listConcludedSessions: (id: string) => request<ConcludedSessionDto[]>(`/initiatives/${id}/questioning-session/concluded`),
+  /** Mes séances conclues ou abandonnées sur l'initiative, de la plus récente à la plus ancienne (AO41, AO44). */
+  listEndedSessions: (id: string) => request<EndedSessionDto[]>(`/initiatives/${id}/questioning-session/ended`),
+  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti (AO42). */
+  resendQuestioningTurn: (id: string, sessionId: string, input: ResendTurn) =>
+    request<OpenQuestioningSessionDto>(`/initiatives/${id}/questioning-session/${sessionId}/resend`, { method: 'POST', body: JSON.stringify(input) }),
+  /** « Abandonner la séance » (AO41). */
+  abandonQuestioningSession: (id: string, sessionId: string) =>
+    request<void>(`/initiatives/${id}/questioning-session/${sessionId}/abandon`, { method: 'POST' }),
+  /** « Effacer la séance », définitivement (AO45). */
+  eraseQuestioningSession: (id: string, sessionId: string) =>
+    request<void>(`/initiatives/${id}/questioning-session/${sessionId}`, { method: 'DELETE' }),
   /** « Effacer » sous la note de séance (AO48). */
   eraseSessionNote: (id: string, sessionId: string) =>
     request<void>(`/initiatives/${id}/questioning-session/${sessionId}/note`, { method: 'DELETE' }),

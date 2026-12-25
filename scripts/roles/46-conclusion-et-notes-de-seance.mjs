@@ -85,11 +85,11 @@ if (offered) {
     assert.equal((await call(bruno, 'POST', session(`/${id}/open`))).status, 204);
     assert.deepEqual(await unread(bruno), []);
   });
-  await check('la liste des séances conclues : les siennes seulement (décision du 25.12.2026)', async () => {
-    const list = async (user) => (await call(user, 'GET', session('/concluded'))).body;
+  await check('la liste de ses séances terminées : les siennes seulement (décision du 25.12.2026)', async () => {
+    const list = async (user) => (await call(user, 'GET', session('/ended'))).body;
     assert.deepEqual((await list(bruno)).map((s) => [s.id, s.theme]), [[id, 3]]);
     for (const user of [alice, chloe]) assert.deepEqual(await list(user), []);
-    assert.equal((await call(admin, 'GET', session('/concluded'))).status, 404);
+    assert.equal((await call(admin, 'GET', session('/ended'))).status, 404);
   });
   await check('bruno écarte une proposition : marque visible de lui seul, rien dans l’avis ni sa liste (AO28, AO32, AO38)', async () => {
     assert.equal((await call(alice, 'PUT', rejection(0))).status, 400);
@@ -105,7 +105,7 @@ if (offered) {
     const retain = (user, type, title, index) => call(user, 'POST', path('tickets'), { type, title, proposal: { sessionId: id, index } });
     const refused = await retain(bruno, 'risk', 'Amende', 0);
     assert.deepEqual([refused.status, refused.body.refusal], [409, 'proposalRejected']);
-    assert.equal((await retain(alice, 'question', 'Quels délais ?', 1)).body.refusal, 'proposalNotOffered');
+    assert.equal((await retain(alice, 'question', 'Quels délais ?', 1)).body.refusal, 'proposalSessionErased');
     const r = await retain(bruno, 'question', 'Quels délais ?', 1);
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const [kept] = (await read(bruno)).conclusion.retained;
@@ -136,7 +136,7 @@ if (offered) {
 } else {
   await check('sans assistant ou sans adresse d’Ollama, les routes n’existent pas (AO4)', async () => {
     const id = '00000000-0000-4000-8000-000000000001';
-    assert.equal((await call(bruno, 'GET', session('/concluded'))).status, 404);
+    assert.equal((await call(bruno, 'GET', session('/ended'))).status, 404);
     assert.equal((await call(bruno, 'GET', session(`/${id}`))).status, 404);
     assert.equal((await call(bruno, 'POST', session(`/${id}/conclusion`), { turn: 1, answers: ['a'], locale: 'fr' })).status, 404);
     assert.equal((await call(bruno, 'PUT', session(`/${id}/proposals/0/rejection`))).status, 404);
@@ -235,7 +235,7 @@ await check('seul le traitement de fond conclut et écrit la note, une fois la c
     await assert.rejects(as(WORKER, newNote, [S, csInitiativeId, bruno.sub]), /row-level security/);
     await run(as, C);
     await receive(as);
-    assert.equal((await as({ user: bruno }, closeSession, [S])).rowCount, 0);
+    await assert.rejects(as({ user: bruno }, closeSession, [S]), /row-level security/);
     await as(WORKER, closeSession, [S]);
     await assert.rejects(as({ user: bruno }, newNote, [S, csInitiativeId, bruno.sub]), /row-level security/);
     await assert.rejects(as({ user: bruno }, newTurn, [uuid(1913), S, csInitiativeId, bruno.sub, 3, 'turn', null]), /un tour suit le précédent|séance/);

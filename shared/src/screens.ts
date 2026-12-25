@@ -81,6 +81,9 @@ export const ADMIN_TABS = [
 ] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
+/** Panneau de la séance de questionnement : `true`, la séance ouverte (AO35) ; sinon l'identifiant d'une séance terminée (AO44). */
+export type SessionPanel = true | string;
+
 export type Screen =
   | { kind: 'myActions' }
   /** Hors de l'arborescence, dans la zone de droite (N3). */
@@ -107,7 +110,7 @@ export type Screen =
    * par-dessus un des huit, sur la séance ouverte (AO35) ou, par son identifiant, sur
    * une séance terminée (AO44).
    */
-  | { kind: 'theme'; initiativeId: string; theme: ThemePlace; session?: true | string }
+  | { kind: 'theme'; initiativeId: string; theme: ThemePlace; session?: SessionPanel }
   | { kind: 'team'; initiativeId: string; tab: TeamTab }
   /** Membre de l'équipe, par l'identifiant de son compte. */
   | { kind: 'member'; initiativeId: string; userId: string }

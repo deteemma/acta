@@ -232,12 +232,16 @@ class FakeQuestioning implements QuestioningTurns {
   outcome: 'started' | 'ended' | 'unreachable' = 'started';
   waiting: PendingTurn[] = [];
   readonly started: string[] = [];
-  abandonedChecks = 0;
+  orphanChecks = 0;
+  accessChecks = 0;
   add(id: string, createdAt: Date) {
     this.waiting.push({ id, kind: 'turn', initiativeId: 'initiative', authorId: id, theme: 3, locale: 'fr', history: [], createdAt });
   }
-  async failAbandoned() {
-    this.abandonedChecks += 1;
+  async failOrphaned() {
+    this.orphanChecks += 1;
+  }
+  async cancelAccessLost() {
+    this.accessChecks += 1;
   }
   async pending(limit: number) {
     return this.waiting.slice(0, limit);
@@ -356,9 +360,10 @@ describe('tours de séance, dans la même file que les demandes (AO40)', () => {
     assert.deepEqual(questioning.waiting.map((t) => t.id), ['t2']);
   });
 
-  test('chaque passage termine les tours laissés par un arrêt d’ACTA', async () => {
+  test('chaque passage termine les tours laissés par un arrêt d’ACTA, et annule ceux dont l’auteur a perdu ses droits', async () => {
     await tick();
-    assert.equal(questioning.abandonedChecks, 1);
+    assert.equal(questioning.orphanChecks, 1);
+    assert.equal(questioning.accessChecks, 1);
   });
 });
 

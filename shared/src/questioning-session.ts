@@ -136,6 +136,8 @@ export interface QuestioningTurnDto {
   failureReason: AssistantFailureReason | null;
   cancellationReason: AssistantCancellationReason | null;
   openedAt: string | null;
+  /** En attente alors qu'Ollama est injoignable : il partira à son retour (AO5). */
+  assistantUnavailable: boolean;
 }
 
 /** Une séance est ouverte, puis conclue ou abandonnée (AO41, AO44). */
@@ -156,6 +158,8 @@ export interface QuestioningSessionDto {
   initiativeId: string;
   theme: ThemeNumber;
   status: QuestioningSessionStatus;
+  /** Faux : l'initiative est archivée ou l'auteur n'en est plus contributeur ; lecture, abandon et effacement seulement (AO43). */
+  writable: boolean;
   /** Du premier au dernier ; la conclusion, demandée ou reçue, est la dernière. */
   turns: QuestioningTurnDto[];
   /** Null tant que la séance n'est pas conclue. */
@@ -167,19 +171,21 @@ export interface OpenQuestioningSessionDto {
   session: QuestioningSessionDto | null;
 }
 
-/** Séance conclue, dans la liste « Mes séances conclues » de l'écran de son thème (décision du 25.12.2026). */
-export interface ConcludedSessionDto {
+/** Séance conclue ou abandonnée, dans la liste « Mes séances » de l'écran de son thème (décisions du 25.12.2026). */
+export interface EndedSessionDto {
   id: string;
   theme: ThemeNumber;
+  status: Exclude<QuestioningSessionStatus, 'open'>;
   /** ISO. */
-  concludedAt: string;
+  endedAt: string;
 }
 
 /**
  * Où en est la séance : `waiting`, le tour ou la conclusion est en file ou en cours ;
  * `answering`, le BA peut répondre ; `concludeOnly`, 5e tour, il ne reste que la
  * conclusion (AO36) ; `concluded`, plus aucun tour (AO44) ; `stopped`, le dernier
- * tour, ou la conclusion, a échoué ou a été annulé.
+ * tour, ou la conclusion, a échoué ou a été annulé, ses droits perdus : « Renvoyer »
+ * le remet en file (AO42, AO43).
  */
 export type QuestioningStep = 'waiting' | 'answering' | 'concludeOnly' | 'concluded' | 'stopped';
 
@@ -228,6 +234,10 @@ export type SendAnswers = z.output<typeof sendAnswersSchema>;
 
 /** « Conclure maintenant » : les réponses en cours sont envoyées avec la demande, à tout tour (AO36). */
 export const concludeSessionSchema = answersSchema(MAX_QUESTIONING_TURNS);
+
+/** « Renvoyer » : les mêmes réponses, ou la même demande de conclusion, dans la langue du moment (AO39, AO42). */
+export const resendTurnSchema = z.object({ locale: z.enum(LOCALES) });
+export type ResendTurn = z.infer<typeof resendTurnSchema>;
 
 /** Raisons d'échec d'un tour, parmi celles d'une demande (AO5, AO6). */
 export type QuestioningFailureReason = Extract<AssistantFailureReason, 'timeout' | 'unavailable' | 'noAnswer' | 'dataTooLarge'>;

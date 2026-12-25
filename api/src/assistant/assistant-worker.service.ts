@@ -51,7 +51,7 @@ const TICK_MS = 10_000;
 export type AssistantReader = Pick<AssistantContextService, 'read'>;
 
 /** Tours des séances de questionnement, servis dans la même file que les demandes (AO40). */
-export type QuestioningTurns = Pick<QuestioningWorker, 'inProgress' | 'failAbandoned' | 'pending' | 'start'>;
+export type QuestioningTurns = Pick<QuestioningWorker, 'inProgress' | 'failOrphaned' | 'cancelAccessLost' | 'pending' | 'start'>;
 
 /** Adresse et modèle effectifs de l'assistant, lus à chaque passage (RI5). */
 export type AssistantAddress = Pick<InstallationSettingsService, 'assistantConnection' | 'assistantModel'>;
@@ -103,7 +103,8 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
     try {
       const current = (await this.address.assistantConnection())?.url ?? null;
       await this.followRunning(now, current);
-      await this.questioning.failAbandoned();
+      await this.questioning.failOrphaned();
+      await this.questioning.cancelAccessLost();
       // Sans adresse effective, les demandes restent En attente.
       if (!current) return;
       await this.startPending(now, current);

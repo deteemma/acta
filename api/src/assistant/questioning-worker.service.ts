@@ -12,6 +12,7 @@ import {
 } from '@app/shared';
 import { InstallationSettingsService } from '../admin/installation-settings.service.js';
 import { AppConfig } from '../config/app-config.js';
+import { OllamaAvailability } from './assistant-availability.js';
 import { type ChatRequest, directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { QUESTIONING_GUIDE } from './questioning-guide.js';
 import { DatabaseQuestioningQueue, type PendingTurn, type QuestioningQueue } from './questioning-queue.service.js';
@@ -29,8 +30,8 @@ export type QuestioningReader = Pick<QuestioningReadingService, 'read'>;
 @Injectable()
 export class QuestioningWorker {
   private readonly logger = new Logger(QuestioningWorker.name);
-  /** Tours dont une réponse d'Ollama est attendue. */
-  private readonly running = new Set<string>();
+  /** Tours dont une réponse d'Ollama est attendue, et de quoi arrêter leur appel. */
+  private readonly running = new Map<string, AbortController>();
 
   constructor(
     @Inject(AppConfig) private readonly config: Pick<AppConfig, 'ollamaUrl'>,
@@ -38,6 +39,7 @@ export class QuestioningWorker {
     @Inject(DatabaseQuestioningQueue) private readonly queue: QuestioningQueue,
     @Inject(QuestioningReadingService) private readonly data: QuestioningReader,
     @Inject(OllamaClient) private readonly ollama: OllamaPort,
+    private readonly availability: OllamaAvailability,
   ) {}
 
   /** Tours en cours ; ils occupent une place du parallélisme des demandes (AO40). */
@@ -45,9 +47,30 @@ export class QuestioningWorker {
     return this.running.size;
   }
 
-  /** Tours laissés En cours par un arrêt d'ACTA (AO5). */
-  failAbandoned(): Promise<void> {
-    return this.queue.failAbandoned([...this.running]);
+  /**
+   * Tours laissés En cours par un arrêt d'ACTA (AO5) ; sans adresse d'Ollama, ceux En
+   * attente aussi : ils bloqueraient les demandes de leur auteur (décision du 25.12.2026).
+   */
+  async failOrphaned(): Promise<void> {
+    await this.queue.failOrphaned([...this.running.keys()]);
+    if (!this.config.ollamaUrl) await this.queue.failPending();
+  }
+
+  /**
+   * Annule les tours En attente dont l'auteur a perdu ses droits (AO43), à chaque
+   * passage : sinon, derrière une file pleine ou Ollama injoignable, ils resteraient
+   * et bloqueraient ses autres demandes (AO40).
+   */
+  async cancelAccessLost(): Promise<void> {
+    for (const turn of await this.queue.pendingAuthors()) {
+      const access = await this.queue.authorAccess(turn.authorId, turn.initiativeId);
+      if (access !== 'ok') await this.queue.cancel(turn.id, access);
+    }
+  }
+
+  /** Arrête l'appel de tours que leur auteur vient d'annuler, déjà enregistrés comme tels (AO41, AO45) : le modèle est libéré. */
+  stop(turnIds: readonly string[]): void {
+    for (const id of turnIds) this.running.get(id)?.abort();
   }
 
   /** Tours En attente ; aucun sans adresse d'Ollama (AO4). */
@@ -64,8 +87,7 @@ export class QuestioningWorker {
     const url = this.config.ollamaUrl;
     if (!url) return 'unreachable';
     try {
-      const model = await this.address.assistantModel();
-      const contextLength = await this.ollama.contextLength(url, model);
+      // Droits revérifiés d'abord : perdus, le tour est annulé même si Ollama ne répond pas (AO43).
       const readAt = now();
       const read = await this.data.read(turn.authorId, turn.initiativeId, turn.theme, turn.locale);
       if (read.outcome !== 'read') {
@@ -76,14 +98,17 @@ export class QuestioningWorker {
         await this.queue.fail(turn.id, 'dataTooLarge');
         return 'ended';
       }
+      const model = await this.address.assistantModel();
+      const contextLength = await this.ollama.contextLength(url, model);
+      this.availability.markReachable();
       const timeoutMinutes = applicableTimeoutMinutes('quick', settings);
       if (!(await this.queue.markRunning(turn.id, { readAt, timeoutMinutes, guideVersion: QUESTIONING_GUIDE.version }))) return 'ended';
-      this.running.add(turn.id);
       void this.produce(url, turn, { model, contextLength, read, timeoutMinutes });
       return 'started';
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
         this.logger.warn(`tour de séance en attente, Ollama injoignable : ${error.message}`);
+        this.availability.markUnreachable();
         return 'unreachable';
       }
       // Une initiative en défaut n'arrête pas la file.
@@ -103,7 +128,10 @@ export class QuestioningWorker {
     call: { model: string; contextLength: number | null; read: QuestioningData; timeoutMinutes: number },
   ): Promise<void> {
     const { model, contextLength, read } = call;
-    const signal = AbortSignal.timeout(call.timeoutMinutes * 60_000);
+    const stopped = new AbortController();
+    this.running.set(turn.id, stopped);
+    const timeout = AbortSignal.timeout(call.timeoutMinutes * 60_000);
+    const signal = AbortSignal.any([timeout, stopped.signal]);
     const ask = ({ messages, format }: Pick<ChatRequest, 'messages' | 'format'>) =>
       this.ollama.chat(url, { model, messages, format, contextLength, signal });
     try {
@@ -129,7 +157,9 @@ export class QuestioningWorker {
       else if (outcome && outcome !== 'conclude') await this.queue.answer(turn.id, outcome);
       else await this.fail(turn, 'noAnswer', 'réponse inexploitable');
     } catch (error) {
-      await this.fail(turn, directCallFailure(error, signal), error).catch((e: unknown) =>
+      // Arrêté par son auteur : le tour est déjà annulé, ou effacé avec sa séance.
+      if (stopped.signal.aborted) return;
+      await this.fail(turn, directCallFailure(error, timeout), error).catch((e: unknown) =>
         this.logger.error(`tour de séance ${turn.id} : ${describe(e)}`),
       );
     } finally {

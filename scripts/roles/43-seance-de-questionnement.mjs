@@ -235,7 +235,7 @@ await check('une seule chose non terminée par personne, demande ou tour (AS3, A
 await check('seul le traitement de fond fait avancer un tour ; l’auteur répond une fois (AO36, AO40)', () =>
   inTransaction(async (as) => {
     const forged = `UPDATE questioning_turn SET status = 'answered', questions = '["Q ?"]' WHERE id = $1`;
-    assert.equal((await as({ user: alice }, forged, [T])).rowCount, 0);
+    await assert.rejects(as({ user: alice }, forged, [T]), /seul le traitement de fond/);
     await run(as);
     await assert.rejects(as({ worker: true }, `UPDATE questioning_turn SET answers = '["R"]' WHERE id = $1`, [T]), /questioning_turn|seul son auteur/);
     await as({ worker: true }, `UPDATE questioning_turn SET status = 'answered', questions = '["Q ?"]' WHERE id = $1`, [T]);

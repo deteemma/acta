@@ -13,11 +13,12 @@ export type ProposalOrigin = z.infer<typeof proposalOriginSchema>;
 
 /**
  * Refus d'une création depuis une proposition, renvoyés par l'API (`refusal`) :
- * - `proposalNotOffered` : l'avis a été remplacé (ou la séance effacée), ou la proposition n'est pas de la sorte créée ;
+ * - `proposalNotOffered` : l'avis a été remplacé, ou la proposition n'est pas de la sorte créée ;
+ * - `proposalSessionErased` : la séance dont c'était la conclusion a été effacée (AO45) ;
  * - `proposalAlreadyRetained` : elle a déjà été retenue, par un autre membre peut-être (AO26) ;
  *   elle ne s'écarte plus non plus ;
  * - `proposalRejected` : elle a été écartée ; on revient sur ce choix avant de la retenir (AO28).
  */
-export const PROPOSAL_REFUSALS = ['proposalNotOffered', 'proposalAlreadyRetained', 'proposalRejected'] as const;
+export const PROPOSAL_REFUSALS = ['proposalNotOffered', 'proposalSessionErased', 'proposalAlreadyRetained', 'proposalRejected'] as const;
 export type ProposalRefusal = (typeof PROPOSAL_REFUSALS)[number];
 export const isProposalRefusal = (value: unknown): value is ProposalRefusal => PROPOSAL_REFUSALS.some((r) => r === value);

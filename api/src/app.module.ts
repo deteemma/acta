@@ -31,7 +31,7 @@ import { BabokController } from './babok/babok.controller.js';
 import { BabokService } from './babok/babok.service.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { OidcVerifier } from './auth/oidc-verifier.service.js';
-import { AssistantAvailability } from './assistant/assistant-availability.js';
+import { AssistantAvailability, OllamaAvailability } from './assistant/assistant-availability.js';
 import { AssistantContextService } from './assistant/assistant-context.service.js';
 import { DatabaseAssistantQueue } from './assistant/assistant-queue.service.js';
 import { AssistantRequestsController, UnreadAdviceController } from './assistant/assistant-requests.controller.js';
@@ -152,6 +152,7 @@ import { UsersService } from './users/users.service.js';
     AssistantContextService,
     AssistantRequestsService,
     AssistantAvailability,
+    OllamaAvailability,
     DatabaseAssistantQueue,
     OllamaClient,
     OrientationReadingService,

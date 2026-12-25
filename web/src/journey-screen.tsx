@@ -13,6 +13,7 @@ import {
   OUTSIDE_THEMES,
   type PageTemplateDto,
   type Screen,
+  type SessionPanel,
   suggestedPageTemplates,
   type ThemeContent,
   themeAddition,
@@ -41,7 +42,7 @@ import type { InitiativeData } from './initiative-tree';
 import { canEditNeeds } from './need-screen';
 import { DesignatedThemeReminder, useOrientationAdvice } from './orientation-advice';
 import { canEditPages } from './page-screen';
-import { canBeQuestioned, ConcludedSessions, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
+import { canBeQuestioned, MySessions, QuestioningButton, QuestioningPanel, useQuestioningSession } from './questioning-session';
 import { canEditRequirements } from './requirement-screen';
 import { useOpenNode } from './references';
 import { StatusLabel } from './requirement-statuses';
@@ -136,7 +137,7 @@ export function ThemeScreen({
   data: InitiativeData;
   place: ThemePlace;
   /** Panneau de la séance de questionnement par-dessus (AO35) : `true`, la séance ouverte ; sinon l'identifiant d'une séance terminée (AO44). */
-  session: true | string | undefined;
+  session: SessionPanel | undefined;
   babok: BabokDto | null;
   /** Pour la marque « Écartée par vous » de la conclusion (AO28). */
   myId: string | null;
@@ -224,7 +225,7 @@ export function ThemeScreen({
           </ThemeSection>
         );
       })}
-      {!outside && <ConcludedSessions initiativeId={initiativeId} theme={place} state={questioning} />}
+      {!outside && <MySessions initiative={initiative} theme={place} state={questioning} />}
       {!outside && <ThemeNeighbors theme={place} onOpen={(theme) => go({ kind: 'theme', initiativeId, theme })} />}
       {session && !outside && (
         <QuestioningPanel session={session} data={data} theme={place} state={questioning} babok={babok} myId={myId} />

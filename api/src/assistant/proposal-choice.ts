@@ -9,7 +9,7 @@ import type { Tx } from '../db/database.service.js';
 
 /** Refus d'une proposition : 400 si elle n'est plus proposée, 409 si un autre choix a été fait. */
 export const proposalRefusal = (refusal: ProposalRefusal) =>
-  refusal === 'proposalNotOffered'
+  refusal === 'proposalNotOffered' || refusal === 'proposalSessionErased'
     ? new BadRequestException({ statusCode: 400, refusal })
     : new ConflictException({ statusCode: 409, refusal });
 
@@ -118,6 +118,7 @@ export async function offeredProposal(tx: Tx, initiativeId: string, origin: Prop
   const source = (inAdvice ? adviceSource : sessionSource)(tx, initiativeId, id, origin.index);
   const offered = await source.offered();
   const proposal = offered?.proposals[origin.index];
-  if (!offered || !proposal) throw proposalRefusal('proposalNotOffered');
+  if (!offered) throw proposalRefusal(inAdvice ? 'proposalNotOffered' : 'proposalSessionErased');
+  if (!proposal) throw proposalRefusal('proposalNotOffered');
   return { proposal, guideVersion: offered.guideVersion, choice: await source.choice(), source };
 }

@@ -444,8 +444,10 @@ export interface QuestioningSessionTable {
   author_id: ColumnType<string, string, never>;
   /** Thème du Parcours, de 1 à 8. */
   theme: ColumnType<number, number, never>;
-  /** Conclue par le traitement de fond (migration 0065, AO44). */
-  status: ColumnType<QuestioningSessionStatus, never, 'concluded'>;
+  /** Conclue par le traitement de fond (migration 0065, AO44), ou abandonnée par son auteur (migration 0066, AO41). */
+  status: ColumnType<QuestioningSessionStatus, never, 'concluded' | 'abandoned'>;
+  /** Conclusion ou abandon, datée par la base (migration 0066) ; null tant que la séance est ouverte. */
+  ended_at: ColumnType<Date | null, never, never>;
   created_at: ColumnType<Date, never, never>;
 }
 

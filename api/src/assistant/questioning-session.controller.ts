@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import {
-  type ConcludedSessionDto,
   concludeSessionSchema,
+  type EndedSessionDto,
   type InitiativeRole,
   type OpenQuestioningSessionDto,
+  type ResendTurn,
+  resendTurnSchema,
   type SendAnswers,
   sendAnswersSchema,
   type StartQuestioning,
@@ -17,7 +19,7 @@ import { QuestioningSessionService } from './questioning-session.service.js';
 import { RejectedProposalsService } from './rejected-proposals.service.js';
 
 /**
- * Séances de questionnement de l'utilisateur sur une initiative (AO33 à AO40, AO44, AO57) :
+ * Séances de questionnement de l'utilisateur sur une initiative (AO33 à AO45, AO48, AO57) :
  * les siennes seulement. Sans assistant installé ou sans adresse d'Ollama, ces
  * routes n'existent pas (AO4).
  */
@@ -39,15 +41,15 @@ export class QuestioningSessionController {
     return { session: await this.sessions.get(user.id, initiativeId) };
   }
 
-  /** Ses séances conclues sur l'initiative, pour les relire (décision du 25.12.2026). */
-  @Get('concluded')
+  /** Ses séances conclues ou abandonnées sur l'initiative, pour les relire (décisions du 25.12.2026). */
+  @Get('ended')
   @RequireInitiativeRole('viewQuestioningSession')
-  async listConcluded(
+  async listEnded(
     @CurrentUser() user: AuthenticatedUser,
     @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
-  ): Promise<ConcludedSessionDto[]> {
+  ): Promise<EndedSessionDto[]> {
     await this.installation.requireOrientation();
-    return this.sessions.listConcluded(user.id, initiativeId);
+    return this.sessions.listEnded(user.id, initiativeId);
   }
 
   /** Une de ses séances, terminée comprise ; null si elle n'est pas la sienne ou n'existe plus. */
@@ -98,6 +100,45 @@ export class QuestioningSessionController {
   ): Promise<OpenQuestioningSessionDto> {
     await this.installation.requireOrientation();
     return { session: await this.sessions.answer(user.id, initiativeId, sessionId, body, 'conclusion') };
+  }
+
+  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti (AO42). */
+  @Post(':sessionId/resend')
+  @RequireInitiativeRole('conductQuestioningSession')
+  async resend(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body(new ZodValidationPipe(resendTurnSchema)) body: ResendTurn,
+  ): Promise<OpenQuestioningSessionDto> {
+    await this.installation.requireOrientation();
+    return { session: await this.sessions.resend(user.id, initiativeId, sessionId, body) };
+  }
+
+  /** « Abandonner la séance » (AO41). */
+  @Post(':sessionId/abandon')
+  @HttpCode(204)
+  @RequireInitiativeRole('abandonQuestioningSession')
+  async abandon(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<void> {
+    await this.installation.requireOrientation();
+    await this.sessions.abandon(user.id, initiativeId, sessionId);
+  }
+
+  /** « Effacer la séance », définitivement (AO45). */
+  @Delete(':sessionId')
+  @HttpCode(204)
+  @RequireInitiativeRole('eraseQuestioningSession')
+  async erase(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('initiativeId', ParseUUIDPipe) initiativeId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<void> {
+    await this.installation.requireOrientation();
+    await this.sessions.erase(user.id, initiativeId, sessionId);
   }
 
   /** Écarter une proposition de sa conclusion (AO28, AO32). */

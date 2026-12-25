@@ -3483,13 +3483,13 @@ details.ticket-type h5 {
 .questioning-conclusion .orientation-proposals {
   width: 100%;
 }
-/* Mes séances conclues sur ce thème : liste discrète, sous les sections. */
-.questioning-concluded {
+/* Mes séances sur ce thème : liste discrète, sous les sections. */
+.questioning-sessions {
   margin: var(--space-4) 0;
   color: var(--muted);
   font-size: var(--text-small);
 }
-.questioning-concluded ul {
+.questioning-sessions ul {
   margin: var(--space-1) 0 0;
   padding-left: var(--space-4);
   list-style: none;
