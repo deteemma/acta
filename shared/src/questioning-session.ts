@@ -24,9 +24,10 @@ import {
   isFinalStatus,
   questionLength,
 } from './assistant-requests.js';
-import { type Locale, LOCALES, translate } from './i18n.js';
+import { colon, type Locale, LOCALES, translate } from './i18n.js';
 import { ANSWER_LANGUAGE, type ChatMessage, directCallInstructions, excludedProposalsText, proposalsInstruction } from './orientation-advice.js';
 import {
+  isThemeNumber,
   OUTSIDE_THEMES,
   type PageThemeSource,
   type ThemeContent,
@@ -83,10 +84,9 @@ export function questioningDataText(
     },
     { whole: data, sections: new Set(kinds.flatMap((kind) => SECTION_OF_KIND[kind] ?? [])) },
   );
-  const colon = locale === 'fr' ? ' : ' : ': ';
   const scenarios = groups.flatMap((g) => (g.kind === 'scenario' ? g.items : []));
   const scenarioLines = scenarios.flatMap((s) => [
-    `- ${s.reference} — ${s.title} — ${translate(locale, 'assistantContext.requirement')}${colon}${s.requirement}`,
+    `- ${s.reference} — ${s.title} — ${translate(locale, 'assistantContext.requirement')}${colon(locale)}${s.requirement}`,
     ...(s.text.trim() ? s.text.split(/\r?\n/).map((line) => `  ${line}`) : []),
   ]);
   const rest = contents
@@ -185,7 +185,7 @@ export interface EndedSessionDto {
  * `answering`, le BA peut répondre ; `concludeOnly`, 5e tour, il ne reste que la
  * conclusion (AO36) ; `concluded`, plus aucun tour (AO44) ; `stopped`, le dernier
  * tour, ou la conclusion, a échoué ou a été annulé, ses droits perdus : « Renvoyer »
- * le remet en file (AO42, AO43).
+ * le remet en file, ou le BA conclut à la place du tour (AO42, AO43).
  */
 export type QuestioningStep = 'waiting' | 'answering' | 'concludeOnly' | 'concluded' | 'stopped';
 
@@ -203,7 +203,7 @@ export const resumesSession = (session: Pick<QuestioningSessionDto, 'theme'> | n
 
 /** Lancer une séance : sur un thème de 1 à 8 (AO33), dans la langue de l'auteur (AO39). */
 export const startQuestioningSchema = z.object({
-  theme: z.number().int().min(1).max(8).transform((n) => n as ThemeNumber),
+  theme: z.number().refine(isThemeNumber),
   locale: z.enum(LOCALES),
 });
 export type StartQuestioningInput = z.input<typeof startQuestioningSchema>;
@@ -235,9 +235,17 @@ export type SendAnswers = z.output<typeof sendAnswersSchema>;
 /** « Conclure maintenant » : les réponses en cours sont envoyées avec la demande, à tout tour (AO36). */
 export const concludeSessionSchema = answersSchema(MAX_QUESTIONING_TURNS);
 
-/** « Renvoyer » : les mêmes réponses, ou la même demande de conclusion, dans la langue du moment (AO39, AO42). */
-export const resendTurnSchema = z.object({ locale: z.enum(LOCALES) });
-export type ResendTurn = z.infer<typeof resendTurnSchema>;
+/**
+ * « Renvoyer » : les mêmes réponses, ou la même demande de conclusion, dans la langue
+ * du moment (AO39, AO42). `conclude` : « Conclure maintenant » à la place du tour
+ * arrêté, sur les réponses déjà données (AO36, AO42).
+ */
+export const resendTurnSchema = z.object({ locale: z.enum(LOCALES), conclude: z.boolean().default(false) });
+export type ResendTurnInput = z.input<typeof resendTurnSchema>;
+export type ResendTurn = z.output<typeof resendTurnSchema>;
+
+/** Séance arrêtée : « Conclure maintenant » à côté de « Renvoyer », sauf si c'est la conclusion qu'il redemande (AO42). */
+export const concludesInstead = (stopped: Pick<QuestioningTurnDto, 'kind'>): boolean => stopped.kind === 'turn';
 
 /** Raisons d'échec d'un tour, parmi celles d'une demande (AO5, AO6). */
 export type QuestioningFailureReason = Extract<AssistantFailureReason, 'timeout' | 'unavailable' | 'noAnswer' | 'dataTooLarge'>;

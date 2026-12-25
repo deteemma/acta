@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import type { AssistantContext } from './assistant-context.js';
 import type { ProposalReading } from './assistant-proposals.js';
 import {
+  concludesInstead,
   concludeSessionSchema,
   type ConclusionExclusions,
   parseConclusion,
@@ -381,6 +382,13 @@ describe('où en est la séance (AO35, AO36)', () => {
     assert.equal(questioningStep([...past(1), turn(2, { status: 'cancelled', questions: null })]), 'stopped');
   });
 
+  test('arrêtée sur un tour, « Conclure maintenant » est proposé ; sur la conclusion, « Renvoyer » la redemande déjà (AO42)', () => {
+    assert.equal(concludesInstead({ kind: 'turn' }), true);
+    assert.equal(concludesInstead({ kind: 'conclusion' }), false);
+    assert.deepEqual(resendTurnSchema.parse({ locale: 'fr' }), { locale: 'fr', conclude: false });
+    assert.deepEqual(resendTurnSchema.parse({ locale: 'fr', conclude: true }), { locale: 'fr', conclude: true });
+  });
+
   test('« Renvoyer » : le tour échoué est remplacé par un tour de même numéro, qui ne compte qu’une fois (AO42)', () => {
     const failed = turn(5, { status: 'failed', questions: null, failureReason: 'timeout' });
     assert.equal(questioningStep([...past(4), failed, turn(5, { status: 'pending', questions: null })]), 'waiting');
@@ -422,7 +430,6 @@ describe('saisies du BA (AO36, décision du 21.12.2026)', () => {
   });
 
   test('« Renvoyer » ne porte que la langue de l’auteur à ce moment (AO39, AO42)', () => {
-    assert.deepEqual(resendTurnSchema.parse({ locale: 'en' }), { locale: 'en' });
     assert.equal(resendTurnSchema.safeParse({ locale: 'de' }).success, false);
     assert.equal(resendTurnSchema.safeParse({}).success, false);
   });

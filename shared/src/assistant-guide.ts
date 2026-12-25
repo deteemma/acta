@@ -1,6 +1,6 @@
 // Guide de l'assistant (AO49 à AO51) : texte de l'équipe, versé au dépôt, envoyé
 // par ACTA en instructions système. Une partie commune et une partie par thème.
-import type { ThemeNumber } from './themes.js';
+import { isThemeNumber, JOURNEY_THEMES, type ThemeNumber } from './themes.js';
 
 export interface AssistantGuide {
   version: string;
@@ -9,7 +9,7 @@ export interface AssistantGuide {
 }
 
 const COMMON_HEADING = 'Partie commune';
-const THEME_HEADING = /^Thème ([1-8]) /;
+const THEME_HEADING = /^Thème (\d+) /;
 
 /**
  * Lit un guide : en-tête `version:`, puis des sections `## Partie commune` et
@@ -23,15 +23,14 @@ export function parseAssistantGuide(text: string): AssistantGuide {
   for (const section of text.split(/^## /m).slice(1)) {
     const block = `## ${section.trim()}`;
     if (section.startsWith(COMMON_HEADING)) common = block;
-    const theme = THEME_HEADING.exec(section);
-    if (!theme) continue;
-    const number = Number(theme[1]) as ThemeNumber;
+    const number = Number(THEME_HEADING.exec(section)?.[1]);
+    if (!isThemeNumber(number)) continue;
     if (themes.has(number)) throw new Error(`Guide de l’assistant : « Thème ${number} » en double`);
     themes.set(number, block);
   }
   if (!common) throw new Error('Guide de l’assistant sans « Partie commune »');
-  for (let n = 1; n <= 8; n++)
-    if (!themes.has(n as ThemeNumber)) throw new Error(`Guide de l’assistant sans « Thème ${n} »`);
+  for (const { number } of JOURNEY_THEMES)
+    if (!themes.has(number)) throw new Error(`Guide de l’assistant sans « Thème ${number} »`);
   return { version, common, themes };
 }
 

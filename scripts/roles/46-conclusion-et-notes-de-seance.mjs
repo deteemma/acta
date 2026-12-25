@@ -3,7 +3,7 @@
 // propriétaire, bruno contributeur, chloé lectrice ; admin non membre. Rien n'est
 // posé à Ollama : questions, conclusion et note sont écrites ici, comme le ferait
 // le traitement de fond.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction } from './commun.mjs';
 
 console.log('\nConclusion et notes de séance — barrière 1 : API (guards NestJS)');
 export let csInitiativeId;
@@ -157,38 +157,15 @@ const WORKER = { worker: true };
  * `as(qui, requête, paramètres)`, `qui` : { user }, { worker }, ou { reads }, le
  * passage de nuit qui lit l'initiative pour l'avis.
  */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async ({ user, worker = false, reads = '' }, query, params = []) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true),
-              set_config('app.is_assistant_worker', $3, true), set_config('app.orientation_initiative_id', $4, true)`,
-      [user?.sub ?? '', String(user === admin), String(worker), reads],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
+const inTransaction = (steps) =>
+  inRolledBackTransaction(async (as) => {
     await as({ user: bruno }, 'INSERT INTO questioning_session (id, initiative_id, author_id, theme) VALUES ($1, $2, $3, 4)', [S, csInitiativeId, bruno.sub]);
     await as({ user: bruno }, newTurn, [T, S, csInitiativeId, bruno.sub, 1, 'turn', null]);
     await run(as, T);
     await as(WORKER, `UPDATE questioning_turn SET status = 'answered', questions = '["Q ?"]' WHERE id = $1`, [T]);
     await as({ user: bruno }, `UPDATE questioning_turn SET answers = '["R"]' WHERE id = $1`, [T]);
     await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+  }, (who) => ({ ...who, isAdmin: who.user === admin }));
 const newTurn = `INSERT INTO questioning_turn (id, session_id, initiative_id, author_id, number, kind, decided_by, locale)
   VALUES ($1, $2, $3, $4, $5, $6, $7, 'fr')`;
 const run = (as, id) =>

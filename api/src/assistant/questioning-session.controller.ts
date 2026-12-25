@@ -102,7 +102,7 @@ export class QuestioningSessionController {
     return { session: await this.sessions.answer(user.id, initiativeId, sessionId, body, 'conclusion') };
   }
 
-  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti (AO42). */
+  /** « Renvoyer » le tour ou la conclusion qui n'a pas abouti, ou conclure à la place du tour (AO42). */
   @Post(':sessionId/resend')
   @RequireInitiativeRole('conductQuestioningSession')
   async resend(

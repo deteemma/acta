@@ -132,15 +132,16 @@ export class QuestioningSessionService {
    * « Renvoyer » (AO42) : le tour échoué, ou annulé quand son auteur avait perdu ses
    * droits (AO43), repart dans la file avec les mêmes réponses, déjà gardées ; ou la
    * conclusion est redemandée. Il garde son numéro : l'échec ne compte pas dans les 5 tours.
+   * Avec `conclude`, la conclusion prend la place du tour arrêté (AO36).
    */
-  async resend(userId: string, initiativeId: string, sessionId: string, { locale }: ResendTurn): Promise<QuestioningSessionDto> {
+  async resend(userId: string, initiativeId: string, sessionId: string, { locale, conclude }: ResendTurn): Promise<QuestioningSessionDto> {
     const key = { userId, initiativeId, sessionId };
     try {
       return await this.database.asUser(userId, async (tx) => {
         const { turns } = await this.requireOpen(tx, key);
         const stopped = turns.at(-1);
         if (!stopped || questioningStep(turns) !== 'stopped') throw notCurrentTurn();
-        return this.queueTurn(tx, key, { number: stopped.number, kind: stopped.kind, locale });
+        return this.queueTurn(tx, key, { number: stopped.number, kind: conclude ? 'conclusion' : stopped.kind, locale });
       });
     } catch (error) {
       throw await this.explain(userId, error);

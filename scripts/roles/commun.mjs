@@ -115,6 +115,42 @@ export async function inDbTransaction(steps) {
 }
 
 /**
+ * Une transaction annulée ; `as(qui, requête, paramètres)` y joue chaque requête sous
+ * l'identité de `qui` : { user, isAdmin, worker, reads }, un utilisateur, l'administrateur,
+ * le traitement de fond ou le lecteur sans auteur de l'initiative `reads`. Une section qui
+ * désigne `qui` autrement donne `identityOf`, qui le traduit (4e argument de `as` compris).
+ * Une requête refusée est jouée dans un point de sauvegarde, pour continuer.
+ */
+export async function inRolledBackTransaction(steps, identityOf = (who) => who) {
+  const client = new pg.Client({ connectionString: env.DATABASE_URL });
+  await client.connect();
+  const as = async (who, query, params = [], options = {}) => {
+    const { user, isAdmin = false, worker = false, reads = '' } = identityOf(who, options);
+    await client.query(
+      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true),
+              set_config('app.is_assistant_worker', $3, true), set_config('app.orientation_initiative_id', $4, true)`,
+      [user?.sub ?? '', String(isAdmin), String(worker), reads],
+    );
+    await client.query('SAVEPOINT step');
+    try {
+      const result = await client.query(query, params);
+      await client.query('RELEASE SAVEPOINT step');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK TO SAVEPOINT step');
+      throw error;
+    }
+  };
+  try {
+    await client.query('BEGIN');
+    await steps(as);
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined);
+    await client.end();
+  }
+}
+
+/**
  * Enregistre une page comme le fait l'écran : saisie basée sur son état actuel,
  * lu juste avant (modification simultanée, ticket 24).
  */

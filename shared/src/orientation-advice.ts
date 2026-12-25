@@ -19,7 +19,7 @@ import {
   textOf,
 } from './assistant-proposals.js';
 import type { AssistantFailureReason } from './assistant-requests.js';
-import { type Locale, translate } from './i18n.js';
+import { colon, type Locale, translate } from './i18n.js';
 import { memberName } from './schemas.js';
 import type { SuggestedAction } from './suggested-actions.js';
 import { isThemeNumber, JOURNEY_THEMES, type ThemeContent, themeCountsLabel, themeDefinition, themeName, type ThemeNumber } from './themes.js';
@@ -223,11 +223,10 @@ Répondez uniquement par un objet JSON de cette forme, rédigé en ${language} :
 
 /** Les huit thèmes, leurs tâches et leurs nombres, ajoutés aux données lues (AO12). */
 export function orientationThemesText(locale: Locale, contents: readonly Pick<ThemeContent, 'place' | 'groups'>[]): string {
-  const separator = locale === 'fr' ? ' : ' : ': ';
   const lines = JOURNEY_THEMES.map(({ number, taskIds }) => {
     const content = contents.find((c) => c.place === number);
     const counts = (content && themeCountsLabel(locale, content)) || translate(locale, 'theme.nothingYet');
-    const tasks = `${translate(locale, 'assistantContext.themeTasks')}${separator}${taskIds.join(', ')}`;
+    const tasks = `${translate(locale, 'assistantContext.themeTasks')}${colon(locale)}${taskIds.join(', ')}`;
     return `- ${number}. ${themeName(locale, number)} — ${tasks} — ${counts}`;
   });
   return [`## ${translate(locale, 'assistantContext.themes')}`, '', ...lines, ''].join('\n');

@@ -18,6 +18,8 @@ const {
   CLOSED_TICKET_STATUSES,
   deliveredTicketTypes,
   orientationThemesText,
+  parseAssistantGuide,
+  questioningDataText,
   requirementStatusLabel,
   suggestActions,
   suggestedActionText,
@@ -26,12 +28,19 @@ const {
   ticketTypeLabel,
 } = shared;
 
-const lire = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
+/** Guide versé au dépôt (shared/assistant-guides). */
+export const readGuide = (file) => parseAssistantGuide(readFileSync(join(ROOT, 'shared', 'assistant-guides', file), 'utf8'));
+
+/** Corps de l'appel à Ollama, sans la taille de contexte : appeler.mjs la lit dans le modèle (ADR-0036). */
+export const chatRequest = ({ messages, format }) =>
+  JSON.stringify({ model: process.env.OLLAMA_MODEL ?? 'batiai/gemma4-26b:iq4', stream: false, think: false, format, messages });
+
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /** Référentiel BABOK relevé dans la base locale par preparer-babok.sh (même forme que BabokService.load). */
-export function chargerBabok() {
-  const brut = readFileSync(join(DIR, 'sortie', 'babok-brut.txt'), 'utf8');
-  const { b } = JSON.parse(brut.split('\n').find((l) => l.startsWith('{"b"')));
+export function loadBabok() {
+  const raw = readFileSync(join(DIR, 'sortie', 'babok-brut.txt'), 'utf8');
+  const { b } = JSON.parse(raw.split('\n').find((l) => l.startsWith('{"b"')));
   const element = (r) => ({ id: r.id, section: r.section, name: { en: r.name_en, fr: r.name_fr }, summary: { en: r.summary_en, fr: r.summary_fr } });
   return {
     knowledgeAreas: b.ka.map((r) => ({ kind: 'knowledgeArea', ...element(r) })),
@@ -46,15 +55,15 @@ export function chargerBabok() {
   };
 }
 
-/** L'initiative fictive `nom` (initiatives/{nom}.json), lue comme l'avis d'orientation la lit. */
-export function lireInitiative(nom, babok, locale = 'fr') {
-  const i = lire(join(DIR, 'initiatives', `${nom}.json`));
+/** L'initiative fictive `name` (initiatives/{name}.json), lue comme l'avis d'orientation et la séance la lisent. */
+export function readInitiative(name, babok, locale = 'fr') {
+  const i = readJson(join(DIR, 'initiatives', `${name}.json`));
   const types = deliveredTicketTypes();
   const statuses = babokRequirementStatuses();
-  const nomPP = new Map(i.stakeholders.map((s) => [s.id, s.name]));
-  const refBesoin = new Map(i.needs.map((n) => [n.id, n.reference]));
-  const label = (liste, id) => {
-    const found = liste.find((e) => e.id === id);
+  const stakeholderNames = new Map(i.stakeholders.map((s) => [s.id, s.name]));
+  const needReferences = new Map(i.needs.map((n) => [n.id, n.reference]));
+  const label = (list, id) => {
+    const found = list.find((e) => e.id === id);
     return found ? `${babokSectionLabel(found, locale)} ${found.name[locale]}` : null;
   };
   const actions = i.tickets.filter((t) => t.type === 'action');
@@ -77,7 +86,7 @@ export function lireInitiative(nom, babok, locale = 'fr') {
     today: i.today,
     initiative: { ...i.initiative, archived: false },
     stakeholders: i.stakeholders.map(({ id, name, roles, influence, interest }) => ({ id, name, roles, influence, interest })),
-    needs: i.needs.map((n) => ({ reference: n.reference, title: n.title, nature: n.nature, description: n.description, sources: n.stakeholderIds.map((id) => nomPP.get(id)) })),
+    needs: i.needs.map((n) => ({ reference: n.reference, title: n.title, nature: n.nature, description: n.description, sources: n.stakeholderIds.map((id) => stakeholderNames.get(id)) })),
     requirements: i.requirements.map((r) => ({
       reference: r.reference,
       title: r.title,
@@ -87,8 +96,8 @@ export function lireInitiative(nom, babok, locale = 'fr') {
       statusSince: r.statusSince,
       statement: r.statement,
       parent: r.parent,
-      needs: r.needIds.map((id) => refBesoin.get(id)).sort(),
-      sources: r.stakeholderIds.map((id) => nomPP.get(id)),
+      needs: r.needIds.map((id) => needReferences.get(id)).sort(),
+      sources: r.stakeholderIds.map((id) => stakeholderNames.get(id)),
     })),
     tickets: i.tickets.map((t) => {
       const closed = (CLOSED_TICKET_STATUSES[t.type] ?? []).includes(t.status);
@@ -119,13 +128,15 @@ export function lireInitiative(nom, babok, locale = 'fr') {
     needs: i.needs,
     requirements: i.requirements,
     scenarios: [],
-    tickets: i.tickets.map((t) => ({ id: t.id, type: t.type, task_id: t.taskId })),
+    tickets: i.tickets.map((t) => ({ id: t.id, reference: t.reference, type: t.type })),
     actions: actions.map((a) => ({ id: a.id, taskId: a.taskId })),
-    pages: i.pages.map((p) => ({ id: p.id, taskId: p.taskId ?? null, templateId: p.templateId ?? null })),
+    pages: i.pages.map((p) => ({ id: p.id, reference: p.reference, taskId: p.taskId ?? null, templateId: p.templateId ?? null })),
   });
   return {
     locale,
     text: `${assistantContextText(locale, context)}\n\n${orientationThemesText(locale, contents)}`,
+    /** Ce que lit une séance sur ce thème (AO37). */
+    sessionText: (theme) => questioningDataText(locale, context, contents, theme),
     reading: {
       taskIds: babok.tasks.map((t) => t.id),
       techniqueIds: babok.techniques.map((t) => t.id),

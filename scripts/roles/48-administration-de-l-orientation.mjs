@@ -4,7 +4,7 @@
 // portent sur toute la base : chaque contrôle ne regarde que les versions de guide
 // « test-21… » de cette section, ou un écart avant/après dans une transaction annulée.
 // Les réglages changés par l'API sont remis en l'état, historique compris.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction } from './commun.mjs';
 
 console.log('\nAdministration de l’orientation — barrière 1 : API (guards NestJS)');
 export let anOrientationInitiativeId;
@@ -134,33 +134,11 @@ console.log('\nAdministration de l’orientation — barrière 2 : base (RLS Pos
 
 const WORKER = 'traitement de fond';
 /** Une transaction annulée ; `as(qui, requête, paramètres)`, `qui` : un utilisateur, admin (administrateur) ou WORKER. */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (who, query, params = []) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true), set_config('app.is_assistant_worker', $3, true)`,
-      [who === WORKER ? '' : who.sub, String(who === admin), String(who === WORKER)],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  const figures = async () => (await as(admin, 'SELECT admin_orientation_statistics(30) AS f')).rows[0].f;
-  try {
-    await client.query('BEGIN');
-    await steps(as, figures);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+const inTransaction = (steps) =>
+  inRolledBackTransaction(
+    (as) => steps(as, async () => (await as(admin, 'SELECT admin_orientation_statistics(30) AS f')).rows[0].f),
+    (who) => (who === WORKER ? { worker: true } : { user: who, isAdmin: who === admin }),
+  );
 
 const setSetting = `SELECT admin_set_installation_setting($1, $2, '')`;
 await check('base : réglages de nuit réservés à l’administrateur, dans leurs bornes, lus par le traitement de fond (AO53)', () =>

@@ -2,7 +2,7 @@
 // « assistant qui oriente le BA », ticket 20 ; spécification AO32, AO41 à AO43, AO45,
 // AO48, AO57). alice propriétaire, bruno contributeur, chloé lectrice ; admin non
 // membre. Rien n'est posé à Ollama : ce que ferait le traitement de fond est écrit ici.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, inOwnerTransaction, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, inOwnerTransaction, inRolledBackTransaction } from './commun.mjs';
 
 console.log('\nAbandon et effacement d’une séance — barrière 1 : API (guards NestJS)');
 export let abInitiativeId;
@@ -88,6 +88,28 @@ if (offered) {
     assert.equal((await act(bruno, 'resend')).body.refusal, 'unfinished');
     assert.equal((await call(bruno, 'DELETE', path(`assistant-requests/${asked.body.id}`))).status, 204);
     assert.equal((await act(bruno, 'resend')).status, 201);
+  });
+  await check('après un tour échoué, bruno conclut sur les réponses déjà données ; la conclusion prend sa place (AO36, AO42)', async () => {
+    assert.equal((await erase(bruno)).status, 204);
+    await start();
+    await answerPending();
+    const answered = await call(bruno, 'POST', session(`/${id}/answers`), { turn: 1, answers: ['La direction'], locale: 'fr' });
+    assert.equal(answered.status, 201, JSON.stringify(answered.body));
+    const conclude = (user) => call(user, 'POST', session(`/${id}/resend`), { locale: 'fr', conclude: true });
+    assert.equal((await conclude(bruno)).body.refusal, 'notCurrentTurn', 'tour en file');
+    await failPending();
+    for (const [user, status] of [[alice, 404], [chloe, 403], [admin, 404]]) assert.equal((await conclude(user)).status, status);
+    const r = await conclude(bruno);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.deepEqual(await turns(), [[1, 'turn', 'answered'], [2, 'turn', 'failed'], [2, 'conclusion', 'pending']]);
+    assert.deepEqual((await read()).turns[0].answers, ['La direction']);
+  });
+  await check('dès le premier tour échoué, sans aucune réponse, bruno peut conclure (AO36)', async () => {
+    assert.equal((await erase(bruno)).status, 204);
+    await start();
+    await failPending();
+    assert.equal((await call(bruno, 'POST', session(`/${id}/resend`), { locale: 'fr', conclude: true })).status, 201);
+    assert.deepEqual(await turns(), [[1, 'turn', 'failed'], [1, 'conclusion', 'pending']]);
   });
   await check('bruno abandonne : tour en file annulé, séance lisible sans conclusion, demandes libérées ; personne d’autre (AO41)', async () => {
     for (const user of [alice, chloe, admin]) assert.equal((await act(user, 'abandon')).status, 404);
@@ -192,36 +214,14 @@ const S = '00000000-0000-4000-8000-000000002001';
 const T = '00000000-0000-4000-8000-000000002011';
 
 /** Une transaction annulée, avec une séance de bruno dont le premier tour est en file. `as(qui, requête, paramètres)`. */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (user, query, params = []) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true), set_config('app.is_assistant_worker', $3, true)`,
-      [user?.sub ?? '', String(user === admin), String(user === null)],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
+const inTransaction = (steps) =>
+  inRolledBackTransaction(async (as) => {
     await as(bruno, 'INSERT INTO questioning_session (id, initiative_id, author_id, theme) VALUES ($1, $2, $3, 4)', [S, abInitiativeId, bruno.sub]);
     await as(bruno, `INSERT INTO questioning_turn (id, session_id, initiative_id, author_id, number, locale) VALUES ($1, $2, $3, $4, 1, 'fr')`, [
       T, S, abInitiativeId, bruno.sub,
     ]);
     await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+  }, (user) => ({ user, isAdmin: user === admin, worker: user === null }));
 const cancelTurn = `UPDATE questioning_turn SET status = 'cancelled', cancellation_reason = 'byAuthor' WHERE id = $1`;
 const abandonSession = `UPDATE questioning_session SET status = 'abandoned' WHERE id = $1`;
 const eraseSession = 'DELETE FROM questioning_session WHERE id = $1';

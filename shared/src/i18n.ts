@@ -1654,7 +1654,7 @@ const fr = {
   'questioning.resume': 'Reprendre la séance',
   'questioning.title': 'Séance de questionnement',
   'questioning.private': 'Séance privée : vous seul la voyez.',
-  'questioning.round': 'Tour {n} sur 5 au plus',
+  'questioning.round': 'Tour {n} sur {max} au plus',
   'questioning.yourAnswer': 'Votre réponse (facultative)',
   'questioning.sendAnswers': 'Envoyer mes réponses',
   'questioning.concludeNow': 'Conclure maintenant',
@@ -1675,6 +1675,7 @@ const fr = {
   'questioning.turnFailed': 'Ce tour n’a pas abouti : {reason}.',
   'questioning.turnCancelled': 'Ce tour a été annulé : l’initiative était archivée ou vous n’y étiez plus contributeur.',
   'questioning.resend': 'Renvoyer',
+  'questioning.unsentLost': 'Vos réponses non envoyées seront perdues.',
   'questioning.readOnly': 'Séance en lecture seule : l’initiative est archivée ou vous n’y êtes plus contributeur.',
   'questioning.abandoned': 'Séance abandonnée, sans conclusion.',
   'questioning.abandon': 'Abandonner la séance',
@@ -3415,7 +3416,7 @@ const en: Record<MessageKey, string> = {
   'questioning.resume': 'Resume the session',
   'questioning.title': 'Questioning session',
   'questioning.private': 'Private session: only you can see it.',
-  'questioning.round': 'Round {n} of 5 at most',
+  'questioning.round': 'Round {n} of {max} at most',
   'questioning.yourAnswer': 'Your answer (optional)',
   'questioning.sendAnswers': 'Send my answers',
   'questioning.concludeNow': 'Conclude now',
@@ -3435,6 +3436,7 @@ const en: Record<MessageKey, string> = {
   'questioning.turnFailed': 'This round did not complete: {reason}.',
   'questioning.turnCancelled': 'This round was cancelled: the initiative was archived or you were no longer a contributor.',
   'questioning.resend': 'Send again',
+  'questioning.unsentLost': 'Your unsent answers will be lost.',
   'questioning.readOnly': 'Read-only session: the initiative is archived or you are no longer a contributor.',
   'questioning.abandoned': 'Session abandoned, without a conclusion.',
   'questioning.abandon': 'Abandon the session',
@@ -3593,6 +3595,9 @@ export function pluralForm(locale: Locale, count: number): 'one' | 'other' {
   if (locale === 'fr') return count < 2 ? 'one' : 'other';
   return count === 1 ? 'one' : 'other';
 }
+
+/** Deux-points selon la typographie de la langue : « : » en français, « : » collé en anglais. */
+export const colon = (locale: Locale): string => (locale === 'fr' ? ' : ' : ': ');
 
 /** Libellé traduit ; les `{nom}` sont remplacés par les paramètres. */
 export function translate(

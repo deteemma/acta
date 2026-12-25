@@ -2,7 +2,7 @@
 // AS3, AS6, AS9, AS40). alice propriétaire, bruno contributeur, chloé lectrice ; admin non membre.
 // Aucune demande n'est créée par l'API : le traitement de fond l'enverrait à
 // l'instance Hermes. Les créations se font en base, dans des transactions annulées.
-import { admin, alice, assert, bruno, call, check, chloe, code, env, pg } from './commun.mjs';
+import { admin, alice, assert, bruno, call, check, chloe, code, env, inRolledBackTransaction, pg } from './commun.mjs';
 
 console.log('\nDemandes à l’assistant — barrière 1 : API (guards NestJS)');
 export let asInitiativeId;
@@ -184,35 +184,8 @@ console.log('\nDemandes à l’assistant — barrière 2 : base (RLS PostgreSQL)
 /**
  * Une transaction annulée ; `as(user, query, params, { admin, worker })` joue la
  * requête « en tant que » l'utilisateur, l'administrateur ou le traitement de fond.
- * Une requête refusée est jouée dans un point de sauvegarde, pour continuer.
  */
-async function inTransaction(steps) {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
-  await client.connect();
-  const as = async (user, query, params = [], { admin: isAdmin = false, worker = false } = {}) => {
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.is_admin', $2, true),
-              set_config('app.is_assistant_worker', $3, true)`,
-      [user?.sub ?? '', String(isAdmin), String(worker)],
-    );
-    await client.query('SAVEPOINT step');
-    try {
-      const result = await client.query(query, params);
-      await client.query('RELEASE SAVEPOINT step');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT step');
-      throw error;
-    }
-  };
-  try {
-    await client.query('BEGIN');
-    await steps(as);
-  } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
-  }
-}
+const inTransaction = (steps) => inRolledBackTransaction(steps, (user, { admin: isAdmin, worker }) => ({ user, isAdmin, worker }));
 
 const insert = `INSERT INTO assistant_request (id, initiative_id, usage, mode, locale)
   VALUES (gen_random_uuid(), $1, 'status_review', 'quick', 'fr') RETURNING id`;
