@@ -13,6 +13,7 @@ import {
   type TicketFilters,
   type TicketRow,
   type TicketSort,
+  ticketStateCountsLabel,
   toggleTicketSort,
 } from './tickets.js';
 import { deliveredTicketTypes } from './ticket-type-catalog.js';
@@ -159,6 +160,24 @@ test('cliquer une colonne la trie en ordre croissant ; la recliquer inverse le s
   assert.deepEqual(toggleTicketSort(DEFAULT_TICKET_SORT, 'title'), { key: 'title', direction: 'asc' });
   assert.deepEqual(toggleTicketSort({ key: 'title', direction: 'asc' }, 'title'), { key: 'title', direction: 'desc' });
   assert.deepEqual(toggleTicketSort({ key: 'title', direction: 'desc' }, 'title'), { key: 'title', direction: 'asc' });
+});
+
+test('la carte du résumé détaille les tickets ouverts et fermés, tous types confondus ; rien sans ticket', () => {
+  const open = (n: number) => Array.from({ length: n }, (_, i) => row(`CRM-AC-1${i}`));
+  const closed = (n: number) => Array.from({ length: n }, (_, i) => row(`CRM-AC-2${i}`, { status: 'done' }));
+  assert.equal(ticketStateCountsLabel('fr', types, closed(2)), '0 ouvert, 2 fermés');
+  assert.equal(ticketStateCountsLabel('fr', types, [...open(5), ...closed(7)]), '5 ouverts, 7 fermés');
+  assert.equal(ticketStateCountsLabel('fr', types, [...open(2), ...closed(1)]), '2 ouverts, 1 fermé');
+  assert.equal(ticketStateCountsLabel('en', types, closed(2)), '0 open, 2 closed');
+  assert.equal(
+    ticketStateCountsLabel('fr', types, [
+      row('CRM-EP-001', { type: 'epic' }),
+      row('CRM-QU-001', { type: 'question', status: 'on_hold' }),
+      row('CRM-QU-002', { type: 'question', status: 'rejected' }),
+    ]),
+    '2 ouverts, 1 fermé',
+  );
+  assert.equal(ticketStateCountsLabel('fr', types, []), '');
 });
 
 test('la liste des tickets ouverte depuis un thème part de « Ouverts et fermés », sur son type ; sinon des filtres habituels', () => {

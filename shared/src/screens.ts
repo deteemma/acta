@@ -122,7 +122,7 @@ export type Screen =
   | { kind: 'requirement'; initiativeId: string; requirementId: string; tab: RequirementTab }
   /** Onglet Scénarios de son exigence, le scénario mis en évidence (N16). */
   | { kind: 'scenario'; initiativeId: string; requirementId: string; scenarioId: string }
-  /** Liste des tickets ; filtrée si elle est ouverte depuis un thème (TH22). */
+  /** Liste des tickets ; filtrée si elle est ouverte depuis un thème (TH22) ou la carte du résumé. */
   | { kind: 'tickets'; initiativeId: string; filter?: TicketListFilter }
   /** Ticket de tout type, ouvert ou fermé (N8). */
   | { kind: 'ticket'; initiativeId: string; ticketId: string; tab: TicketTab }

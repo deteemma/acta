@@ -542,10 +542,15 @@ ul.dense-list > li {
   padding: 0;
   list-style: none;
 }
+/* Cartes d'une même ligne de même hauteur, nombres alignés en haut : celle des tickets a une ligne de plus. */
+.overview-counts > li {
+  display: flex;
+}
 .overview-count {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: var(--space-1);
   width: 100%;
   min-height: 5rem;
@@ -559,6 +564,9 @@ ul.dense-list > li {
 }
 .overview-count strong {
   font-size: var(--text-page-title);
+}
+.overview-count small {
+  color: var(--muted);
 }
 .code {
   font-family: var(--font-mono);

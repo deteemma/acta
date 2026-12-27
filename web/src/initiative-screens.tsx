@@ -28,6 +28,7 @@ import {
   TEAM_TABS,
   type PageRow,
   type TreeBranch,
+  ticketStateCountsLabel,
   type TreeNodeRef,
   treeNodeKey,
 } from '@app/shared';
@@ -74,6 +75,7 @@ import { canEditPages, PageList, PageScreen } from './page-screen';
 import { OwnerDesignations, TeamMembers } from './team-section';
 import { TicketScreen } from './ticket-screen';
 import { TicketList } from './ticket-list';
+import { useTicketTypes } from './ticket-types';
 
 export function InitiativeDataScreen({
   screen,
@@ -141,6 +143,7 @@ export function InitiativeDataScreen({
 }) {
   const { t, locale } = useI18n();
   const { open } = useDialogs();
+  const ticketTypes = useTicketTypes();
   const [error, setError] = useState<UiError | null>(null);
   const { initiative, members, tree } = data;
   const initiativeId = initiative.id;
@@ -172,12 +175,18 @@ export function InitiativeDataScreen({
 
   switch (screen.kind) {
     case 'initiative': {
-      // Nombres par branche, ceux de l'arborescence ; chaque carte ouvre son nœud.
-      const counts: { label: string; node: InitiativeTreeNode | undefined }[] = [
+      // Nombres par branche, ceux de l'arborescence ; chaque carte ouvre son nœud, sauf
+      // celle des tickets, qui détaille les ouverts et les fermés et ouvre la liste sur tous.
+      const counts: { label: string; node: InitiativeTreeNode | undefined; detail?: string; onOpen?: () => void }[] = [
         { label: t('tree.stakeholders'), node: childNode({ kind: 'branch', branch: 'stakeholders' }) },
         { label: t('tree.needs'), node: childNode({ kind: 'branch', branch: 'needs' }) },
         { label: t('tree.requirements'), node: childNode({ kind: 'branch', branch: 'requirements' }) },
-        { label: t('overview.openTickets'), node: childNode({ kind: 'branch', branch: 'tickets' }) },
+        {
+          label: t('tree.tickets'),
+          node: childNode({ kind: 'branch', branch: 'tickets' }),
+          detail: ticketStateCountsLabel(locale, ticketTypes, data.tickets),
+          onOpen: () => onNavigate({ kind: 'tickets', initiativeId, filter: { type: null } }),
+        },
         { label: t('tree.pages'), node: childNode({ kind: 'branch', branch: 'pages' }) },
         { label: t('overview.members'), node: childNode({ kind: 'team' }) },
       ];
@@ -209,12 +218,13 @@ export function InitiativeDataScreen({
             <>
               <ul className="overview-counts">
                 {counts.map(
-                  ({ label, node }) =>
+                  ({ label, node, detail, onOpen }) =>
                     node && (
                       <li key={node.key}>
-                        <button type="button" className="overview-count" onClick={() => onSelectNode(node)}>
+                        <button type="button" className="overview-count" onClick={onOpen ?? (() => onSelectNode(node))}>
                           <strong>{node.count ?? 0}</strong>
                           <span>{label}</span>
+                          {detail && <small>{detail}</small>}
                         </button>
                       </li>
                     ),
