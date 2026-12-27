@@ -7,6 +7,13 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
+  "passwordPolicy": "length(8)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 3,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "quickLoginCheckMilliSeconds": 0,
   "rememberMe": true,
   "internationalizationEnabled": true,
   "supportedLocales": ["fr", "en"],
@@ -29,11 +36,11 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
-      "redirectUris": ["$(env:PUBLIC_URL)/*", "http://localhost:5173/*"],
-      "webOrigins": ["$(env:PUBLIC_URL)", "http://localhost:5173"],
+      "redirectUris": ["$(env:PUBLIC_URL)/*", "$(env:DEV_WEB_URL)/*"],
+      "webOrigins": ["$(env:PUBLIC_URL)", "$(env:DEV_WEB_URL)"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "$(env:PUBLIC_URL)/*##http://localhost:5173/*"
+        "post.logout.redirect.uris": "$(env:PUBLIC_URL)/*##$(env:DEV_WEB_URL)/*"
       },
       "protocolMappers": [
         {
@@ -55,7 +62,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
-      "redirectUris": ["$(env:APP_NAME)://*", "exp://*"],
+      "redirectUris": ["$(env:APP_NAME)://*", "$(env:DEV_MOBILE_URI)"],
       "attributes": {
         "pkce.code.challenge.method": "S256"
       },

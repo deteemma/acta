@@ -206,7 +206,7 @@ export type MarkAlertsSeenInput = z.infer<typeof markAlertsSeenSchema>;
  * Création d'un compte par l'administrateur (ticket 05). Le mot de passe est
  * temporaire : la personne le change à sa première connexion.
  */
-export const TEMPORARY_PASSWORD_MIN_LENGTH = 6;
+export const TEMPORARY_PASSWORD_MIN_LENGTH = 8;
 export const createAccountSchema = z.object({
   username: z.string().trim().min(1).max(255),
   email: z.email(),

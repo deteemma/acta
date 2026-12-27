@@ -85,10 +85,10 @@ test('le compte modifie sa langue, ses bulles d’aide ou le repli de « Ce qui 
   assert.equal(updateMeSchema.safeParse({ locale: null }).success, false);
 });
 
-test('le mot de passe temporaire d’un nouveau compte fait au moins 6 caractères', () => {
+test('le mot de passe temporaire d’un nouveau compte fait au moins 8 caractères', () => {
   const account = { username: 'dora', email: 'dora@exemple.test', firstName: 'Dora', lastName: 'Nouvelle' };
-  assert.equal(createAccountSchema.safeParse({ ...account, temporaryPassword: '12345' }).success, false);
-  assert.equal(createAccountSchema.safeParse({ ...account, temporaryPassword: '123456' }).success, true);
+  assert.equal(createAccountSchema.safeParse({ ...account, temporaryPassword: '1234567' }).success, false);
+  assert.equal(createAccountSchema.safeParse({ ...account, temporaryPassword: '12345678' }).success, true);
 });
 
 test('le code d’une initiative ne se modifie que par le propriétaire, tant qu’il n’est pas figé et que l’initiative est active', () => {

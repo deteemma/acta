@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Déploiement manuel d'une version (ADR-0009) :
 #   1. sauvegarde de la base, 2. migrations, 3. démarrage des conteneurs.
+# Fichier identique dans acta, mesuraTemporis et modele-application, vérifié par
+# scripts/verifier-copies.sh du socle : reporter toute modification dans les trois.
 #
 # Usage : ./deployer.sh <application> <version>
 #   <application> : dossier de l'application dans $APPLICATIONS_DIR
@@ -12,7 +14,7 @@
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
-[ $# -eq 2 ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ $# -eq 2 ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 APPLICATION="$1"
 VERSION="$2"
 DOSSIER="${APPLICATIONS_DIR:-/opt/applications}/$APPLICATION"
@@ -31,10 +33,11 @@ lire_var() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
 etape() { echo; echo "== $*"; }
 
 profil_actif() { [[ ",$(lire_var COMPOSE_PROFILES)," == *",$1,"* ]]; }
-empreinte_hermes() { sha256sum hermes/config.yaml 2>/dev/null | cut -d' ' -f1; }
+# Vide pour une application sans assistant (pas de dossier hermes).
+empreinte_hermes() { sha256sum hermes/config.yaml 2>/dev/null | cut -d' ' -f1 || true; }
 HERMES_AVANT="$(empreinte_hermes)"
 
-# Fichiers de déploiement (compose.yaml, realm, hermes) alignés sur la version.
+# Fichiers de déploiement (compose.yaml, realm, powersync, hermes) alignés sur la version.
 if [ "$VERSION" != "local" ] && [ -d .git ]; then
   etape "Alignement des fichiers sur l'étiquette v$VERSION"
   git fetch --tags --quiet
@@ -68,6 +71,9 @@ if ! docker compose run --rm migrations; then
 fi
 
 etape "3/3 Démarrage"
+# Dossier du dernier APK publié, jamais touché ici : créé par l'utilisateur du
+# déploiement pour que la publication d'un APK puisse y écrire (Docker le créerait en root).
+mkdir -p apk
 docker compose up -d --remove-orphans
 for _ in $(seq 1 30); do
   ETAT="$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q api)" 2>/dev/null || true)"

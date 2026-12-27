@@ -166,6 +166,12 @@ un compte existant. La première connexion est refusée, avec le message standar
 de Keycloak, si l'e-mail est déjà celui d'un compte ou réservé par une Demande
 d'accès, si Google ne l'a pas vérifié, ou si Microsoft n'en transmet pas.
 
+Un mot de passe fait au moins 8 caractères. La règle vaut pour tout nouveau mot
+de passe ; ceux déjà choisis restent valables. Après 3 échecs, le compte est
+bloqué 15 minutes, administrateurs de l'application compris ; la page de
+connexion affiche le même message qu'un mot de passe faux. Le compte de la
+console Keycloak n'est pas concerné. Ces réglages sont dans `keycloak/realm.json`.
+
 ### 6.5 Onglet « Connexions »
 
 Dans *Administration › Connexions*, tout administrateur active ou désactive

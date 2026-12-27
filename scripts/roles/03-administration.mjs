@@ -41,8 +41,8 @@ await check('admin crée le compte dora (mot de passe temporaire)', async () => 
 await check('création sans mot de passe temporaire refusée (schéma partagé) : 400', async () => {
   assert.equal((await call(admin, 'POST', accounts, { username: 'eve', email: 'eve@exemple.test', firstName: 'Eve', lastName: 'X' })).status, 400);
 });
-await check('mot de passe temporaire de moins de 6 caractères refusé (schéma partagé) : 400', async () => {
-  assert.equal((await call(admin, 'POST', accounts, { username: 'eve', email: 'eve@exemple.test', firstName: 'Eve', lastName: 'X', temporaryPassword: '12345' })).status, 400);
+await check('mot de passe temporaire de moins de 8 caractères refusé (schéma partagé) : 400', async () => {
+  assert.equal((await call(admin, 'POST', accounts, { username: 'eve', email: 'eve@exemple.test', firstName: 'Eve', lastName: 'X', temporaryPassword: '1234567' })).status, 400);
 });
 await check('admin donne puis retire le rôle administrateur à dora', async () => {
   assert.equal((await call(admin, 'PATCH', `${accounts}/${dora.id}`, { isAdmin: true })).body.isAdmin, true);
