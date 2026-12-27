@@ -10,6 +10,7 @@ Elle est la source de vérité fonctionnelle.
 - **Français pour tout message à la responsable**, comptes rendus de fin de ticket, PR et déploiement compris (un hook `Stop` le vérifie). Documentation et tickets aussi en français.
 - **Identifiants de code en anglais.** Glossaire dans `CONTEXT.md`.
 - **Normes de code** (règles métier dans `shared/`, permissions, accès base, socle) : `CODING_STANDARDS.md`.
+- **Tests de droits** (créer ou compléter une section de `scripts/roles/`) : lire d'abord « Permissions » de `CODING_STANDARDS.md`, qui donne les cas à couvrir.
 - **Nouvelle entité d'une initiative** : suivre `docs/ajouter-entite-partagee.md`.
 - **Cadrage d'un chantier** (spécification avant validation) : passer chaque règle à `docs/agents/cas-limites-du-cadrage.md`.
 - **Fin de ticket** : tout est commité ; un ticket validé et fusionné dans `main` est poussé aussitôt (`git push origin main`).

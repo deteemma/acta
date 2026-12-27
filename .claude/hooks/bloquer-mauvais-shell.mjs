@@ -8,7 +8,10 @@
 //   `ssh` : ce bash-là tourne sur le serveur.
 // - Un fichier du dépôt se modifie avec Edit ou Write (CLAUDE.md) : un script
 //   `python -` ou un `cat > fichier <<` réécrit les fins de ligne, abîme les
-//   barres obliques inverses et échoue sur les apostrophes des heredocs.
+//   barres obliques inverses et échoue sur les apostrophes des heredocs. Le
+//   dossier temporaire reste libre.
+// - `cat > fichier` sans entrée attend le clavier jusqu'au délai maximal.
+// Tests : bloquer-mauvais-shell.test.mjs, lancés par `pnpm lint`.
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const { tool_name: tool, tool_input: toolInput } = JSON.parse(input);
@@ -43,16 +46,22 @@ if (tool === 'Bash') {
     );
   }
 
-  const outsideScratch = /scratchpad|\$\{?(TMP|TEMP|TMPDIR)\b|^["']?\/tmp\/|^\/dev\//;
-  const heredocWrite = segments.find((s) => {
-    const target = /^cat\s*>>?\s*(\S+)\s*<</.exec(s)?.[1];
-    return target !== undefined && !outsideScratch.test(target);
-  });
-  if (heredocWrite) {
-    refuse(
-      heredocWrite,
-      'Écrire un fichier du dépôt avec l’outil Write (nouveau fichier) ou Edit (ajout à un fichier existant).',
-    );
+  // Variables affectées dans la commande : `S=…/scratchpad; cat > $S/a.mjs` se juge sur sa vraie destination.
+  const variables = new Map();
+  const expand = (text) => text.replace(/\$\{?(\w+)\}?/g, (whole, name) => variables.get(name) ?? whole);
+  for (const segment of segments) {
+    const [, name, value] = /^(?:export\s+)?(\w+)=("[^"]*"|'[^']*'|\S*)/.exec(segment) ?? [];
+    if (name) variables.set(name, expand(value.replace(/^["']|["']$/g, '')));
+  }
+
+  const temporary = /scratchpad|AppData[\\/]Local[\\/]Temp|\$\{?(TMP|TEMP|TMPDIR)\b|^\$\(mktemp|^["']?\/tmp\/|^\/dev\//;
+  // Un tube avant `cat` lui fournit son entrée : ici, pas de découpe sur « | ».
+  for (const segment of command.split('\n').flatMap((line) => line.split(/;|&&|\|\|/)).map((s) => s.trim())) {
+    const target = /^cat\s*>>?\s*([^\s<]+)/.exec(segment)?.[1];
+    if (target === undefined) continue;
+    const advice = 'Écrire le fichier avec l’outil Write (nouveau fichier) ou Edit (ajout à un fichier existant).';
+    if (!segment.includes('<')) refuse(segment, `Sans entrée, la commande attend le clavier et reste bloquée. ${advice}`);
+    if (segment.includes('<<') && !temporary.test(expand(target))) refuse(segment, advice);
   }
 }
 
