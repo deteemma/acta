@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier de l'assistant qui oriente, 27.12.2026 (piste 6). Constaté en jouant les deux hooks :
 - `bloquer-cat-sans-entree.mjs` conseille « fournir le contenu par un heredoc (cat > f <<'EOF') », ce que `bloquer-mauvais-shell.mjs` refuse ;

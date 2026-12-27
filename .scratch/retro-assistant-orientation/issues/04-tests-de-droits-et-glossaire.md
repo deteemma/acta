@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier de l'assistant qui oriente, 27.12.2026 (piste 5).
 - Tests incomplets aux tickets 19 et 20 : initiative archivée, auteur devenu lecteur. La règle existe (`CODING_STANDARDS.md`, « Permissions »), mais n'est lue qu'à la revue.
