@@ -1,6 +1,6 @@
 # Déployer une version en production
 
-Procédure suivie pour les versions 1.1.0 à 1.9.1. `deployer.sh` (sauvegarde,
+Procédure suivie pour les versions 1.1.0 à 1.9.2. `deployer.sh` (sauvegarde,
 migrations, démarrage) tourne **sur le serveur** ; ce document couvre ce qu'il y
 a autour. Installer un nouveau serveur ou une autre application : `INSTALL.md`.
 

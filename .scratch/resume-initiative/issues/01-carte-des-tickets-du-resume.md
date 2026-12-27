@@ -2,7 +2,7 @@
 
 **What to build:** sur le résumé de l'initiative (web), la carte des tickets montre aussi les tickets fermés, et ouvre la liste sur tous les tickets.
 
-**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026 ; version 1.9.2 déployée en production le 27.12.2026)
 
 Origine : essai en production du 27.12.2026. Une initiative dont les deux actions étaient terminées affichait « 0 — Tickets ouverts », sans rien dire des tickets fermés. Maquette du 27.12.2026 : variante B retenue par la responsable fonctionnelle, avec le nombre de tickets ouverts en grand.
 
