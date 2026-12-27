@@ -39,8 +39,11 @@ et `pnpm test` n'est pas repris ici.
   initiative archivée en lecture seule.
 - Toute requête métier tourne dans le rappel de `DatabaseService.asUser()`
   (ou `asAdmin()`), sur son `tx` ; aucun `tx` conservé au-delà du rappel.
-- `scripts/roles/` couvre la nouvelle ressource sur les deux barrières (API et
-  base), pour chaque rôle et pour l'initiative archivée.
+- `scripts/roles/` couvre chaque action de la nouvelle ressource sur les deux
+  barrières (API et base), pour chaque rôle, pour l'initiative archivée et, quand
+  un droit tient à l'auteur, pour l'auteur qui a perdu son rôle (devenu lecteur,
+  retiré de l'initiative). Ce qui reste permis est joué aussi, pas seulement les
+  refus.
 - Un contrôle de `scripts/roles/` ne porte que sur les lignes que sa section a
   créées (ses initiatives, ses tickets). La base locale contient aussi les
   données de validation de la responsable fonctionnelle : un contrôle sur toute
@@ -67,3 +70,6 @@ et `pnpm test` n'est pas repris ici.
   français ; libellés affichés passés par `shared/src/i18n.ts` (blocs `fr` et `en`).
 - Les termes métier suivent le glossaire `CONTEXT.md` : même mot en français
   dans les libellés, même traduction anglaise dans les identifiants.
+- **Glossaire à jour** : pour chaque comportement changé, la revue cherche dans
+  `CONTEXT.md` les définitions qu'il rend fausses ou incomplètes, y compris
+  celles des termes voisins (« Retenir » quand « Écarter » change).
