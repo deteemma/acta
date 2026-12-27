@@ -2,7 +2,7 @@
 
 **What to build:** sur le résumé de l'initiative (web), la carte des tickets montre aussi les tickets fermés, et ouvre la liste sur tous les tickets.
 
-**Status:** ready-for-agent (règles validées par la responsable fonctionnelle le 27.12.2026)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : essai en production du 27.12.2026. Une initiative dont les deux actions étaient terminées affichait « 0 — Tickets ouverts », sans rien dire des tickets fermés. Maquette du 27.12.2026 : variante B retenue par la responsable fonctionnelle, avec le nombre de tickets ouverts en grand.
 
@@ -26,7 +26,7 @@ Origine : essai en production du 27.12.2026. Une initiative dont les deux action
 - [x] Deux tickets, tous fermés : « 0 », « Tickets », « 0 ouvert, 2 fermés ».
 - [x] Douze tickets, dont cinq ouverts : « 5 », « Tickets », « 5 ouverts, 7 fermés ».
 - [x] Aucun ticket : « 0 », « Tickets », sans détail.
-- [ ] Un ticket fermé ou rouvert met la carte à jour.
+- [x] Un ticket fermé ou rouvert met la carte à jour.
 - [x] Clic sur la carte : liste sur « Ouverts et fermés » et « Tous les types » ; clic sur la branche Tickets : liste sur les tickets ouverts.
 - [x] Textes en français et en anglais.
 - [x] Image Docker reconstruite pour validation sur acta.localhost.
@@ -34,3 +34,5 @@ Origine : essai en production du 27.12.2026. Une initiative dont les deux action
 ## Commentaires
 
 **27.12.2026, réalisation** (branche `resume-carte-tickets`) : texte de la carte dans `shared/src/tickets.ts` (`ticketStateCountsLabel`, testé), carte dans `web/src/initiative-screens.tsx`, glossaire complété (« État d’un ticket »). Vu sur acta.localhost : 12 ouverts et 1 fermé, aucun ticket, clic sur la carte et clic sur la branche. Le cas « tous fermés » et l’anglais sont couverts par les tests seulement. La mise à jour de la carte après fermeture ou réouverture d’un ticket reste à contrôler à la validation.
+
+**27.12.2026** : carte validée par la responsable fonctionnelle sur acta.localhost.
