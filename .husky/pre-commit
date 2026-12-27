@@ -1,5 +1,14 @@
 # Mêmes vérifications que la CI (.github/workflows/ci.yml), avant chaque commit.
 # Une ligne par étape ; la sortie complète seulement en cas d'échec.
+
+# Documentation seule (tickets, docs/, .md de la racine) : aucune étape ne lit ces
+# fichiers. Tout autre fichier, dont les guides de shared/assistant-guides/, lance tout.
+changed="$(git -c core.quotePath=false diff --cached --name-only --no-renames)"
+if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^((\.scratch|docs|\.out-of-scope)/.*|[^/]+)\.md$'; then
+  echo "✔ documentation seule : vérifications laissées à la CI"
+  exit 0
+fi
+
 log="$(mktemp)"
 step() {
   label="$1"

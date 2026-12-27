@@ -39,6 +39,7 @@ import {
 import { OrientationWorker } from './orientation-worker.service.js';
 import type { PendingTurn } from './questioning-queue.service.js';
 import { QuestioningWorker } from './questioning-worker.service.js';
+import { tunnelHint } from './tunnel-hint.js';
 
 /**
  * Intervalle entre deux passages : bien en deçà de l'heure au-delà de laquelle
@@ -224,7 +225,7 @@ export class AssistantWorker implements OnApplicationBootstrap, OnApplicationShu
         return 'ended';
       }
       if (!(error instanceof HermesUnreachableError)) throw error;
-      this.logger.warn(`assistant injoignable : ${error.message}`);
+      this.logger.warn(`assistant injoignable : ${error.message}${tunnelHint(url)}`);
       this.availability.markUnreachable();
       return 'unreachable';
     }

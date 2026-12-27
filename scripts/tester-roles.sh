@@ -15,6 +15,7 @@ MIGRATIONS_DATABASE_URL="$(grep -E '^MIGRATIONS_DATABASE_URL=' .env | cut -d= -f
 # au service « api » par .env.
 docker compose run --rm --no-deps \
   -v "$(pwd)/scripts:/scripts:ro" \
+  -v "$(pwd)/api/src/db/schema.ts:/schema.ts:ro" \
   -e APP_NAME="$APP_NAME" \
   -e MIGRATIONS_DATABASE_URL="$MIGRATIONS_DATABASE_URL" \
   api node /scripts/tester-roles.mjs

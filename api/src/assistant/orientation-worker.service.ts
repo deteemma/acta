@@ -16,6 +16,7 @@ import { ORIENTATION_GUIDE } from './assistant-guides.js';
 import { directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { DatabaseOrientationQueue, type OrientationJob, type OrientationLimits, type OrientationQueue } from './orientation-queue.service.js';
 import { type OrientationReading, OrientationReadingService } from './orientation-reading.service.js';
+import { tunnelHint } from './tunnel-hint.js';
 
 /** Lecture des initiatives, comme un lecteur (AO11). */
 export type OrientationReader = Pick<OrientationReadingService, 'changedInitiatives' | 'read'>;
@@ -87,7 +88,7 @@ export class OrientationWorker {
       return true;
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
-        this.logger.warn(`avis d'orientation en attente, Ollama injoignable : ${error.message}`);
+        this.logger.warn(`avis d'orientation en attente, Ollama injoignable : ${error.message}${tunnelHint(url)}`);
         return false;
       }
       // Une initiative en défaut n'arrête pas les suivantes.
