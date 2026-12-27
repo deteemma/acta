@@ -17,6 +17,7 @@ import { QUESTIONING_GUIDE } from './assistant-guides.js';
 import { type ChatRequest, directCallFailure, OllamaClient, type OllamaPort, OllamaUnreachableError } from './ollama-client.service.js';
 import { DatabaseQuestioningQueue, type PendingTurn, type QuestioningQueue } from './questioning-queue.service.js';
 import { type QuestioningData, QuestioningReadingService } from './questioning-reading.service.js';
+import { tunnelHint } from './tunnel-hint.js';
 
 /** Lecture des données avec les droits de l'auteur (AO37). */
 export type QuestioningReader = Pick<QuestioningReadingService, 'read'>;
@@ -107,7 +108,7 @@ export class QuestioningWorker {
       return 'started';
     } catch (error) {
       if (error instanceof OllamaUnreachableError) {
-        this.logger.warn(`tour de séance en attente, Ollama injoignable : ${error.message}`);
+        this.logger.warn(`tour de séance en attente, Ollama injoignable : ${error.message}${tunnelHint(url)}`);
         this.availability.markUnreachable();
         return 'unreachable';
       }

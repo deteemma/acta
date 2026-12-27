@@ -56,6 +56,7 @@ const SECTIONS = [
   '46-conclusion-et-notes-de-seance',
   '47-abandon-et-effacement-d-une-seance',
   '48-administration-de-l-orientation',
+  '49-schema-de-la-base',
 ];
 const run = {};
 for (const section of SECTIONS) run[section] = await import(`./roles/${section}.mjs`);
