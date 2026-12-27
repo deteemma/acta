@@ -5,7 +5,7 @@
 // sont lus dans la liste des types (ticket-type-catalog.ts).
 import { z } from 'zod';
 import { actionDescriptionSchema, actionTitleSchema } from './actions.js';
-import type { Locale } from './i18n.js';
+import { type Locale, pluralForm, translate } from './i18n.js';
 import { proposalOriginSchema } from './proposal-origin.js';
 import { sortByReference } from './references.js';
 import type { InitiativeRole } from './roles.js';
@@ -254,14 +254,15 @@ export interface TicketFilters {
 export const DEFAULT_TICKET_FILTERS: TicketFilters = { text: '', type: '', state: 'open', status: '', assignee: '', epic: '' };
 
 /**
- * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) :
- * état « Ouverts et fermés », filtrée sur un type, ou sur aucun (« Autres tickets »).
+ * Liste des tickets ouverte depuis un thème (« Ouvrir la liste complète », TH22) ou
+ * depuis la carte du résumé : état « Ouverts et fermés », filtrée sur un type, ou
+ * sur aucun (« Autres tickets », carte du résumé).
  */
 export interface TicketListFilter {
   type: TicketType | null;
 }
 
-/** Filtres de départ de la liste des tickets : ceux d'une liste ouverte depuis un thème (TH22), sinon les habituels. */
+/** Filtres de départ de la liste des tickets : ceux d'une liste ouverte depuis un thème (TH22) ou le résumé, sinon les habituels. */
 export function initialTicketFilters(filter: TicketListFilter | undefined): TicketFilters {
   return filter ? { ...DEFAULT_TICKET_FILTERS, state: 'all', type: filter.type ?? '' } : DEFAULT_TICKET_FILTERS;
 }
@@ -300,6 +301,21 @@ export function selectTickets(
       // Un Epic ne peut pas avoir d'Epic : « Sans Epic » ne le montre pas.
       !(filters.epic === TICKET_FILTER_NONE && ticket.type === 'epic'),
   );
+}
+
+/** Détail de la carte des tickets du résumé : « 0 ouvert, 2 fermés », tous types confondus ; vide sans aucun ticket. */
+export function ticketStateCountsLabel(
+  locale: Locale,
+  types: readonly TicketTypeDto[],
+  tickets: readonly { type: TicketType; status: TicketStatus }[],
+): string {
+  if (tickets.length === 0) return '';
+  const open = tickets.filter((t) => isOpenTicket(types, t)).length;
+  const closed = tickets.length - open;
+  return [
+    translate(locale, `overview.ticketsOpen.${pluralForm(locale, open)}`, { count: open }),
+    translate(locale, `overview.ticketsClosed.${pluralForm(locale, closed)}`, { count: closed }),
+  ].join(', ');
 }
 
 /** Responsables proposés par le filtre : ceux des tickets, anciens membres compris. */
