@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier des thèmes, 12.12.2026 (piste 4). Pour déployer la 1.8.0, l'agent a dû relire `.github/workflows/publier-image.yml` pour retrouver que le numéro de version vient seulement de l'étiquette git. Le reste de la méthode n'existe que dans une note de mémoire propre à ce poste (`serveur-de-production.md`), où elle est éparpillée dans l'historique des versions 1.1.0 à 1.8.0.
 

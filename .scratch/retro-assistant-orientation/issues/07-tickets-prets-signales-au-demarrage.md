@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier de l'assistant qui oriente, 27.12.2026 (piste 1). Les deux tickets de la rétrospective des thèmes, prêts depuis le 12.12.2026, sont restés oubliés pendant deux déploiements.
 

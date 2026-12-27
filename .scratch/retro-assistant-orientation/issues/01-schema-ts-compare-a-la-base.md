@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier de l'assistant qui oriente, 27.12.2026 (piste 2). Au ticket 21 de ce chantier, la migration 0067 ajoutait une colonne `theme` à deux tables ; seule la revue a vu qu'elle manquait dans `schema.ts`, car elle ne servait que dans du SQL écrit à la main, que `tsc` ne vérifie pas.
 

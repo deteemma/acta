@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-human (réalisé le 27.12.2026, en attente de validation)
+**Status:** done (validé par la responsable fonctionnelle le 27.12.2026)
 
 Origine : rétrospective du chantier de l'assistant qui oriente, 27.12.2026 (piste 3). Du 19 au 25.12.2026, 19 commits sur 43 ne contenaient que de la documentation, et chacun lançait toutes les vérifications, souvent 2 à 3 minutes.
 
