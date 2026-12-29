@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -69,6 +70,8 @@ export async function loadAssistantSettings(tx: Tx): Promise<AssistantSettings> 
  */
 @Injectable()
 export class AssistantRequestsService {
+  private readonly logger = new Logger(AssistantRequestsService.name);
+
   constructor(
     private readonly database: DatabaseService,
     private readonly data: AssistantContextService,
@@ -80,10 +83,15 @@ export class AssistantRequestsService {
   /**
    * Arrête le travail chez Hermes, à l'adresse notée au passage En cours (RI5) ;
    * pour une demande En attente, ou plus ancienne que cette adresse, l'actuelle.
+   * Personne n'attend le résultat : un échec est journalisé, jamais levé.
    */
   private async release(requestId: string, runId: string | null, url: string | null): Promise<void> {
-    const address = url ?? (await this.installation.assistantConnection())?.url;
-    if (address) await releaseHermesWork(this.hermes, address, requestId, runId);
+    try {
+      const address = url ?? (await this.installation.assistantConnection())?.url;
+      if (address) await releaseHermesWork(this.hermes, address, requestId, runId);
+    } catch (error) {
+      this.logger.warn(`demande ${requestId}, arrêt chez Hermes impossible : ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   list(userId: string, initiativeId: string): Promise<AssistantRequestDto[]> {
