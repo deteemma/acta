@@ -425,7 +425,8 @@ dans l'Administration ne sont jamais réaffichés : l'écran indique seulement
 qu'un secret est enregistré, et l'historique « valeur modifiée ». Ils sont
 toutefois **enregistrés en clair dans la base**, et figurent donc dans **toutes
 ses sauvegardes** (celles que `deployer.sh` fait avant chaque déploiement dans
-`sauvegardes/`, et toute autre copie de la base, ADR-0010). Une personne qui
+`sauvegardes/`, celles de la nuit, qui sont chiffrées, et toute autre copie de la
+base, ADR-0010). Une personne qui
 obtient une sauvegarde obtient aussi ces secrets : protégez les sauvegardes
 comme le fichier `.env`. Ce risque est
 accepté (ADR-0029).
