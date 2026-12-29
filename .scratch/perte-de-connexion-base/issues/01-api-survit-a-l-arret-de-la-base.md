@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** done (validé par la responsable fonctionnelle le 29.12.2026)
+**Status:** done (validé par la responsable fonctionnelle le 29.12.2026 ; en production le 29.12.2026, acta 1.9.4 et mesuraTemporis 1.5.1)
 
 Origine : redémarrage du serveur du 29.12.2026. À l'arrêt de la base, les API d'acta et de mesuraTemporis se sont arrêtées sur une erreur non rattrapée (`terminating connection due to administrator command`). Docker les relance : l'effet était une courte coupure de plus, et la perte des traitements de l'assistant en cours. Même code dans mesuraTemporis et dans le modèle d'application, corrigés avec ce ticket.
 
