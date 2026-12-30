@@ -15,7 +15,7 @@ Règles : [spécification](../spec.md), « Mises à jour de la documentation »,
 - [x] Relecture d'ensemble des textes anglais par la responsable : quatre corrections acceptées et appliquées (25.12.2026).
 - [x] Revue de code du chantier ; remarques non corrigées dans un ticket de dette ([23](23-dette-de-revue.md)).
 - [x] Version 1.9.0 déployée le 25.12.2026 (étiquette `v1.9.0`), sans APK ; en production : réseau vers Ollama vérifié, Caddy et sites vérifiés depuis le PC.
-- [ ] Premier passage de nuit contrôlé : celui du 25.12.2026 a démarré au déploiement sans avis à produire, la production ne contenant aucune initiative (remise à zéro du 23.12.2026). À contrôler le lendemain de la création de la première initiative.
+- [x] Premier passage de nuit contrôlé : celui du 25.12.2026 a démarré au déploiement sans avis à produire, la production ne contenant aucune initiative (remise à zéro du 23.12.2026). À contrôler le lendemain de la création de la première initiative. Contrôlé le 30.12.2026 : premier avis réel produit dans la nuit du 28.12.2026, à la première tentative, en 3 min 44 (guide 1.1) ; contenu validé par la responsable fonctionnelle le 30.12.2026.
 
 ## Compte rendu (25.12.2026)
 
