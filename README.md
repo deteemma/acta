@@ -19,7 +19,7 @@ hérités par chaque application.
 | `mobile/` | Expo |
 | `keycloak/` | realm de l'application (`realm.json`) et comptes de test locaux |
 | `hermes/` | configuration de l'instance Hermes de l'assistant (profil `assistant`, [INSTALL.md § 7](INSTALL.md#7-assistant-facultatif)) |
-| `scripts/` | test de bout en bout des permissions |
+| `scripts/` | test de bout en bout des permissions, faux Ollama pour les essais locaux |
 | `deployer.sh` | déploiement : sauvegarde, migrations, démarrage |
 
 ## Démarrer en local (PC, Docker Desktop)

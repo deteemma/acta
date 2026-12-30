@@ -26,6 +26,8 @@ Outil Bash (Git Bash) par défaut ; la construction Docker seule passe par l'out
 | Lint (+ RLS des migrations) / types | `pnpm lint` · `pnpm --filter @app/shared build && pnpm typecheck` |
 | Démarrer (socle démarré) | **outil PowerShell** : `& scripts\demarrer-docker.ps1` (lance Docker Desktop s'il est arrêté, puis `docker compose up -d --build`) |
 | Tester les permissions | `bash scripts/tester-roles.sh 2>&1 \| tail -20` (échecs récapitulés à la fin ; une section par fichier dans `scripts/roles/`) |
+| Tester les permissions avec, puis sans Ollama (après un changement des avis ou des séances) | `bash scripts/tester-roles-ollama.sh` (remet l’API en l’état à la fin) |
+| Essayer avis et séances sans le vrai modèle | `bash scripts/faux-ollama.sh demarrer`, `avis <code>`, puis `arreter` ; comportements d’échec et de délai : en tête du script |
 | Lire la base locale (diagnostic) | `bash scripts/sql.sh "SELECT …"` (lecture seule, toutes les lignes) |
 | Web en rechargement à chaud | `pnpm dev:web` (http://localhost:5173) |
 | Mobile | `pnpm dev:mobile`, puis « ACTA dev » sur le téléphone (déjà installée) ; la reconstruire et la réinstaller seulement après un changement natif : `mobile/AGENTS.md`, à lire avant de toucher au code Expo |
