@@ -9,7 +9,8 @@ dépôt est public : ni adresse IP, ni port, ni utilisateur ici.
 
 ## Étapes
 
-1. **Numéro de version**, choisi avec la responsable fonctionnelle. Un APK n'est
+1. **Numéro de version**, choisi par Claude à la suite des versions précédentes et
+   annoncé à la responsable fonctionnelle, qui demande le déploiement. Un APK n'est
    publié que si le mobile change (`INSTALL.md`, § 9).
 
 2. **Étiquette.** Elle est la seule source du numéro : aucun fichier à modifier.
