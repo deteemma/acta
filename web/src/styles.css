@@ -1360,6 +1360,8 @@ form.invite h4 {
   color: var(--text);
   box-shadow: var(--shadow-popover);
   font-weight: normal;
+  /* La cellule de « Mes actions » tient sur une ligne : ne pas en hériter. */
+  white-space: normal;
 }
 .babok-preview:is(:hover, :focus-within) .preview-card {
   display: flex;
